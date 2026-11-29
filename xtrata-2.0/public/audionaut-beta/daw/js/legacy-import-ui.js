@@ -4,6 +4,13 @@ import { prepareProject, importProjectAsync } from './persistence.js';
 import { prepareImportedAudio, commitImportedAudio } from './legacy-import-audio.js';
 
 let active;
+let importNote = '';
+// A one-line note about how the last opened file was converted, for the final status message.
+export function takeImportNote() {
+  const note = importNote;
+  importNote = '';
+  return note;
+}
 const element = (tag, text) => {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -31,6 +38,8 @@ export async function openProjectFile(file, { guard = () => true, onStatus = () 
   if (prepared.kind === 'native') {
     try {
       await importProjectAsync(prepared.document, { guard, signal: controller.signal });
+      const s = prepared.sessionImport;
+      importNote = s ? [`Converted from ${s.app}.`, ...s.warnings].join(' ') : '';
       return true;
     } finally {
       if (active === controller) active = null;

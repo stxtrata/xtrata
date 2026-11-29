@@ -27,7 +27,7 @@ import { normalizeArp } from "./arpeggiator.js";
 import { normalizeProjectModel, MODEL_LIMITS } from "./project-model.js";
 import { validateRouting } from './mixer-runtime.js';
 import { normalizeLegacyPlayback } from './legacy-bridge/playback.js';
-import { prepareLegacyDocumentSync, validateLegacyImport, detectFormat } from './legacy-bridge/index.js';
+import { prepareLegacyDocumentSync, validateLegacyImport, detectFormat, detectSessionFormat, convertSessionDocument } from './legacy-bridge/index.js';
 
 // Display names the synths carried before the rename. A saved instrument whose name is still
 // the old stock name follows the synth to its new name; custom names are never touched.
@@ -124,6 +124,7 @@ export function prepareProject(json) {
   validateDocument(data);
   const native=new Set(['audional-sequencer-x/1','audional-sequencer-l1xl2/1','audionaut-workstation/2','audionaut-workstation/3']);
   if(data.format && !native.has(data.format)) throw new Error(`Unsupported project version: ${String(data.format)}. The current project was retained.`);
+  if(!native.has(data.format)&&detectSessionFormat(data))return prepareProject(convertSessionDocument(data).document);
   if(!native.has(data.format)){
     // The established synchronous API retains old editor semantics. The staged
     // file loader also defaults to editor playback when the format is ambiguous.
