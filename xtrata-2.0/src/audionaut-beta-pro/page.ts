@@ -110,17 +110,54 @@ async function sessionRequest(body?: unknown) {
   const response=await fetch('/api/audionaut-beta-pro/session',{method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',headers:body?{'content-type':'application/json'}:{},...(body?{body:JSON.stringify(body)}:{})});
   const value=await response.json();if(!response.ok)throw new Error(value.error||'Xtrata sign-in is unavailable.');return value;
 }
-async function verifyAddress(address:string,allowSign=false):Promise<ScanOutcome>{
+// Connecting a wallet only tells the page an address; the server needs proof that the visitor
+// controls it, which is a signed message (free, no transaction). The proof lasts 7 days. Three
+// separate questions, kept separate on screen: is a wallet connected, has it signed in, does it
+// hold an Audionaut.
+const SIGN_IN_HELP='Press SIGN IN, then approve the message your wallet shows (it may be called “Collection studio sign-in”). It is free: no transaction, nothing is spent. You stay signed in for 7 days.';
+/** true / false, or null when the server could not be asked. */
+async function hasSession(address:string):Promise<boolean|null>{
+  try{const result=await sessionRequest();return !!result.signedIn&&result.address===address;}
+  catch{return null;}
+}
+async function verifyAddress(address:string):Promise<ScanOutcome>{
   try{
-    let result=await sessionRequest();
-    if(!result.signedIn||result.address!==address){
-      if(!allowSign)return {kind:'fault',message:'Confirm Xtrata sign-in to open AudioNaut Pro. Choose Enter to sign a message; no transaction or spending permission is requested.'};
-      const {challenge}=await sessionRequest({action:'challenge',address});
-      const signature=await requestStructuredSignature({...creatorProofData(challenge),network:'mainnet',stxAddress:address,appDetails:{name:'Xtrata sign-in for AudioNaut Pro',icon:location.origin+'/favicon.ico'}});
-      result=await sessionRequest({action:'verify',id:challenge.id,signature});
-    }
+    const result=await sessionRequest();
+    if(!result.signedIn||result.address!==address)return {kind:'fault',message:'Sign-in needed. Press TRY AGAIN, then approve the message in your wallet. It is free: no transaction, nothing is spent.'};
     return result.allowed?{kind:'found',idText:'XTRATA #'+result.tokenId,tokenId:result.tokenId}:{kind:'denied',reason:result.error||'No Audionaut in wallet'};
   }catch(error){return {kind:'fault',message:(error as Error).message||'Could not verify access.'};}
+}
+
+let signInFor = ''; // a connected wallet that only needs to sign in
+function askToSign(address: string, before = '') {
+  signInFor = address;
+  $('denied-who').textContent = short(address);
+  screen.needsSignIn(`${before ? before + ' ' : ''}Wallet ${short(address)} is connected. ${SIGN_IN_HELP}`);
+}
+
+/** The wallet signs the Xtrata message, then the usual check runs. */
+async function signInAndScan(address: string) {
+  signInFor = '';
+  screen.waitingForWallet('Your wallet is asking you to sign a message. Approve it to enter: it is free, nothing is spent.', 'SIGN THE MESSAGE IN YOUR WALLET');
+  let signature: string, challenge: { id: string };
+  try {
+    ({ challenge } = await sessionRequest({ action: 'challenge', address }));
+    signature = await requestStructuredSignature({ ...creatorProofData(challenge as never), network: 'mainnet', stxAddress: address,
+      appDetails: { name: 'Xtrata sign-in for AudioNaut Pro', icon: location.origin + '/favicon.ico' } });
+  } catch (error) {
+    // Cancelled or refused in the wallet: nothing happened, so just offer the button again.
+    askToSign(address, `Nothing was signed (${(error as Error).message || 'the wallet closed'}).`);
+    return;
+  }
+  try {
+    await sessionRequest({ action: 'verify', id: challenge.id, signature });
+  } catch (error) {
+    const message = (error as Error).message || 'Sign-in failed.';
+    if (/does not (currently )?hold an Audionaut/i.test(message)) screen.showDenied('No Audionaut in this wallet');
+    else screen.showFault(message);
+    return;
+  }
+  await runScan(address);
 }
 
 function watch() {
@@ -132,9 +169,9 @@ function unwatch() {
 }
 
 /** Runs the access screen for a connected address and, on success, steps aside for the sequencer. */
-async function runScan(address: string, allowSign=false) {
+async function runScan(address: string) {
   $('denied-who').textContent = short(address);
-  const result = await screen.scan(verifyAddress(address,allowSign), {
+  const result = await screen.scan(verifyAddress(address), {
     onGranted: (outcome) => prepareSequencer(address, outcome.tokenId)
   });
   if (result !== 'unlocked') {
@@ -156,7 +193,9 @@ async function verifySilently() {
   unwatch();
   document.body.dataset.view = 'gate';
   $('denied-who').textContent = short(session.address);
-  screen.showFault(outcome.kind==='fault'?outcome.message:'Audionaut access needs renewal. Your loaded project has been kept in memory.');
+  if (outcome.kind === 'fault' && (await hasSession(session.address)) === false)
+    askToSign(session.address, 'Your sign-in has run out (it lasts 7 days). Your project is still open.');
+  else screen.showFault(outcome.kind==='fault'?outcome.message:'Audionaut access needs renewal. Your loaded project has been kept in memory.');
   if(!document.getElementById('pro-export-current')){
     const rescue=document.createElement('button');rescue.id='pro-export-current';rescue.className='action';rescue.textContent='Download open project';
     rescue.addEventListener('click',()=>($('daw') as HTMLIFrameElement).contentWindow?.postMessage({type:'audionaut-pro-export-project'},location.origin));
@@ -167,6 +206,7 @@ async function verifySilently() {
 async function enter() {
   if (busy) return;
   busy = true;
+  signInFor = '';
   try {
     screen.waitingForWallet();
     const session = await wallet.connect();
@@ -178,7 +218,8 @@ async function enter() {
       screen.showFault('Switch your wallet to Stacks mainnet and try again.');
       return;
     }
-    await runScan(session.address,true);
+    if ((await hasSession(session.address)) === false) await signInAndScan(session.address);
+    else await runScan(session.address);
   } catch (error) {
     screen.showFault((error as Error).message || 'Could not connect the wallet.');
   } finally {
@@ -192,7 +233,8 @@ async function recheckNow() {
   if (busy) return;
   busy = true;
   try {
-    await runScan(session.address,true);
+    if ((await hasSession(session.address)) === false) await signInAndScan(session.address);
+    else await runScan(session.address);
   } finally {
     busy = false;
   }
@@ -220,8 +262,12 @@ async function leave() {
 }
 
 $('action').addEventListener('click', () => {
-  if (screen.state === 'sealed') void enter();
-  else if (screen.state === 'denied') void (screen.fault ? enter() : recheckNow());
+  const session = wallet.getSession();
+  const connected = session.isConnected && !!session.address;
+  // SIGN IN, and TRY AGAIN with a wallet already connected, never reconnect the wallet: only
+  // SWITCH WALLET does that. The signature is the only thing missing.
+  if (screen.state === 'sealed') void (signInFor && connected && session.address === signInFor ? recheckNow() : enter());
+  else if (screen.state === 'denied') void (connected ? recheckNow() : enter());
 });
 $('switch').addEventListener('click', () => void enter());
 for (const id of ['leave', 'leave-denied']) $(id).addEventListener('click', () => void leave());
@@ -231,7 +277,12 @@ for (const id of ['leave', 'leave-denied']) $(id).addEventListener('click', () =
   const session = wallet.getSession();
   if (session.isConnected && session.address && (!session.network || session.network === 'mainnet')) {
     busy = true;
-    void runScan(session.address).finally(() => {
+    void (async () => {
+      // Connected but not signed in (first visit here, or the 7-day sign-in ran out): say so and
+      // offer one button, rather than playing a failed check.
+      if ((await hasSession(session.address!)) === false) askToSign(session.address!);
+      else await runScan(session.address!);
+    })().finally(() => {
       busy = false;
     });
   }
