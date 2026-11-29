@@ -2951,3 +2951,21 @@ body.arrange-mode #instruments-wrap .section-label {
 .sfp-drum-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .sfp-drum-tools select { max-width: 100%; min-width: 0; }
 .sfp-drumrack .sfp-key[aria-disabled="true"] { opacity: .35; }
+
+/* Projects panel: the Audionaut Projects folder (project-folder.js) above browser recovery copies */
+.projects-box { max-height: 88vh; display: flex; flex-direction: column; }
+.projects-box > * { flex: 0 0 auto; }
+.projects-box #project-folder-list, .projects-box #project-library-list { overflow: auto; }
+.projects-box #project-folder-list { max-height: 42vh; }
+.projects-box #project-library-list { max-height: 24vh; }
+.project-folder { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; }
+.project-folder-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.project-folder-head h3, .project-recovery-title { margin: 0; font-size: 14px; }
+.project-recovery-title { margin-top: 4px; color: var(--dim); }
+.project-folder-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#project-folder-status { color: var(--dim); margin: 8px 0; }
+#project-folder-filter { width: 100%; margin-bottom: 6px; padding: 6px 8px; }
+.project-folder-row { flex-wrap: wrap; }
+.project-folder-versions { flex-basis: 100%; color: var(--dim); }
+.project-folder-versions summary { cursor: pointer; font-size: 12px; }
+.project-folder-versions > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0 4px 12px; font-size: 12px; }
