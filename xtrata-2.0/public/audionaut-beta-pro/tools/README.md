@@ -42,6 +42,7 @@ Headless-Chromium checks for the synth bank and the DAW. No install step beyond 
 | `node tools/performance-regression.mjs` | shared instrument selection, two MIDI ports, sustain, pitch bend, disconnect and permission races, generic panels, real-time arp, audio-clock recording, loop continuation and Roll editing |
 | `node tools/voice-lifecycle-test.mjs` | all 28 voices, held notes beyond 30 seconds, source cleanup, Stop/Panic, overlapping lights, bend, polyphony, removed channels, scheduler stalls and offline scheduling |
 | `node tools/persistence-history-test.mjs` | transaction undo and memory bounds, portable audio assets, IndexedDB versions, migration, quota failures, races, retention and garbage collection |
+| `node tools/pro-session-import-test.mjs` | 2025 browser-sequencer prototype files (Polyphonic / Multi-Sequence / Multi-Channel, Enhanced 64-Step, OrdSPD kits) convert to native projects; native and Audional songs are never claimed; Beta and Beta Pro share one converter |
 | `node tools/async-project-test.mjs` | slow file reads, starter fetches, New and inscription handoffs preserve newer edits |
 | `node tools/updates-integration-test.mjs` | gain undo, remembered synth patches, effect fine/reset gestures, audible WAV export, both inscription handoffs, recovery/reload and responsive controls |
 | `node tools/storage-isolation-test.mjs` | beta never reads, migrates, changes or deletes the original workstation's saves and preferences |

@@ -7,6 +7,7 @@ import {
   LegacyImportError
 } from './read-document.js';
 import { detectFormat } from './detect-format.js';
+import { detectSessionFormat, convertSessionDocument } from './session-formats.js';
 import { adaptLegacyDocument, normalizeCompanion } from './adapters/index.js';
 import { selectLegacyProfile, BRIDGE_VERSION } from './profiles.js';
 import { normalizeSong, issue } from './normalize-song.js';
@@ -22,6 +23,7 @@ export {
   LegacyImportError
 } from './read-document.js';
 export { detectFormat } from './detect-format.js';
+export { detectSessionFormat, convertSessionDocument } from './session-formats.js';
 export {
   adaptLegacyDocument,
   decodeCompactDocument,
@@ -149,9 +151,20 @@ function stage(envelope, options, repair = null, companion = null) {
     return result;
   }
 }
+// Files from the 2025 browser sequencer prototypes are converted into an ordinary native
+// document first, then staged exactly like a native project (see session-formats.js).
+function stageSession(envelope, options) {
+  const converted = convertSessionDocument(envelope.document, {
+    filename: envelope.filename || options.filename || ''
+  });
+  const result = stage({ ...envelope, document: converted.document }, options);
+  result.sessionImport = converted.report;
+  return result;
+}
 export async function prepareLegacyImport(input, options = {}) {
   const envelope = await readDocument(input, options);
   checkAbort(options.signal);
+  if (detectSessionFormat(envelope.document)) return stageSession(envelope, options);
   if (detectFormat(envelope.document).kind === 'native') return stage(envelope, options);
   if (
     envelope.byteLength > DOCUMENT_LIMITS.inputBytes ||

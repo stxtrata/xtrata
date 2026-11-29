@@ -25,7 +25,7 @@ import { initProjectLibrary } from "./project-library.js";
 import { initPublish } from "./publish.js";
 import { initWorkspace } from "./pro-workspace.js";
 import { bindRecordArm } from './record-controls.js';
-import { openProjectFile } from './legacy-import-ui.js';
+import { openProjectFile, takeImportNote } from './legacy-import-ui.js';
 import { preparedImportFailures } from './legacy-import-audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -257,10 +257,11 @@ function initFileOps() {
       ui.setStatus("Project loaded. Fetching samples…");
       const failures = await sampleRestore;
       ui.refreshAllChannels();
+      const note = takeImportNote();
       ui.setStatus(
-        failures.length
+        (failures.length
           ? `Project opened; retry audio in channels ${failures.join(", ")}.`
-          : `Loaded "${store.project.projectName}".`,
+          : `Loaded "${store.project.projectName}".`) + (note ? ` ${note}` : ""),
         !!failures.length,
       );
     } catch (err) {
