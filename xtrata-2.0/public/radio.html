@@ -1088,6 +1088,30 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   html[data-skin]:not([data-view]) .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid #1f2530;
     background:rgba(12,14,19,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     padding:6px max(10px,calc(50% - 250px)) calc(8px + env(safe-area-inset-bottom,0px))}
+  /* Masters: its own screen, and a fifth tab when the player holds songs */
+  .masters,.sk-h[data-for=masters]{display:none}
+  html[data-skin]:not([data-view])[data-tab=masters] .rx,html[data-skin]:not([data-view])[data-tab=masters] #likesBox,html[data-skin]:not([data-view])[data-tab=masters] #findBox,html[data-skin]:not([data-view])[data-tab=masters] .sk-h[data-for=albums],html[data-skin]:not([data-view])[data-tab=masters] .sk-h[data-for=artists],html[data-skin]:not([data-view])[data-tab=masters] .artistbox,html[data-skin]:not([data-view])[data-tab=masters] .shelfbox,html[data-skin]:not([data-view])[data-tab=masters] #paidRadioStatus{display:none!important}
+  html[data-skin]:not([data-view])[data-tab=masters] .sk-h[data-for=masters]{display:block;order:-2}
+  html[data-skin]:not([data-view])[data-tab=masters] .masters{display:block;order:-1}
+  html[data-skin]:not([data-view])[data-masters="1"] .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .tabs button[hidden]{display:none}
+  .masters{color:#f2efe6}
+  .mst-lead{margin:0 0 6px;font-size:15px;line-height:1.5;color:#a9b2bf}
+  .mst-h{margin:18px 0 8px;font-size:13px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#a9b2bf}
+  .mst-songs,.mst-rels{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .mst-play{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 12px 8px 8px;border:0;border-radius:14px;background:#171b23;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .mst-play:focus-visible{outline:2px solid #8fe0f2;outline-offset:2px}
+  .mst-rel{display:flex;align-items:center;gap:12px;padding:8px 12px 8px 8px;border-radius:14px;background:#171b23}
+  .mst-art{flex:none;width:48px;height:48px;border-radius:10px;overflow:hidden;background:#232936}
+  .mst-art img{width:100%;height:100%;object-fit:cover;display:block}
+  .mst-txt{flex:1;min-width:0}
+  .mst-txt b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mst-txt small{display:block;font-size:13px;color:#a9b2bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mst-stats,.mst-facts{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12.5px;color:#a9b2bf;font-variant-numeric:tabular-nums}
+  .mst-price{font-weight:700;color:#f2efe6}
+  .mst-mute{font-size:14px;color:#a9b2bf}
+  .mst-warn{font-size:14px;color:#ffcf8a}
+  .mst-again{margin-left:6px;min-height:36px;padding:0 12px;border:1px solid #2c3341;border-radius:10px;background:none;color:#f2efe6;font:inherit;cursor:pointer}
   .tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:52px;padding:6px 0;border:0;border-radius:12px;background:none;color:#a9b2bf;font-size:12px;cursor:pointer}
   .tabs button[aria-current=page]{color:#8fe0f2;font-weight:600}
   .tabs svg{width:22px;height:22px}
@@ -1205,6 +1229,9 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   </section>
   <aside class="side">
     <h2 class="sk-h sk-h--big" data-for="you">You</h2>
+    <!-- Masters: songs this player holds the master of, and its releases (src/radio-ppp/masters.ts). Its own tab, only for a player that holds songs. -->
+    <h2 class="sk-h sk-h--big" data-for="masters">Masters</h2>
+    <section class="masters" id="mastersBox" aria-label="Masters"></section>
     <!-- Whether this player is connected to Xtrata Music right now (src/radio-ppp/page.ts renderYou). -->
     <div class="you-status" id="youStatus" data-on="0"><i aria-hidden="true"></i><div class="you-status__t"><b>Xtrata Music</b><span>Checking your player…</span></div></div>
     <div class="sheet-bar"><b id="sheetTitle"></b><button type="button" id="sheetClose" aria-label="Close">×</button></div>
@@ -1281,6 +1308,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   <button type="button" data-t="listen" aria-current="page"><svg viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M6 4l12 7-12 7z"/></svg>Listen</button>
   <button type="button" data-t="browse"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l4 4"/></svg>Browse</button>
   <button type="button" data-t="liked"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M11 19S3 14 3 8.5A4.5 4.5 0 0111 6a4.5 4.5 0 018 2.5C19 14 11 19 11 19z"/></svg>Liked</button>
+  <button type="button" data-t="masters" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17V5l10-2v12"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="15.5" cy="15" r="2.5"/></svg>Masters</button>
   <button type="button" data-t="you"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="2.5"/></svg>You</button>
 </nav>
 <script>
@@ -1293,7 +1321,8 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   function stationName(s){return s.band==='gift'&&s.gift?(s.gift.title||'Your album'):(STATIONS[stationKey(s.band,s.shuffle)]||STATIONS.fm)[0]}
   function plain(t){t=String(t||'').toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):''}
   function setTab(t){
-    if(!SKIN||!/^(listen|browse|liked|you)$/.test(t))return;
+    if(!SKIN||!/^(listen|browse|liked|masters|you)$/.test(t))return;
+    if(t==='masters'&&$('tabs').querySelector('[data-t=masters]').hidden)t='listen';
     ROOT.setAttribute('data-tab',t);
     Array.prototype.forEach.call($('tabs').children,function(b){if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
     if(t==='liked')$('likesBox').open=true;
@@ -1318,6 +1347,12 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
     $('upNext').addEventListener('click',function(){if(api)api.next()});
     // The player panel asks to be seen (set up, unlock, add plays): it lives under "You".
     window.addEventListener('xtrata:radio-panel',function(){setTab('you')});
+    // Masters: a tab only for a player that holds songs (src/radio-ppp/masters.ts says when).
+    window.addEventListener('xtrata:radio-masters',function(e){
+      var has=!!(e.detail&&e.detail.has),b=$('tabs').querySelector('[data-t=masters]');
+      b.hidden=!has;if(has)ROOT.setAttribute('data-masters','1');else ROOT.removeAttribute('data-masters');
+      if(!has&&ROOT.getAttribute('data-tab')==='masters')setTab('listen');
+    });
     // Browse has two tabs once the listener has albums: "My albums" (covers) and "Search". The panel says when there are albums.
     var bChosen=false;
     function setBtab(t,byUser){
@@ -1776,7 +1811,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=ca30dde688d3');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=0bff81edd4c0');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

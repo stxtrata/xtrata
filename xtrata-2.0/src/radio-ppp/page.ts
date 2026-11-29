@@ -29,6 +29,7 @@ import { createReplace } from './replace';
 import type { PlayerView } from '../lib/listening-wallet/gift-players';
 import { copyButton, copyText } from './feedback';
 import { condenseName, playerIdAddress, shortAddress } from './player-id';
+import { createMasters } from './masters';
 import { browserName, inAppBrowser, openInBrowserHref } from './in-app';
 import { musicWalletOptions } from './connect-choice';
 import { hasBannedWord, markPreviewed, newPreview, PLAIN_CHECKING, PLAIN_LABEL, PLAIN_NUDGE, plainLines, plainStop, previewedAlbums, previewLive, readNovice, stepPreview } from './novice';
@@ -240,6 +241,12 @@ function start(root: HTMLElement) {
     albumsAnnounced = has;
     window.dispatchEvent(new CustomEvent('xtrata:radio-albums', { detail: { has } }));
   };
+  // Masters (masters.ts): the songs this player holds the master of, on a tab of their own (public/radio.html #mastersBox).
+  const mastersMount = document.getElementById('mastersBox');
+  const masters = mastersMount ? createMasters(mastersMount, {
+    json, now: Date.now, changed: () => render(ppp.snapshot()),
+    play: (id) => { (window as any).XtrataRadio?.playToken?.(id); window.dispatchEvent(new CustomEvent('xtrata:radio-listen')); }
+  }) : null;
   const shelf = createShelf({
     json,
     open: openFromShelf,
@@ -1178,6 +1185,7 @@ function start(root: HTMLElement) {
     // rather than paint this older, not-yet-waiting picture over it.
     if (!giftWait && gifts.inProgress(raw)) return;
     renderTop(s);
+    masters?.render(playerIdAddress(s));
     renderMode(s);
     renderClaim(s);
     renderYou(s);
