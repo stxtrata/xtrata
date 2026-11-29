@@ -2436,6 +2436,33 @@
       margin-top: 2px;
     }
 
+    /* Send review and result: a centred dialog, so it can never sit below the fold of the pinned preview panel. */
+    .transfer-dialog {
+      width: min(440px, calc(100vw - 32px));
+      max-height: calc(100vh - 32px);
+      overflow: auto;
+      padding: 20px 22px;
+      border: 2px solid var(--blue);
+      border-radius: 14px;
+      background: var(--panel);
+      color: var(--ink);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    .transfer-dialog:not([open]) { display: none; }
+    .transfer-dialog[open] { display: grid; gap: 10px; }
+    .transfer-dialog:focus { outline: none; }
+    .transfer-dialog::backdrop { background: rgba(8, 12, 16, 0.6); }
+    .transfer-dialog__title { margin: 0; font-size: 20px; line-height: 1.2; }
+    .transfer-dialog .transfer-recipient-check__address { display: block; font-size: 13px; padding: 8px 10px; border-radius: 8px; background: var(--blue-soft); }
+    .transfer-dialog .transfer-confirm__warning { color: var(--rose); font-weight: 700; }
+    .transfer-dialog .transfer-confirm__actions { margin-top: 6px; }
+    .transfer-dialog .transfer-confirm__actions .btn { min-height: 44px; }
+    .transfer-dialog__wait { color: var(--muted); }
+    .transfer-dialog[data-tone='ok'] { border-color: var(--green); }
+    .transfer-dialog[data-tone='warn'] { border-color: var(--amber); }
+
     .wallet-action-stack {
       position: relative;
       z-index: 30;

@@ -1,3 +1,5 @@
+import { prepareRecorded } from './valorium-sounds.js';
+import { oscEngineEnabled, prepareOscEngine } from './synths/unison-worklet.js';
 import {isProInstrument,proInstrumentTailSeconds} from './pro-instruments.js';
 // Playback and export share one musical event plan. Output encoding runs in a worker.
 import {Engine} from './engine.js';
@@ -41,7 +43,7 @@ function estimateTail(project,plan,buffers,stem=null){
   const routeTail=(id,seen=new Set())=>{
     if(memo.has(id))return memo.get(id);if(seen.has(id))throw new Error('Mixer routing cannot feed back into itself.');
     const owner=chains.get(id);if(!owner)return 0;seen=new Set(seen).add(id);
-    const own=[...owner.inserts||[],...owner.fx||[]].reduce((sum,slot)=>{if(slot.enabled===false)return sum;const params=slot.params||{};return sum+Math.max(pluginTailSeconds(slot.type,params,{irSource:slot.irSource,irDuration:buffers[project.channels.findIndex(t=>t.id===slot.irSource?.sourceTrackId)]?.duration}),0,Number(params.decay)||0,Number(params.tailSeconds)||0);},0);
+    const own=[...owner.inserts||[],...owner.fx||[]].reduce((sum,slot)=>{if(slot.enabled===false)return sum;const params=slot.params||{};return sum+Math.max(pluginTailSeconds(slot.type,params,{bpm:project.bpm,irSource:slot.irSource,irDuration:buffers[project.channels.findIndex(t=>t.id===slot.irSource?.sourceTrackId)]?.duration}),0,Number(params.decay)||0,Number(params.tailSeconds)||0);},0);
     const routes=id==='master'?[]:[owner.output||'master',...(owner.auxSends||[]).filter(send=>send.amount>0).map(send=>send.busId)];
     const total=own+Math.max(0,...routes.map(next=>routeTail(next,seen)));memo.set(id,total);return total;
   };
@@ -98,6 +100,8 @@ export async function renderMix(project,buffers,{scope='song',range,tail='auto',
       for(const link of renderer._mixer?.links||[])if(leaves.has(link.from)&&link.from!==id){try{link.source.disconnect(link.delay);}catch{}}
     }};
     onProgress({phase:'prepare',progress:0});
+    await prepareRecorded(project,context,{signal}); // VALORIUM recorded sounds must be decoded before notes are scheduled
+    if(oscEngineEnabled())await prepareOscEngine(context); // experiment: unison worklet must be registered before notes are scheduled
     await Promise.race([renderer.preparePlan(plan,{all:true,signal,onProgress:progress=>onProgress({phase:'prepare',progress})}),cancelled]);abort(signal);
     isolateStem();
     for(let i=0;i<events.length;i++){

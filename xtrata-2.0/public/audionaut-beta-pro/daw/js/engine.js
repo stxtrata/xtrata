@@ -19,6 +19,11 @@ import { beatToSeconds, secondsToBeat, swingStep, unswingStep, seededRandom, has
 import { trackAddress } from './project-model.js';
 import { syncMixer as applyMixer, disposeMixer, validateRouting } from './mixer-runtime.js';
 import { createSamplerVoice } from './sampler-voice.js';
+import { voiceBudget, voiceCost, pickVictim } from './voice-budget.js';
+import { normalizeVoicing } from './voicing.js';
+import { normalizeMod, modActive } from './modulation.js';
+import { oscEngineEnabled, prepareOscEngine } from './synths/unison-worklet.js';
+import { prefetchRecorded } from './valorium-sounds.js';
 import {isProInstrument,createProInstrumentVoice} from './pro-instruments.js';
 import { scheduleDspBoundary } from './plugin-automation.js';
 import { automationValueAt, voiceAutomation } from './automation-runtime.js';
@@ -50,6 +55,7 @@ export class Engine {
       this._planDirty = true;
       if (this.ctx && (['channel','instrument','channels','instruments','load'].includes(event)||event==='project'&&['buses','master','mixerVersion','masterVolume'].includes(payload?.prop))) {
         this.ensureChannelChains(); this.ensureInstrumentChains(); this.syncMixer();
+        if(['instrument','instruments','load'].includes(event))void prefetchRecorded(this.store.project,this.ctx); // VALORIUM recorded sounds
         if(event==='instrument' && payload?.prop==='params')for(const n of this._synthVoices.values())if(n.i===payload.i)n.voice.setParameters?.(this.store.instrument(n.i).params||{},this.ctx.currentTime);
       }
     });
@@ -63,6 +69,12 @@ export class Engine {
     this._elapsedSteps = 0;
     this.maxSynthVoices = 64;
     this.maxInstrumentVoices = 16;
+    // Live playback only: a smaller, load-aware budget on touch devices (voice-budget.js).
+    this.voiceBudget = voiceBudget();
+    this.voiceStats = { stolen: 0, peakSources: 0, sources: 0 };
+    this._voiceCost = new Map();
+    this._mono = new Map(); // instrument index -> mono/legato state (voicing.js)
+    this._monoIds = new Map(); // held note id -> instrument index
     this.ctx = null;
     this.masterGain = null;
     this.channelGains = [];
@@ -82,6 +94,8 @@ export class Engine {
       const context = this.contextFactory ? this.contextFactory() : new (window.AudioContext || window.webkitAudioContext)({latencyHint:'interactive'});
       if(typeof context.startRendering==='function')assertOfflineRenderSupported();
       this.ctx=context;
+      if (!this.offline) void prefetchRecorded(this.store.project, context);
+      if (oscEngineEnabled()) void prepareOscEngine(context); // experiment: synths fall back to native oscillators until it loads
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.store.project.masterVolume;
       this.masterGain.connect(this.ctx.destination);
@@ -338,6 +352,8 @@ export class Engine {
 
   _applyParams(it, def) {
     const P = { ...pluginDefaults(def.type), ...(def.params || {}) };
+    // Tempo-synced plugins (ELEMENTS · MERCURY) read the project tempo at apply time.
+    if (it.type.tempoSync) P.bpm = this.store.project.bpm || 120;
     const key = JSON.stringify(P);
     if (key === it.pkey) return; // unchanged — skip (curves are costly to rebuild)
     it.pkey = key;
@@ -540,6 +556,7 @@ export class Engine {
 
   syncDelayToBpm() {
     if (this.delayNode) this.applyReturns();
+    for (const chain of this.chains?.values() || []) for (const it of chain.slots?.values() || []) if (it.type?.tempoSync && it.def) this._applyParams(it, it.def);
   }
 
   // Pushes project.returns onto the shared delay and reverb. Cheap to call often (slider
@@ -750,25 +767,127 @@ export class Engine {
     this._voiceVisual(n, false);
     this._live.delete(n.id);
     this._synthVoices.delete(n.id);
+    const mono = this._mono.get(n.i); if (mono?.current === n) mono.current = null;
     if (!this.offline && typeof document !== "undefined") document.dispatchEvent(new CustomEvent("synth-voice-ended", { detail: { id: n.id, i: n.i, pitch: n.pitch, source: n.source } }));
   }
 
+  // ---- mono and legato (voicing.js). Poly instruments go straight to _spawnVoice.
+  _monoState(i) {
+    let s = this._mono.get(i);
+    if (!s) this._mono.set(i, s = { stack: [], current: null, sounding: null, seq: null });
+    return s;
+  }
+  _monoClear(i = null, { all = false } = {}) {
+    for (const [index, s] of this._mono) if (i == null || index === i) {
+      for (const entry of s.stack) { this._monoIds.delete(entry.id); if (entry.alias) this._voiceVisual(entry.alias, false); }
+      s.stack = [];
+      if (all) { s.current = null; s.sounding = null; s.seq = null; }
+    }
+  }
+  _monoCut(n, time) {
+    if (!n || n.ended || n.stopping) return;
+    n.stopping = true; n.voice.stop(time); this._live.delete(n.id); this._voiceVisual(n, false);
+  }
   _startVoice(i, pitch, vel, options) {
+    const voicing = normalizeVoicing(this.store.instrument(i)?.voicing);
+    if (voicing.mode === "poly") return this._spawnVoice(i, pitch, vel, options);
+    this.ensureContext();
+    const time = Math.max(this.ctx.currentTime, Number.isFinite(options.time) ? options.time : this.ctx.currentTime);
+    const s = this._monoState(i);
+    if (Number.isFinite(options.duration)) {
+      // Sequenced and arpeggiated notes have a fixed length, so each one restarts
+      // the sound. Mono always slides; legato slides only into an overlapping note.
+      const prior = s.seq;
+      let from = null;
+      if (prior && prior.time <= time) {
+        const overlap = prior.end > time + 1e-4;
+        if (prior.n && !prior.n.ended && !prior.n.stopping) {
+          prior.n.voice.stop(time);
+          prior.n.endTime = Math.min(prior.n.endTime ?? Infinity, time + .01);
+          if (!this.offline) { const off = () => this._voiceVisual(prior.n, false); if (time <= this.ctx.currentTime) off(); else prior.n.timers.push(setTimeout(off, (time - this.ctx.currentTime) * 1000)); }
+        }
+        if (voicing.glide > 0 && prior.pitch !== pitch && (voicing.mode === "mono" || overlap)) from = prior.pitch - pitch;
+      }
+      const id = this._spawnVoice(i, pitch, vel, options), n = this._synthVoices.get(id);
+      if (n) {
+        if (from != null) n.voice.setGlide?.(0, time, voicing.glide, from);
+        s.seq = { pitch, time, end: time + options.duration, n };
+      }
+      return id;
+    }
+    const current = s.current && !s.current.ended && !s.current.stopping && s.stack.length ? s.current : null;
+    if (!current) this._monoClear(i);
+    if (current && voicing.mode === "legato" && current.voice.setGlide) {
+      const id = ++this._voiceSeq, alias = { id, i, pitch, visual: false, ended: false, timers: [] };
+      s.stack.push({ id, pitch, vel, alias }); this._monoIds.set(id, i);
+      current.voice.setGlide(pitch - current.pitch, time, voicing.glide);
+      s.sounding = pitch;
+      this._voiceVisual(alias, true);
+      return id;
+    }
+    const from = voicing.glide > 0 && s.sounding != null && s.sounding !== pitch && (voicing.mode === "mono" || current) ? s.sounding - pitch : null;
+    this._monoCut(current, time);
+    const id = this._spawnVoice(i, pitch, vel, options), n = this._synthVoices.get(id);
+    if (!n) return 0;
+    if (from != null) n.voice.setGlide?.(0, time, voicing.glide, from);
+    s.current = n; s.sounding = pitch; s.stack.push({ id, pitch, vel }); this._monoIds.set(id, i);
+    return id;
+  }
+  _monoRelease(i, id, atTime) {
+    this._monoIds.delete(id);
+    const s = this._mono.get(i), k = s ? s.stack.findIndex(entry => entry.id === id) : -1;
+    if (k < 0) return this._releaseVoice(id, atTime);
+    const [entry] = s.stack.splice(k, 1), wasTop = k === s.stack.length;
+    if (entry.alias) this._voiceVisual(entry.alias, false);
+    const current = s.current, alive = current && !current.ended && !current.stopping;
+    if (!s.stack.length) { if (alive) this._releaseVoice(current.id, atTime); return; }
+    if (current && entry.id === current.id) this._voiceVisual(current, false);
+    if (!wasTop) return;
+    // The newest key came up while older keys are still down: go back to the last of them.
+    const top = s.stack[s.stack.length - 1], voicing = normalizeVoicing(this.store.instrument(i)?.voicing), time = Math.max(this.ctx.currentTime, atTime);
+    if (alive && voicing.mode === "legato" && current.voice.setGlide) {
+      current.voice.setGlide(top.pitch - current.pitch, time, voicing.glide); s.sounding = top.pitch;
+      return;
+    }
+    this._monoCut(current, time);
+    const next = this._synthVoices.get(this._spawnVoice(i, top.pitch, top.vel, { held: true, time, source: current?.source }));
+    if (!next) return;
+    if (voicing.glide > 0 && s.sounding != null && s.sounding !== top.pitch) next.voice.setGlide?.(0, time, voicing.glide, s.sounding - top.pitch);
+    s.current = next; s.sounding = top.pitch;
+  }
+
+  _spawnVoice(i, pitch, vel, options) {
     this.ensureContext();
     const instrument = this.store.instrument(i);
     const synth = SYNTH_BANK[instrument?.synthId];
     if (!synth || !this.instrumentGains?.[i]) return 0;
     const time = Math.max(this.ctx.currentTime, Number.isFinite(options.time) ? options.time : this.ctx.currentTime);
     const active = () => [...this._synthVoices.values()].filter(n => !n.stopping && n.time <= time && (n.endTime ?? Infinity) > time);
-    {
+    const cut = victim => {
+      victim.stopping = true;
+      victim.voice.stop(time);
+      this._live.delete(victim.id);
+      this._voiceVisual(victim, false);
+    };
+    if (this.offline) {
       while (active().length >= this.maxSynthVoices || active().filter(n => n.i === i).length >= this.maxInstrumentVoices) {
         const voices = active();
         const victim = voices.find(n => n.i === i && n.voice.released) || voices.find(n => n.i === i) || voices[0];
         if (!victim) break;
-        victim.stopping = true;
-        victim.voice.stop(time);
-        this._live.delete(victim.id);
-        this._voiceVisual(victim, false);
+        cut(victim);
+      }
+    } else {
+      const budget = this.voiceBudget, notes = Math.min(this.maxSynthVoices, budget.notes), perInstrument = Math.min(this.maxInstrumentVoices, budget.perInstrument);
+      const estimate = this._voiceCost.get(i) || 4;
+      for (;;) {
+        const voices = active(), mine = voices.filter(n => n.i === i).length;
+        const used = voices.reduce((sum, n) => sum + (n.cost || 1), 0);
+        const global = voices.length >= notes || used + estimate > budget.sources;
+        if (!global && mine < perInstrument) break;
+        const victim = pickVictim(voices, i, { own: !global });
+        if (!victim) break;
+        cut(victim);
+        this.voiceStats.stolen++;
       }
     }
     const automation=options.automation||[];
@@ -781,12 +900,15 @@ export class Engine {
     release = Math.max(0.01, Math.min(12, Number.isFinite(+release) ? +release : 0.25));
     const n = { id: ++this._voiceSeq, i, pitch, time, endTime: duration == null ? Infinity : time+duration+release, source: options.source || "live", release, timers: [], visual: false, ended: false, stopping: false };
     try {
-      const note={ pitch, vel, time, dur: duration ?? live.gate ?? 0.6, held: held && duration == null, offset:options.chaseOffsetSeconds || 0 };
+      const note={ pitch, vel, time, dur: duration ?? live.gate ?? 0.6, held: held && duration == null, offset:options.chaseOffsetSeconds || 0, bpm: this.store.project.bpm || 120 };
+      // Modulation kit (modulation.js). `beat` lets a bar-locked LFO start in step with the song.
+      const mod = instrument.mod && modActive(instrument.mod) ? normalizeMod(instrument.mod) : null;
+      { const position = Number.isFinite(options.beat) ? null : this.getMusicalPosition(time); note.beat = Number.isFinite(options.beat) ? options.beat : position?.playing ? position.beat : null; }
       n.voice = isProInstrument(instrument.synthId)
-        ? createProInstrumentVoice(this.ctx,this.instrumentGains[i],instrument,note,P,()=>this._voiceEnded(n),{seed:options.seed ?? hashSeed(`${this.seed}:${n.id}:${pitch}`),offline:this.offline,bufferForSource:entry=>{const a=trackAddress(this.store.project,entry.sourceTrackId);return a?.kind==='sample'?this.buffers[a.index]:null;}})
+        ? createProInstrumentVoice(this.ctx,this.instrumentGains[i],instrument,note,P,()=>this._voiceEnded(n),{seed:options.seed ?? hashSeed(`${this.seed}:${n.id}:${pitch}`),offline:this.offline,mod,bufferForSource:entry=>{const a=trackAddress(this.store.project,entry.sourceTrackId);return a?.kind==='sample'?this.buffers[a.index]:null;}})
         : instrument.sampler?.enabled
         ? createSamplerVoice(this.ctx,this.instrumentGains[i],instrument.sampler,note,id=>{const a=trackAddress(this.store.project,id);return a?.kind==='sample'?this.buffers[a.index]:null;},()=>this._voiceEnded(n))
-        : createVoice(this.ctx, this.instrumentGains[i], synth, instrument.synthId,note,P,()=>this._voiceEnded(n),{seed:options.seed ?? hashSeed(`${this.seed}:${n.id}:${pitch}`),prepared:options.prepared});
+        : createVoice(this.ctx, this.instrumentGains[i], synth, instrument.synthId,note,P,()=>this._voiceEnded(n),{seed:options.seed ?? hashSeed(`${this.seed}:${n.id}:${pitch}`),prepared:options.prepared,mod});
     } catch (error) {
       if(this.offline)throw error;
       this.lastVoiceError=error.message;
@@ -795,7 +917,15 @@ export class Engine {
       return 0;
     }
     if(Number.isFinite(n.voice.endTime))n.endTime=n.voice.endTime;
+    n.cost = voiceCost(n.voice);
+    this._voiceCost.set(i, n.cost);
     this._synthVoices.set(n.id, n);
+    if (!this.offline) {
+      let sources = 0;
+      for (const v of this._synthVoices.values()) if (!v.stopping) sources += v.cost || 1;
+      this.voiceStats.sources = sources;
+      if (sources > this.voiceStats.peakSources) this.voiceStats.peakSources = sources;
+    }
     if (held) this._live.set(n.id, n);
     if (options.bend) n.voice.setBend(options.bend, time);
     for(const point of automation){if(this._automationOverrides?.has(JSON.stringify(point.target)))continue;const end=time+point.relativeEnd,start=time+point.relativeStart;if(point.target.kind==='bend'){if(point.curve==='linear')n.voice.setBend(point.fromValue,start);n.voice.setBend(point.value,end);}else n.voice.setParameters?.({[point.target.param]:point.value},end,{curve:point.curve,startTime:start,fromValues:{[point.target.param]:point.fromValue}});}
@@ -815,6 +945,11 @@ export class Engine {
   }
 
   releaseNote(id, atTime = this.ctx?.currentTime || 0) {
+    const mono = this._monoIds.get(id);
+    return mono == null ? this._releaseVoice(id, atTime) : this._monoRelease(mono, id, atTime);
+  }
+
+  _releaseVoice(id, atTime = this.ctx?.currentTime || 0) {
     const n = this._synthVoices.get(id);
     if (!n) return;
     this._live.delete(id);
@@ -832,9 +967,10 @@ export class Engine {
     else n.timers.push(setTimeout(off, (atTime - this.ctx.currentTime) * 1000));
   }
 
-  setNotePitchBend(id, semitones, atTime=this.ctx?.currentTime) { this._synthVoices.get(id)?.voice.setBend(semitones,atTime); }
+  setNotePitchBend(id, semitones, atTime=this.ctx?.currentTime) { const mono=this._monoIds.get(id); (mono==null?this._synthVoices.get(id):this._mono.get(mono)?.current)?.voice.setBend(semitones,atTime); }
 
   releaseAll(i = null, { immediate = false } = {}) {
+    this._monoClear(i, { all: immediate });
     const voices = immediate ? this._synthVoices : this._live;
     for (const n of [...voices.values()]) if (i == null || n.i === i) {
       if (immediate) {
@@ -986,6 +1122,7 @@ export class Engine {
     // The musical cursor stops at the song end; finite sources and effect releases
     // already scheduled on the audio clock retain their natural tails.
     this._transportEnd=this._planOrigin+this._plan.duration;this.currentBeat=this._plan.endBeat;
+    for(const s of this._mono.values())s.seq=null;
     if(!this.offline&&typeof document!=='undefined')(typeof AUDIONAUT_STANDALONE !== 'undefined' ? document : this.editorTransport?.events ?? document).dispatchEvent(new CustomEvent('transport-stop',{detail:{time:this._transportEnd}}));
     this.isPlaying=false;this._transportPreparing=false;this._noteRecordStart=null;this._pausedBeat=null;this._transportGeneration++;this._prefetchAbort?.abort();clearTimeout(this.timer);this._automationOverrides?.clear();
     for(const timer of this._transportTimers)clearTimeout(timer);this._transportTimers.clear();
@@ -1114,7 +1251,7 @@ export class Engine {
     const address=trackAddress(this.store.project,event.trackId),time=event.time;
     if(event.type==='note'&&address?.kind==='instrument'&&this.instrumentAudible(address.index)){
       const automation=this._eventAutomation(event);
-      const id=this._startVoice(address.index,event.pitch,event.velocity,{time,duration:event.duration,source:'transport',held:false,seed:event.seed,chaseOffsetSeconds:event.chaseOffsetSeconds,prepared:event.prepared,automation});
+      const id=this._startVoice(address.index,event.pitch,event.velocity,{time,duration:event.duration,beat:event.beat,source:'transport',held:false,seed:event.seed,chaseOffsetSeconds:event.chaseOffsetSeconds,prepared:event.prepared,automation});
       for(const p of event.expression||[])if(p.type==='bend')this.setNotePitchBend(id,p.value,Math.max(time,time+beatToSeconds(this.store.project,event.beat+(p.offset||0))-beatToSeconds(this.store.project,event.beat)-(event.rangeChaseSeconds||0)));
       return id;
     }

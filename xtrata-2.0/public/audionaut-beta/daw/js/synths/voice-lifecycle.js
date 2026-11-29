@@ -2,6 +2,8 @@ import { synthOversampling } from "./capabilities.js";
 import { replayChasedAutomation } from "./automation-replay.js";
 import { scheduleDspBoundary } from "../plugin-automation.js";
 import { seededRandom, seedNumber } from "./resources.js";
+import { scheduleGlide } from "../voicing.js";
+import { modActive, modOutput, attachModulation } from "../modulation.js";
 import { preparedSynthVoice, prepareSynthVoice, renderSynthVoice } from "./render-pool.js";
 // A voice owns every node it creates, including modulators and scheduled sources.
 // Open native gates use Infinity as a *declaration*, never as a Web Audio timestamp:
@@ -37,6 +39,37 @@ function sustainBuffer(ctx, original, gate) {
   return { start: (start + fade) / sr, end: end / sr };
 }
 
+// What the modulation kit can move on a built voice: the host targets, every
+// pitched source, and each live control. A control bound to a filter's cutoff is
+// moved through that filter's detune, so the swing is in octaves, not hertz.
+function modTargets(synth, nodes, bindings, pitchTargets, host = new Map()) {
+  const targets = new Map(host);
+  if (pitchTargets.length) targets.set("@pitch", pitchTargets.map((param) => ({ param, depth: 1200 })));
+  const filters = [...nodes].filter((n) => n && n.frequency && n.detune && n.Q && typeof n.getFrequencyResponse === "function");
+  for (const [key, list] of bindings) {
+    const def = (Array.isArray(synth.params) ? synth.params : []).find((p) => p.key === key), out = [];
+    for (const { target, map } of list) {
+      if (!target || typeof target === "function" || typeof target.setValueAtTime !== "function") continue;
+      const filter = filters.find((n) => n.frequency === target);
+      if (filter) { out.push({ param: filter.detune, depth: 4800 }); continue; }
+      if (!def || !Number.isFinite(def.min) || !Number.isFinite(def.max)) continue;
+      const depth = (map(def.max) - map(def.min)) / 2;
+      if (Number.isFinite(depth) && depth) out.push({ param: target, depth });
+    }
+    if (out.length) targets.set(key, out);
+  }
+  return targets;
+}
+
+// The targets a synth offers, found by building one silent voice.
+export function probeModTargets(synth, synthId, params) {
+  try {
+    const ctx = new OfflineAudioContext(2, 128, 44100);
+    const voice = createNativeVoice(ctx, ctx.destination, synth, synthId, { pitch: 60, vel: .8, time: 0, dur: .05, bpm: 120 }, params, () => {}, { seed: 1, probe: true });
+    return voice.modTargetKeys || [];
+  } catch { return []; }
+}
+
 function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnded, options = {}) {
   const nodes = new Set(), sources = [], pitchTargets = [];
   const bindings = new Map(), replayers = [];
@@ -45,14 +78,19 @@ function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnd
   // This is an analysis/render window; the resulting source loops until key-up.
   const renderSpan = Math.min(6, Math.max(4, (params.attack || 0) + 1.5));
   const gate = ctx.createGain();
-  gate.connect(destination);
+  const mod = modActive(options.mod) ? options.mod : null, stage = mod ? modOutput(ctx, mod, destination) : null;
+  let modulation = null;
+  gate.connect(stage ? stage.input : destination);
+  if (stage) for (const n of stage.nodes) nodes.add(n);
   if (note.offset > 0 && note.resumeAt != null) { gate.gain.setValueAtTime(.0001,note.resumeAt); gate.gain.linearRampToValueAtTime(1,note.resumeAt+.005); }
   nodes.add(gate);
-  let ended = false, constructed = false, pending = 0, releaseAt = null, bend = null;
+  let ended = false, constructed = false, pending = 0, releaseAt = null, bend = null, glide = null;
   const finish = () => {
     if (ended || !constructed || pending) return;
     ended = true;
     if (bend) { try { bend.stop(); } catch {} }
+    if (glide) { try { glide.stop(); } catch {} }
+    modulation?.dispose();
     for (const n of nodes) { try { n.disconnect(); } catch {} }
     nodes.clear();
     onEnded?.();
@@ -85,6 +123,9 @@ function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnd
     const source = sources.find(record => record.node === node);
     if (source) source.pitched = true;
   };
+  // Nodes a synth builds itself (an AudioWorklet) join the voice's ownership and pitch control here.
+  const adoptedPitch = [];
+  context.adoptNode = (node, { pitch } = {}) => { nodes.add(node); if (pitch) adoptedPitch.push(pitch); return node; };
   const names = new Set();
   for (let prototype = ctx; prototype; prototype = Object.getPrototypeOf(prototype)) for (const key of Object.getOwnPropertyNames(prototype)) names.add(key);
   for (const property of names) {
@@ -166,6 +207,8 @@ function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnd
       const frequency = s.frequency ?? s.node.frequency?.value ?? 0;
       if (s.node.detune && (frequency >= 20 || s.pitched || (!s.node.loop && !!s.node.buffer))) pitchTargets.push(s.node.detune);
     }
+    pitchTargets.push(...adoptedPitch);
+    if (mod) modulation = attachModulation(ctx, mod, { note, startAt: note.resumeAt ?? note.time, age: note.resumeAt != null ? note.resumeAt - note.time : 0, targets: modTargets(synth, nodes, bindings, pitchTargets, stage.targets) });
   } catch (error) {
     for (const s of sources) { try { s.stop(ctx.currentTime); } catch {} }
     for (const n of nodes) { try { n.disconnect(); } catch {} }
@@ -175,6 +218,7 @@ function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnd
   const voice = {
     gate, sources, nodes,
     bindings,
+    get modTargetKeys() { return [...modTargets(synth, nodes, bindings, pitchTargets).keys()].filter((key) => !key.startsWith('@')); },
     tailSeconds: Number.isFinite(note.dur) ? Math.max(0, ...sources.map(s => (s.stopAt ?? (s.startAt + (s.node.buffer?.duration || 0))) - note.time - note.dur)) : Math.max(0, params.release ?? params.rel ?? .25),
     setParameters(patch, at = ctx.currentTime, automation = {}) {
       if (Object.keys(patch).some((key) => !bindings.has(key))) return false;
@@ -203,6 +247,17 @@ function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnd
       }
       bend.offset.setTargetAtTime(Math.max(-48, Math.min(48, +semitones || 0)) * 100, at, 0.003);
     },
+    // A second cents signal beside the bend, so a slide and the wheel add up.
+    setGlide(semitones, at = ctx.currentTime, seconds = 0, from = null) {
+      if (ended || !pitchTargets.length) return;
+      if (!glide) {
+        glide = ctx.createConstantSource(); nodes.add(glide);
+        glide.offset.value = 0;
+        for (const p of pitchTargets) glide.connect(p);
+        glide.start();
+      }
+      scheduleGlide(glide.offset, ctx, 0, semitones, at, seconds, from);
+    },
     release(at = ctx.currentTime, seconds = 0.25, immediate = false) {
       const t = Math.max(ctx.currentTime, at);
       if (ended || (releaseAt != null && releaseAt <= t && !immediate)) return;
@@ -218,6 +273,8 @@ function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnd
         try { s.stop(end + 0.002); s.stopAt = end + 0.002; } catch {}
       }
       if (bend) { try { bend.stop(end + 0.003); } catch {} }
+      if (glide) { try { glide.stop(end + 0.003); } catch {} }
+      modulation?.stop(end + 0.003);
     },
     stop(at = ctx.currentTime) { this.release(at, 0, true); },
   };
@@ -232,13 +289,16 @@ function createNativeVoice(ctx, destination, synth, synthId, note, params, onEnd
 export function createVoice(ctx, destination, synth, synthId, note, params, onEnded, options = {}) {
   if (note.offset > 0) note = {...note, time:note.time-note.offset, resumeAt:note.time, dur:Number.isFinite(note.dur)?note.dur+note.offset:note.dur};
   let current, ended = false, released = false, bend = 0, releaseAt = null, releaseSeconds = params.release ?? params.rel ?? .25;
-  let state = { ...params }, generation = 0;
+  let state = { ...params }, generation = 0, slide = null;
+  // Where the slide has got to, so a rebuilt voice carries on from the same pitch.
+  const slideAt = (t) => !slide ? 0 : t >= slide.at + slide.seconds ? slide.to : t <= slide.at ? slide.from : slide.from + (slide.to - slide.from) * (t - slide.at) / slide.seconds;
   const children = new Set();
   const finish = (child) => { children.delete(child); if (!children.size && !ended) { ended = true; onEnded?.(); } };
   const build = (patch, resumeAt) => {
     let child;
     child = createNativeVoice(ctx, destination, synth, synthId, { ...note, ...(resumeAt == null ? {} : { resumeAt }) }, patch, () => finish(child), {...options, prepared: resumeAt == null ? options.prepared : undefined});
     children.add(child); if (bend) child.setBend(bend, resumeAt ?? note.time);
+    if (slide) { const t = resumeAt ?? note.time; child.setGlide(slide.to, t, Math.max(0, slide.at + slide.seconds - t), slideAt(t)); }
     return child;
   };
   current = build(state);
@@ -247,6 +307,11 @@ export function createVoice(ctx, destination, synth, synthId, note, params, onEn
     get ended() { return ended; }, get released() { return released; }, get disposed() { return ended || (releaseAt != null && ctx.currentTime >= releaseAt); }, ready: Promise.resolve(true), latencySeconds: (options.latencySamples ?? (synthOversampling(synthId,params) === 2 ? 128 : 0)) / ctx.sampleRate,
     get tailSeconds() { return Math.max(current.tailSeconds || 0, +releaseSeconds || 0); },
     setBend(semitones, at = ctx.currentTime) { bend = semitones; for (const child of children) child.setBend(semitones, at); },
+    setGlide(semitones, at = ctx.currentTime, seconds = 0, from = null) {
+      const t = Math.max(ctx.currentTime, at);
+      slide = { from: from ?? slideAt(t), to: semitones, at: t, seconds: Math.max(0, seconds) };
+      for (const child of children) child.setGlide(semitones, t, seconds, from);
+    },
     release(at = ctx.currentTime, seconds = releaseSeconds, immediate = false) { released = true; releaseAt = at; releaseSeconds = seconds; generation++; for (const child of children) child.release(at, seconds, immediate); },
     stop(at = ctx.currentTime) { this.release(at, 0, true); },
     async setParameters(patch, at = ctx.currentTime, automation = {}) {
