@@ -254,10 +254,12 @@ export function mount(root) {
     LEFT = compactTracks ? Math.min(104, Math.floor(width * .21)) :
       touch ? Math.min(350, Math.floor(width * .52)) :
       width >= 1000 ? 560 : width >= 700 ? 300 : Math.min(220, Math.floor(width * .55));
-    // The expanded instrument strip occupies 14 grid cells including its two double-width fields.
-    // Keep this in step with the touch grid's 44px targets, 3px gaps and 15px side insets.
+    // The expanded instrument strip occupies 15 grid cells: 11 buttons and fields (Record arming
+    // included) plus the name and synth picker at double width. Keep this in step with the touch
+    // grid's 44px targets, 3px gaps and 15px side insets, and with the controls in the strip.
+    const TOUCH_CELLS = 15;
     const columns = Math.max(2, Math.floor((LEFT - 15 + 3) / 47));
-    const touchHeight = Math.ceil(14 / columns) * 47 + 8;
+    const touchHeight = Math.ceil(TOUCH_CELLS / columns) * 47 + 8;
     TRACK = compactTracks ? 48 : touch ? touchHeight :
       width >= 1000 ? 48 : width >= 700 ? 96 : 144;
     tracksButton.setAttribute('aria-expanded', String(!compactTracks));
