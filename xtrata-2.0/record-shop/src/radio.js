@@ -13,7 +13,7 @@ export function initRadio(app){
     const w=cyl(g,.105,.105,.02,cone,0,-.07,.125,24);w.rotation.x=Math.PI/2;w.castShadow=false;const t=cyl(g,.04,.04,.02,M.silver,0,.13,.125,16);t.rotation.x=Math.PI/2;t.castShadow=false;box(g,.04,.3,.04,M.black,0,.3,-.06,{cast:false});}
   R.speakers=SP;
   // artist by artist: up to three songs from one artist, then the next; later rounds pick up that artist's other songs
-  const by=new Map();for(const r of cat.releases)for(const t of r.tracks){if(t.seconds<10)continue;const k=(r.artist||'Xtrata Music').trim().toLowerCase();if(!by.has(k))by.set(k,[]);by.get(k).push({rel:r,t});}
+  const by=new Map();for(const r of cat.releases)for(const t of r.tracks){if(t.seconds<10||t.explicit)continue;const k=(r.artist||'Xtrata Music').trim().toLowerCase();if(!by.has(k))by.set(k,[]);by.get(k).push({rel:r,t});}
   const artists=[...by.values()],order=[];for(let round=0;round<6;round++)for(const a of artists){for(let k=0;k<3;k++){const it=a[round*3+k];if(it)order.push(it);else if(round===0)break;}}
   R.order=order;R.qa=()=>({on:R.on,available:R.available,state:R.state,now:R.now?{id:R.now.id,artist:R.now.artist,title:R.now.title}:null,i:idx,queue:order.length,speakers:panners.length,duck:duck,muted:R.muted(),near:R.nearGain(app.camera.position.x,app.camera.position.z).map(v=>+v.toFixed(3)),level:+R.level().toFixed(5),characters:SPK,time:cur?cur.el.currentTime:0,dur:dur,paused:cur?cur.el.paused:true,artists:order.slice(0,8).map(o=>o.rel.artist)});
   let ctx=null,master=null,panners=[],near=[],meter=null,decks=[],cur=null,idx=0,dur=0,busy=false,duck=1,retry=0,started=false;
