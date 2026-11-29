@@ -88,7 +88,9 @@ export function initProjectLibrary({ confirmReplace = () => true, openFile = nul
         more.append(summary);
         for (const v of entry.versions) {
           const line = document.createElement("div");
-          const label = document.createElement("span"); label.textContent = `Saved ${new Date(v.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" })}`; label.title = v.name;
+          const label = document.createElement("span"); const at = new Date(v.time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "medium" });
+          // versions the app saved are named "<Project> <date time>"; files gathered from elsewhere keep their own names
+          label.textContent = v.stamped ? `Saved ${at}` : `${v.name.replace(/\.json$/i, "")} · ${at}`; label.title = v.name;
           const b = document.createElement("button"); b.textContent = "Open";
           b.addEventListener("click", () => openFromFolder(entry, v, b));
           line.append(label, b); more.append(line);

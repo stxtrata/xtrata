@@ -208,6 +208,7 @@ async function latestIn(dir, folderName) {
 
 // When a version was saved: the time in its name (copies are written later than the save they
 // keep), else the file's own modification time.
+const STAMPED = / \d{4}-\d\d-\d\d \d\d-\d\d-\d\d(?: \(\d+\))?\.json$/i;
 function savedAt(v) {
   const m = / (\d{4})-(\d\d)-(\d\d) (\d\d)-(\d\d)-(\d\d)(?: \((\d+)\))?\.json$/i.exec(v.name);
   // two saves in the same second: "(2)", "(3)"… are the later ones
@@ -231,7 +232,7 @@ export async function listProjects(root) {
       }
       const others = (await jsonFiles(handle)).filter((f) => f.name !== latest.name);
       versions = [...versions, ...others]
-        .map((v) => ({ ...v, time: savedAt(v) }))
+        .map((v) => ({ ...v, time: savedAt(v), stamped: STAMPED.test(v.name) }))
         .sort((a, b) => b.time - a.time);
       projects.push({ folder: name, name, latest, versions, modified: latest.file.lastModified });
     } else if (/\.json$/i.test(name)) {
