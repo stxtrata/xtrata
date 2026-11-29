@@ -22,6 +22,7 @@ import { renderOrdinalReferences } from "./ordinal-links.js";
 import { sourceIdentity } from "./assets.js";
 import { initPerformanceControls } from "./performance-controls.js";
 import { initProjectLibrary } from "./project-library.js";
+import { folderSupported, folderStatus, ensureFolder, saveProjectFile } from "./project-folder.js";
 import { initPublish } from "./publish.js";
 import { initWorkspace } from "./pro-workspace.js";
 import { bindRecordArm } from './record-controls.js';
@@ -238,36 +239,63 @@ function initSequenceBar() {
 
 // ------------------------------------------------------------ file ops
 function initFileOps() {
+  // Save: into the project's own folder inside "Audionaut Projects" where the browser allows it
+  // (see project-folder.js), otherwise a downloaded file as before.
   $("#btn-save").addEventListener("click", async () => {
     try {
+      if (folderSupported()) {
+        if ((await folderStatus()).state === "none")
+          ui.setStatus('Choose where to keep your projects: in Documents, click "New Folder", name it Audionaut Projects, then choose it.');
+        const root = await ensureFolder();
+        if (!root) return ui.setStatus("Not saved: no projects folder was chosen. Projects ▸ Download a copy also saves a file.", true);
+        const { projectId, projectName } = store.project;
+        const path = await saveProjectFile(root, { projectId, projectName, text: await persist.exportProjectAsync() });
+        sessionState.edited = false;
+        return ui.setStatus(`Saved to ${path}`);
+      }
       await persist.downloadProject();
       sessionState.edited = false;
       ui.setStatus("Project exported as JSON.");
-    } catch (error) { ui.setStatus(`Export failed: ${error.message}`, true); }
+    } catch (error) { ui.setStatus(`Save failed: ${error.message}`, true); }
   });
-  $("#btn-load").addEventListener("click", () => $("#file-input").click());
+  // Load opens the Projects panel (your folder's projects, plus "Open another file…") where the
+  // browser has folder access; otherwise the file picker as before.
+  $("#btn-load").addEventListener("click", () =>
+    folderSupported() ? document.dispatchEvent(new CustomEvent("audionaut:open-projects")) : $("#file-input").click());
   $("#file-input").addEventListener("change", async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
     if (!confirmReplace()) return;
-    const unchanged = replacementGuard();
-    try {
-      if(!await openProjectFile(file,{guard:unchanged,onStatus:ui.setStatus}))return;
-      ui.setStatus("Project loaded. Fetching samples…");
-      const failures = await sampleRestore;
-      ui.refreshAllChannels();
-      const note = takeImportNote();
-      ui.setStatus(
-        (failures.length
-          ? `Project opened; retry audio in channels ${failures.join(", ")}.`
-          : `Loaded "${store.project.projectName}".`) + (note ? ` ${note}` : ""),
-        !!failures.length,
-      );
-    } catch (err) {
-      ui.setStatus(`Import failed: ${err.message}`, true);
-    }
+    await openFile(file);
   });
+  initFileOpsRest();
+}
+
+// Open a project file (Load, or a project in the Projects folder). Resolves true once loaded.
+async function openFile(file) {
+  const unchanged = replacementGuard();
+  try {
+    if(!await openProjectFile(file,{guard:unchanged,onStatus:ui.setStatus}))return false;
+    ui.setStatus("Project loaded. Fetching samples…");
+    const failures = await sampleRestore;
+    ui.refreshAllChannels();
+    const note = takeImportNote();
+    ui.setStatus(
+      (failures.length
+        ? `Project opened; retry audio in channels ${failures.join(", ")}.`
+        : `Loaded "${store.project.projectName}".`) + (note ? ` ${note}` : ""),
+      !!failures.length,
+    );
+    return true;
+  } catch (err) {
+    ui.setStatus(`Import failed: ${err.message}`, true);
+    return false;
+  }
+}
+
+// Starter songs and the rest of the file menu.
+function initFileOpsRest() {
   $("#btn-starter").addEventListener("click", async () => {
     if (!confirm("Load the starter session? Unsaved changes will be lost.")) return;
     stopAll();
@@ -451,7 +479,7 @@ async function boot() {
   initSynthPanel();
   initMidi();
   initPerformanceControls();
-  initProjectLibrary({ confirmReplace });
+  initProjectLibrary({ confirmReplace, openFile, openOther: () => $("#file-input").click(), download: () => persist.downloadProject() });
   initPublish({ samplesReady: () => sampleRestore });
   initArrange();
   const sourceBrowser=detail=>import('./source-browser.js').then(m=>m.openSourceBrowser(detail)).catch(error=>ui.setStatus(error.message,true));
