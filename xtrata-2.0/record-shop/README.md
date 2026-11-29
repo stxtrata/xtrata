@@ -30,10 +30,38 @@ npm test             # CHROME=/path/to/chrome to override the browser
 ```
 
 The suites drive the built file from disk with real mouse, keyboard and touch events. `h_stream.py` replays
-real downloaded inscriptions through a mocked route; nothing in the tests talks to the live site or a wallet.
+real downloaded inscriptions through a mocked route; `j_live.py` serves the page over a local web server with a mocked
+live catalogue and length endpoint. Nothing in the browser tests talks to the live site or a wallet. The catalogue and
+length rules are tested in `../functions/lib/__tests__/shop-catalogue.test.ts` (`npx vitest run` from the site root).
+
+## Catalogue — new songs and albums appear on their own
+
+On the live site the shop loads `/music/shop/catalogue` (`functions/music/shop/catalogue.ts`, built by
+`functions/lib/shop-catalogue.ts`) and only falls back to the snapshot built into the page if that is unavailable, not
+JSON, or rejected by `normalize()` (also offline, from `file://`, or with `?nodata`).
+
+- **What is listed:** every song the radio has verified (`radio_metadata`: `status='ready'`, `is_song=1`) whose
+  inscription is a sealed HTML player on the shop contract — the players the shop can stream. A new single shows up
+  within about a minute of the radio verifying it (the response is edge-cached for 60 s).
+- **Albums:** songs whose player names the same artist + album are one release, tracks in inscription order. A release
+  id depends only on artist + album (or the song, for a single), so an album keeps its id as songs are added; it moves
+  from single to EP (2–5 tracks) to album (6+). A crate saved against the old snapshot ids is carried over by first track.
+- **Running lengths:** remembered in D1 (`shop_song_lengths`, created on first use). A song nobody has loaded yet is
+  listed at an estimated 3:00 (`est`, shown as `~3:00`). The first time any visitor's browser loads it, the shop reads
+  the real length — from the WebM header of the cued opening (`src/media-length.js`; 33 of the 49 snapshot tracks), or
+  from the audio element when the whole file or a linked audio inscription is loaded — updates the case, and posts it
+  once to `POST /music/shop/lengths {id, seconds}`. The server accepts only verified songs and 3 s–3 h, keeps up to five
+  reports from different visitors (salted address hash, never the address) and uses their median, and limits one
+  address to 120 reports an hour.
+- **Explicit songs** (`EXPLICIT_SONGS` in `src/lib/radio/artist-credits.mjs`) are listed but never played by the shop
+  radio, same as the web radio.
+- **Coming later:** artists choosing which singles and albums appear, how many prints and editions, and prices. That
+  belongs in `shop-catalogue.ts` (filter and annotate the releases it builds), most likely fed by the artist releases
+  system (`functions/lib/radio-releases.ts`). Until then everything verified on chain is listed.
 
 ## What it reads from the network
 
+- `/music/shop/catalogue` (GET) and `/music/shop/lengths` (POST, a song's running length) — see above.
 - `https://xtrata.xyz/i/<inscription id>` — each track's on-chain player, for its artwork and audio.
 - `https://xtrata.xyz/index/<contract>` — to pick random image inscriptions for the poster frames.
 - `https://xtrata.xyz/hiro/mainnet` — one read-only `get-primary` call on the BNS-V2 contract per poster inscriber, so a
@@ -105,6 +133,7 @@ Set before the page loads, or use the query string:
 window.XTRATA_SHOP_CONFIG = {
   cdPreviewSeconds: 30,      // 0 removes the CD limit
   stream: true,              // false = no on-chain audio or artwork
+  catalogueUrl: '…', lengthsUrl: '…', reportLengths: true,  // defaults: catalogue / lengths beside the page
   radio: true, radioSeconds: 32, radioVolume: 0.42,
   sky: 'live',               // 'live' | 'rain' | 'golden'
   weather: true, location: { lat: 53.48, lon: -2.24, name: 'Manchester' },

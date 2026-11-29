@@ -107,7 +107,12 @@ Purpose: one-stop map of where code lives and which files to touch for common up
   copied there from `public/`. The Audionaut booth (`record-shop/src/booth.js`, model in `record-shop/src/fork.js`, explainer pages in `record-shop/src/booth-info.js`) is a
   permanent in-shop forking demo: fork, vary, borrow and edit songs built from credited layers, with a family tree and
   credits. Browser synthesis only; placeholder makers; no saving, inscribing or payments; links to `/audionaut/`. The
-  shop radio is quiet, localised per speaker and silent while any CD, record or the booth plays.
+  shop radio is quiet, localised per speaker and silent while any CD, record or the booth plays; it never plays
+  explicit songs. The catalogue is live: `GET /music/shop/catalogue` (`functions/lib/shop-catalogue.ts`) lists every
+  radio-verified HTML song on the shop contract, grouped into albums by artist + album in inscription order, with the
+  built-in snapshot as fallback. Running lengths are learnt by the first browser to load a song and remembered through
+  `POST /music/shop/lengths` (D1 `shop_song_lengths`, median of up to five visitors, 120 reports/hour per address).
+  Artist choice of what appears, prints, editions and pricing are planned and will plug into `shop-catalogue.ts`.
   See `record-shop/README.md`.
 - `music/artist/` provides `/music/artist/`, royalty overview, collection list and
   a planned pay-per-play reporting page. `src/music-artist/routes.ts` is the

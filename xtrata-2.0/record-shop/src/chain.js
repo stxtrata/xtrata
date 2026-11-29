@@ -1,3 +1,4 @@
+import {webmSeconds,b64Head} from './media-length.js';
 import {clamp} from './util.js';
 // Streams each track straight from its on-chain Xtrata player inscription (https://xtrata.xyz/i/<inscription id>).
 // A player is an HTML document that either embeds its audio + cover as base64 data URIs, or points at other
@@ -19,6 +20,13 @@ export function initChain(app){
   const el=new Audio();el.preload='auto';try{el.preservesPitch=false;el.mozPreservesPitch=false;el.webkitPreservesPitch=false;}catch(e){}
   C.el=el;let cur=null,mode=null,ready=false,unlocked=false,lastPct=-10;const full=new Map(),part=new Map();
   C.unlock=()=>{if(unlocked)return;unlocked=true;try{el.muted=true;el.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';const p=el.play();if(p&&p.then)p.then(()=>{if(!cur){el.pause();}el.muted=false;}).catch(()=>{el.muted=false;});else el.muted=false;}catch(e){el.muted=false;}};
+  // ---- running lengths: a track the live catalogue only has an estimate for gets its real length the first time this
+  // browser loads it (from the WebM header of the cued opening, or from the whole file), and the server remembers it ----
+  const told=new Set();
+  C.learn=(id,sec)=>{const e=app.trackById&&app.trackById.get(id);if(!e||!e.t.est||!(sec>=3&&sec<=10800))return;const t=e.t;t.seconds=Math.round(sec*10)/10;delete t.est;
+    e.rel.seconds=e.rel.tracks.reduce((a,x)=>a+x.seconds,0);e.rel.minutes=Math.round(e.rel.seconds/6)/10;app.emit('lengths',{id,seconds:t.seconds});
+    if(!told.has(id)&&cfg.reportLengths!==false&&/^https?:$/.test(location.protocol)){told.add(id);fetch(cfg.lengthsUrl||(app.shopUrl?app.shopUrl('lengths'):'lengths'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,seconds:t.seconds}),keepalive:true}).catch(()=>{});}};
+  const headLen=(b64,mime)=>{if(!/webm/i.test(mime||''))return null;try{return webmSeconds(b64Head(b64));}catch(e){return null;}};
   const setState=(st,err)=>{C.state=st;C.error=err||null;app.emit('playback');};
   const b64Blob=(b64,mime)=>{const bin=atob(b64),n=bin.length,u=new Uint8Array(n);for(let k=0;k<n;k++)u[k]=bin.charCodeAt(k);return URL.createObjectURL(new Blob([u],{type:mime}));};
   C.pins=new Set();
@@ -26,7 +34,7 @@ export function initChain(app){
   // whole song (vinyl, or a CD seek beyond the cued opening)
   function loadFull(id){let p=full.get(id);if(p)return p;
     p=(async()=>{const html=await getText(urlOf(id),0,pct=>{if(cur===id&&pct-lastPct>=4){lastPct=pct;C.pct=pct;app.emit('playback');}}),src=audioSrc(html);
-      if(!src)throw new Error('no audio found in the player');if(src.startsWith('data:'))return {url:dataToBlobUrl(src),blob:true,kind:'embedded',safe:1e9};
+      if(!src)throw new Error('no audio found in the player');if(src.startsWith('data:')){const c=src.indexOf(',');C.learn(id,headLen(src.slice(c+1,c+1+22000),src.slice(5,c)));return {url:dataToBlobUrl(src),blob:true,kind:'embedded',safe:1e9};}
       const d=depId(src);return {url:d?urlOf(d):src,blob:false,kind:d?'recursive #'+d:'linked',safe:1e9};})();
     full.set(id,p);p.catch(()=>full.delete(id));trim(full,4,id);return p;}
   // quick cue: only the opening of the song (the start of the player file), enough for a CD preview to begin at once
@@ -37,7 +45,7 @@ export function initChain(app){
       const find=()=>{linked=attr(r.text,/<source\b[^>]*?\ssrc="(https?:\/\/[^"]+)"[^>]*?type="audio\//i)||attr(r.text,/<audio\b[^>]*?\ssrc="(https?:\/\/[^"]+)"/i);m=/\ssrc="data:(audio\/[^",]*?)(?:;base64)?,/i.exec(r.text);};find();
       if(!linked&&(!m||(r.text.length-(m.index+m[0].length)<260000&&r.text.indexOf('"',m.index+m[0].length)<0))&&!r.whole&&r.text.length>=n-8){n=m?m.index+m[0].length+1100000:3000000;r=await getRange(urlOf(id),n);find();}
       if(linked){const d=depId(linked);return {url:d?urlOf(d):linked,blob:false,kind:d?'recursive #'+d:'linked',safe:1e9};}
-      if(!m)return null;const st=m.index+m[0].length,end=r.text.indexOf('"',st);
+      if(!m)return null;const st=m.index+m[0].length,end=r.text.indexOf('"',st);C.learn(id,headLen(r.text.slice(st,st+22000),m[1]));
       if(end>=0)return {url:b64Blob(r.text.slice(st,end),m[1]),blob:true,kind:'embedded',safe:1e9};            // short song: the cue is the whole thing
       let b=r.text.slice(st).replace(/[^A-Za-z0-9+/]/g,'');b=b.slice(0,b.length-b.length%4);const all=r.total?r.total-st:0;
       const safe=all>0?b.length/all*seconds*.9-1.5:8;if(safe<4)return null;return {url:b64Blob(b,m[1]),blob:true,kind:'embedded',safe,cue:true};})();
@@ -52,7 +60,7 @@ export function initChain(app){
   const LIM=()=>P.previewLimit||0;
   // how far into the song the current play may run before it needs more than the cued opening
   const reach=s=>s.source==='vinyl'||!LIM()?1e9:s.elapsed+Math.max(0,LIM()-(s.preview>=LIM()?0:s.preview))+1;
-  function attach(id,a,m){return new Promise((res,rej)=>{if(cur!==id)return res(null);const ok=()=>{off();res(a);},bad=()=>{off();rej(new Error('this browser could not decode the audio'));},off=()=>{el.removeEventListener('loadedmetadata',ok);el.removeEventListener('error',bad);};
+  function attach(id,a,m){return new Promise((res,rej)=>{if(cur!==id)return res(null);const ok=()=>{off();if(m==='full'&&isFinite(el.duration)&&el.duration>0)C.learn(id,el.duration);res(a);},bad=()=>{off();rej(new Error('this browser could not decode the audio'));},off=()=>{el.removeEventListener('loadedmetadata',ok);el.removeEventListener('error',bad);};
     el.addEventListener('loadedmetadata',ok);el.addEventListener('error',bad);mode=m;el.src=a.url;el.load();});}
   function begin(t,wantFull){const id=t.id;el.pause();cur=id;ready=false;C.id=id;C.pct=0;lastPct=-10;setState('loading');
     const pick=wantFull||full.has(id)?loadFull(id).then(a=>[a,'full']):loadCue(id,t.seconds).catch(()=>null).then(a=>a&&reach(P.s)<=a.safe?[a,a.cue?'cue':'full']:loadFull(id).then(f=>[f,'full']));

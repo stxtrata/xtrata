@@ -30,15 +30,19 @@ app.whenIdle=fn=>app.idleQ.push(fn);
 function fatal(msg){const l=$('loader');l.hidden=false;l.querySelector('p').textContent=msg;}
 
 async function boot(){
+  // the shop's own server endpoints sit beside the page (/music/shop/catalogue), whether or not the address ends in a slash
+  app.shopUrl=p=>{const u=new URL(location.href);u.search='';u.hash='';if(!u.pathname.endsWith('/'))u.pathname=/\.[a-z0-9]+$/i.test(u.pathname)?u.pathname.replace(/[^/]*$/,''):u.pathname+'/';return new URL(p,u).href;};
   // ---- catalogue: embedded snapshot, optional valid override ----
   const ej=id=>{const e=$(id);if(!e)return null;try{return JSON.parse(e.textContent);}catch(e2){return null;}};
-  let cat=normalize(RAW);app.catalogSource='embedded snapshot';
+  let cat=normalize(RAW);app.catalogSource='embedded snapshot';const snapshot=cat;
   const bc=ej('bundled-catalog');if(bc&&bc.images&&typeof bc.images==='object')cat.images=bc.images;
   app.media=ej('bundled-media')||{};
   const tryOverride=(raw,label)=>{try{const c=normalize(raw);if(!Object.keys(c.images).length)c.images=cat.images;cat=c;app.catalogSource=label;}catch(e){app.notes.push(label+' rejected ('+e.message+') — using the embedded catalogue.');}};
   if(window.XTRATA_SHOP_DATA)tryOverride(window.XTRATA_SHOP_DATA,'window.XTRATA_SHOP_DATA');
-  else if(/^https?:$/.test(location.protocol)&&!qs.has('nodata')){try{const r=await Promise.race([fetch('data.json',{cache:'no-store'}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),2500))]);if(r.ok)tryOverride(await r.json(),'data.json');}catch(e){}}
-  app.catalog=cat;app.relById={};for(const r of cat.releases)app.relById[r.id]=r;
+  else if(/^https?:$/.test(location.protocol)&&!qs.has('nodata')){try{const r=await Promise.race([fetch((window.XTRATA_SHOP_CONFIG||{}).catalogueUrl||app.shopUrl('catalogue'),{cache:'no-cache'}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),4000))]);if(r.ok&&/json/.test(r.headers.get('content-type')||''))tryOverride(await r.json(),'live catalogue');}catch(e){}}
+  // a crate saved against the built-in snapshot still finds its releases in the live catalogue (matched by first track)
+  app.idAlias={};if(cat!==snapshot){const live=new Map();for(const r of cat.releases)for(const t of r.tracks)live.set(t.id,r.id);for(const r of snapshot.releases){const to=live.get(r.tracks[0].id);if(to&&to!==r.id)app.idAlias[r.id]=to;}}
+  app.catalog=cat;app.relById={};app.trackById=new Map();for(const r of cat.releases){app.relById[r.id]=r;for(const t of r.tracks)app.trackById.set(t.id,{t,rel:r});}
   // ---- renderer ----
   const canvas=$('c');let renderer;
   try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}catch(e){return fatal('This browser could not start WebGL, which the 3D shop needs.');}

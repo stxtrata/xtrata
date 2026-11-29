@@ -87,7 +87,7 @@ export function initShop(app){
   S.openRelease=(rel,playIdx)=>{S.routeCD(rel,s=>{app.whenIdle(()=>{if(!s.out)app.stock.extract(s,playIdx!=null?{playIdx}:{autoOpen:true});});});};
   // ---------- crate list ----------
   const KEY='xtrata-music/crate-v1';
-  try{const raw=localStorage.getItem(KEY);if(raw){const a=JSON.parse(raw);if(Array.isArray(a))for(const e of a)if(e&&app.relById[e.id]&&(e.format==='cd'||e.format==='vinyl')&&!S.crate.some(c=>c.id===e.id&&c.format===e.format))S.crate.push({id:e.id,format:e.format});}}catch(e){S.crate=[];S.storageNote='Saved crate list was unreadable and has been reset.';}
+  try{const raw=localStorage.getItem(KEY);if(raw){const a=JSON.parse(raw);if(Array.isArray(a))for(const e0 of a){const e=e0&&!app.relById[e0.id]&&app.idAlias&&app.idAlias[e0.id]?{...e0,id:app.idAlias[e0.id]}:e0;if(e&&app.relById[e.id]&&(e.format==='cd'||e.format==='vinyl')&&!S.crate.some(c=>c.id===e.id&&c.format===e.format))S.crate.push({id:e.id,format:e.format});}}}catch(e){S.crate=[];S.storageNote='Saved crate list was unreadable and has been reset.';}
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S.crate));}catch(e){}};
   S.inCrate=(rel,format)=>S.crate.some(c=>c.id===rel.id&&c.format===format);
   S.toggleCrate=(rel,format)=>{const i=S.crate.findIndex(c=>c.id===rel.id&&c.format===format);if(i>=0){S.crate.splice(i,1);app.toast('Removed from Crate List: '+rel.title+' ('+(format==='cd'?'CD':'Vinyl')+')');}else{S.crate.push({id:rel.id,format});app.toast('Added to Crate List: '+rel.title+' ('+(format==='cd'?'CD':'Vinyl')+')');}save();app.foley('click');drawPOS();app.emit('crate');};
@@ -105,7 +105,7 @@ export function initShop(app){
   // ---------- artwork monitors ----------
   const mons=[{tex:app.deck.monTex,src:['cd-deck','cd-case'],x:-5.3,z:-4.4},{tex:app.vinyl.monTex,src:['vinyl'],x:4.7,z:-4.4}];let mt=0,frameN=0;
   function drawMon(m,idle){const x=m.tex.userData.canvas.getContext('2d'),pb=app.playback.s;
-    if(pb.rel&&m.src.includes(pb.source)){const t=pb.rel.tracks[pb.idx];x.drawImage(art.track(pb.rel,t).canvas,0,0,256,256);x.fillStyle='rgba(0,0,0,.7)';x.fillRect(0,196,256,60);x.fillStyle='#fff3d6';x.font=`800 18px ${F}`;x.textAlign='left';x.fillText(fitText(x,t.n+'. '+t.title,240),8,220);x.font=`600 14px ${F}`;x.fillStyle='#f2b84b';x.fillText((pb.playing?'▶ ':'❚❚ ')+fmt(pb.elapsed)+' / '+fmt(t.seconds)+' · #'+t.id,8,242);m.idle=false;}
+    if(pb.rel&&m.src.includes(pb.source)){const t=pb.rel.tracks[pb.idx];x.drawImage(art.track(pb.rel,t).canvas,0,0,256,256);x.fillStyle='rgba(0,0,0,.7)';x.fillRect(0,196,256,60);x.fillStyle='#fff3d6';x.font=`800 18px ${F}`;x.textAlign='left';x.fillText(fitText(x,t.n+'. '+t.title,240),8,220);x.font=`600 14px ${F}`;x.fillStyle='#f2b84b';x.fillText((pb.playing?'▶ ':'❚❚ ')+fmt(pb.elapsed)+' / '+(t.est?'~':'')+fmt(t.seconds)+' · #'+t.id,8,242);m.idle=false;}
     else{const T=performance.now()/1000,rel=cat.releases[Math.floor(T/5)%cat.releases.length];x.fillStyle='#0a0810';x.fillRect(0,0,256,256);x.globalAlpha=.55;x.drawImage(art.cover(rel).canvas,58,26,140,140);x.globalAlpha=1;
       x.fillStyle='#58d7e8';for(let i=0;i<32;i++){const h=8+26*Math.abs(Math.sin(T*2.2+i*.45)*Math.sin(T*.7+i*.21));x.fillRect(8+i*7.6,214-h/2,4,h);}
       x.fillStyle='#f2b84b';x.font=`800 20px ${F}`;x.textAlign='center';x.fillText('XTRATA MUSIC',128,190);x.font=`600 12px ${F}`;x.fillStyle='#fff3d6';x.fillText(fitText(x,'Now in stock: '+rel.title,240),128,246);m.idle=true;}
