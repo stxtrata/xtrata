@@ -729,6 +729,8 @@
       // Set by Send; the wallet only opens from the Confirm button, and only
       // while this still matches the inscription and the recipient on screen.
       transferReview: null,
+      // The result of the last send (submitted, cancelled, failed), shown in the send dialog until closed.
+      transferNotice: null,
       adminStatus: null,
       selectedFile: null,
       prepared: null,
@@ -4309,49 +4311,93 @@
       return lookup.primary ?? lookup.names?.[0] ?? null;
     };
 
+    // The review and the result of a send live in a centred dialog, so they can never end up
+    // below the fold of the (pinned) preview panel. The wallet still opens only from Confirm send.
     const renderTransferConfirm = () => {
       const host = dom.transferConfirm;
       if (!host) return;
-      host.replaceChildren();
       const review = state.transferReview;
-      if (!review) {
-        host.hidden = true;
+      const notice = state.transferNotice;
+      if (!review && !notice) {
+        if (host.open) host.close();
+        host.replaceChildren();
+        delete host.dataset.mode;
         return;
       }
-      host.hidden = false;
-      appendTransferCheckLine(
-        host,
-        ['Send inscription ', strongText(formatTokenId(review.tokenId)), ' to:'],
-        'transfer-confirm__line'
-      );
-      if (review.name) {
-        appendTransferCheckLine(host, [strongText(review.name)], 'transfer-confirm__line');
-      }
-      appendTransferCheckLine(host, [fullAddressText(review.recipient)], 'transfer-confirm__line');
-      appendTransferCheckLine(
-        host,
-        ['Transfers cannot be undone.'],
-        'transfer-confirm__line transfer-confirm__warning'
-      );
+      const mode = review ? (state.transferPending ? 'pending' : 'review') : 'result';
+      const hadFocusInside = host.open && host.contains(document.activeElement);
+      const focusedLabel = hadFocusInside && document.activeElement instanceof HTMLButtonElement ? document.activeElement.textContent : null;
+      host.replaceChildren();
+      host.dataset.mode = mode;
+      const title = document.createElement('h3');
+      title.className = 'transfer-dialog__title';
+      title.textContent = review ? 'Confirm send' : 'Send result';
+      host.append(title);
       const actions = document.createElement('div');
       actions.className = 'transfer-confirm__actions';
-      const confirm = document.createElement('button');
-      confirm.className = 'btn';
-      confirm.type = 'button';
-      confirm.textContent = 'Confirm send';
-      confirm.disabled = state.busy || state.transferPending;
-      confirm.addEventListener('click', () => transferSelectedToken());
-      const cancel = document.createElement('button');
-      cancel.className = 'btn secondary';
-      cancel.type = 'button';
-      cancel.textContent = 'Cancel';
-      cancel.disabled = state.transferPending;
-      cancel.addEventListener('click', () => {
-        state.transferReview = null;
-        updateTransferControls();
-      });
-      actions.append(confirm, cancel);
+      if (review) {
+        appendTransferCheckLine(
+          host,
+          ['Send inscription ', strongText(formatTokenId(review.tokenId)), ' to:'],
+          'transfer-confirm__line'
+        );
+        if (review.name) {
+          appendTransferCheckLine(host, [strongText(review.name)], 'transfer-confirm__line');
+        }
+        appendTransferCheckLine(host, [fullAddressText(review.recipient)], 'transfer-confirm__line');
+        appendTransferCheckLine(
+          host,
+          ['Transfers cannot be undone.'],
+          'transfer-confirm__line transfer-confirm__warning'
+        );
+        if (state.transferPending) {
+          appendTransferCheckLine(
+            host,
+            ['Waiting for your wallet. Approve the transfer there.'],
+            'transfer-confirm__line transfer-dialog__wait'
+          );
+        }
+        const confirm = document.createElement('button');
+        confirm.className = 'btn';
+        confirm.type = 'button';
+        confirm.textContent = 'Confirm send';
+        confirm.disabled = state.busy || state.transferPending;
+        confirm.addEventListener('click', () => transferSelectedToken());
+        const cancel = document.createElement('button');
+        cancel.className = 'btn secondary';
+        cancel.type = 'button';
+        cancel.textContent = 'Cancel';
+        cancel.disabled = state.transferPending;
+        cancel.addEventListener('click', () => {
+          state.transferReview = null;
+          updateTransferControls();
+        });
+        actions.append(confirm, cancel);
+      } else {
+        host.dataset.tone = notice.tone ?? 'info';
+        appendTransferCheckLine(host, [notice.text], 'transfer-confirm__line');
+        const close = document.createElement('button');
+        close.className = 'btn';
+        close.type = 'button';
+        close.textContent = 'Close';
+        close.addEventListener('click', () => {
+          state.transferNotice = null;
+          updateTransferControls();
+        });
+        actions.append(close);
+      }
       host.append(actions);
+      if (!host.open) {
+        host.showModal();
+        // Focus the dialog itself, not a button: Enter must never confirm a transfer by accident.
+        host.focus({ preventScroll: true });
+      } else if (!hadFocusInside) {
+        host.focus({ preventScroll: true });
+      }
+      // A redraw while the dialog is open keeps keyboard focus on the same button.
+      if (focusedLabel) {
+        [...host.querySelectorAll('button')].find((button) => button.textContent === focusedLabel)?.focus({ preventScroll: true });
+      }
     };
 
     const updateTransferControls = () => {
@@ -9213,6 +9259,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
             state.transferReview = null;
             resetTransferRecipient();
             dom.transferStatus.textContent = `Transfer submitted: ${payload.txId}`;
+            state.transferNotice = { tone: 'ok', text: `Transfer submitted. Transaction: ${payload.txId}` };
             appendLog(`Transfer submitted: ${payload.txId}`);
             updateControls();
             void loadWalletInscriptions();
@@ -9221,6 +9268,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
             state.transferPending = false;
             state.transferReview = null;
             dom.transferStatus.textContent = 'Transfer cancelled or failed in wallet.';
+            state.transferNotice = { tone: 'warn', text: 'Transfer cancelled or failed in your wallet. Nothing was sent.' };
             appendLog('Transfer cancelled or failed in wallet.');
             updateControls();
           }
@@ -9231,6 +9279,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
         state.transferPending = false;
         state.transferReview = null;
         dom.transferStatus.textContent = `Transfer failed: ${message}`;
+        state.transferNotice = { tone: 'warn', text: `Transfer failed: ${message}` };
         appendLog(`Transfer failed: ${message}`);
         updateControls();
       }
@@ -16198,6 +16247,14 @@ const openCuratedGallery = async (galleryId, options = {}) => {
       updateTransferControls();
     });
     dom.transferButton.addEventListener('click', reviewSelectedTransfer);
+    // Esc closes the send dialog, except while the wallet is waiting on a transfer.
+    dom.transferConfirm?.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      if (state.transferPending) return;
+      state.transferReview = null;
+      state.transferNotice = null;
+      updateTransferControls();
+    });
     // "List for sale" jumps to the Market page with the selected inscription
     // prefilled in the sell form (any currency, optional sponsorship).
     const listForSaleButton = $('listForSaleButton');
