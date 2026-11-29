@@ -54,6 +54,7 @@ export function createAccessScreen() {
   function setState(next: ScreenState, status?: string, label?: string) {
     state = next;
     root.dataset.state = next;
+    root.dataset.signin = '0';
     const [color, pulse, phase, caption] = LIGHTS[next];
     setLights(color, pulse);
     $('phase').textContent = phase;
@@ -87,12 +88,26 @@ export function createAccessScreen() {
   }
 
   /** The wallet prompt is open: stay sealed, show what is being waited for. */
-  function waitingForWallet() {
+  function waitingForWallet(detail = 'Approve the wallet prompt', status = 'WAITING FOR WALLET') {
     resetLocks();
     setFault(false);
-    setScreen('Awaiting identity', 'Approve the wallet prompt', 0, 'idle', 'ID --');
-    setState('sealed', 'WAITING FOR WALLET', CONNECT_LABEL);
+    setScreen('Awaiting identity', detail, 0, 'idle', 'ID --');
+    setState('sealed', status, CONNECT_LABEL);
     setBusy(true);
+  }
+
+  /**
+   * The wallet is connected but the site still needs its signed message (first visit, or the
+   * sign-in ran out). Not an error: amber, one button, and it says exactly what will happen.
+   */
+  function needsSignIn(detail: string, headline = 'One step left: sign in') {
+    resetLocks();
+    setFault(false);
+    setScreen(headline, detail, 50, 'idle', 'ID --');
+    setState('sealed', 'WALLET CONNECTED · SIGN IN TO ENTER', 'SIGN IN');
+    setLights('amber', 'slow');
+    root.dataset.signin = '1';
+    setBusy(false);
   }
 
   function sealed() {
@@ -248,6 +263,7 @@ export function createAccessScreen() {
     scan,
     relock,
     showDenied,
+    needsSignIn,
     showFault
   };
 }

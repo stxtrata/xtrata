@@ -19,6 +19,9 @@ export type GateOptions = {
   maxHeld?: number;
   concurrency?: number;
   signal?: AbortSignal;
+  /** A token id already known to be an Audionaut (that never changes): if the wallet still holds
+   *  it, the answer is yes without asking the collection contract about every other inscription. */
+  prefer?: number;
 };
 
 export type GateResult = { holds: boolean; tokenId?: number; checked: number; truncated: boolean };
@@ -91,6 +94,7 @@ export async function isAudionautToken(tokenId: number, sender: string, opts: Ga
 export async function findAudionaut(address: string, opts: GateOptions = {}): Promise<GateResult> {
   if (!STX_MAINNET_RE.test(address)) throw new Error('Connect a mainnet Stacks address.');
   const { ids, truncated } = await listHeldTokenIds(address, opts);
+  if (opts.prefer !== undefined && ids.includes(opts.prefer)) return { holds: true, tokenId: opts.prefer, checked: 0, truncated };
   const concurrency = Math.max(1, opts.concurrency ?? 8);
   let checked = 0;
   for (let i = 0; i < ids.length; i += concurrency) {

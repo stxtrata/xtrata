@@ -10,6 +10,9 @@ let env:any,holds=true,unavailable=false;
 function wallet(){const raw=privateKeyToString(makeRandomPrivKey()),key=raw.length===64?raw+'01':raw;return {key,address:getAddressFromPrivateKey(key,TransactionVersion.Mainnet)};}
 const url='https://xtrata.xyz/api/audionaut-beta-pro/session';
 async function call(body?:any,cookie?:string){return api({env,request:new Request(url,{method:body?'POST':'GET',headers:{Origin:'https://xtrata.xyz','content-type':'application/json',...(cookie?{cookie}:{})},...(body?{body:JSON.stringify(body)}:{})})} as any);}
+// A fresh isolate with no stored verdict either (the D1 cache table may not exist yet).
+function forget(){clearProMembershipCache();try{env.DB.sqlite.exec('DELETE FROM audionaut_pro_membership');}catch{}}
+const expireStored=()=>{clearProMembershipCache();env.DB.sqlite.exec('UPDATE audionaut_pro_membership SET checked_at=0');};
 async function signIn(owner=wallet()){
  const challenge=(await(await call({action:'challenge',address:owner.address})).json() as any).challenge;
  const signature=signStructuredData({...creatorProofData(challenge),privateKey:createStacksPrivateKey(owner.key)}).data;
@@ -43,7 +46,7 @@ describe('AudioNaut Pro server gate',()=>{
  });
  it('allows beta and beta-pro to recheck the same session independently', async () => {
   const signed = await signIn();
-  clearProMembershipCache();
+  forget();
   vi.mocked(fetch).mockClear();
   const { onRequest: beta } = await import('../../api/audionaut-beta/session');
   const sessionRequest = (edition: string) => new Request(
@@ -83,7 +86,10 @@ describe('AudioNaut Pro server gate',()=>{
   holds=false;const denied=await signIn();expect(denied.response.status).toBe(403);expect(denied.response.headers.get('set-cookie')).toBe(null);
   holds=true;const signed=await signIn();holds=false;await checkProMembership(env,signed.owner.address,{refresh:true});
   expect((await authorizePro(new Request(url,{headers:{cookie:signed.cookie}}),env)).status).toBe(403);
-  clearProMembershipCache();unavailable=true;expect((await authorizePro(new Request(url,{headers:{cookie:signed.cookie}}),env)).status).toBe(503);
+  // a fresh stored verdict is used as it stands: still no Audionaut, even with the gateway down
+  clearProMembershipCache();unavailable=true;expect((await authorizePro(new Request(url,{headers:{cookie:signed.cookie}}),env)).status).toBe(403);
+  // once it is stale, a gateway failure fails closed
+  expireStored();expect((await authorizePro(new Request(url,{headers:{cookie:signed.cookie}}),env)).status).toBe(503);
  });
  it('pairs one device to the dedicated tester wallet and keeps its scope and lifetime tied to that Mac', async()=>{
   const {onRequest:pair}=await import('../../audionaut-beta-pro/pair');
@@ -116,8 +122,8 @@ describe('AudioNaut Pro server gate',()=>{
   expect((await earlierBeta({env,request:new Request(origin+'/audionaut-beta/daw.html',{headers:{Cookie:device}}),next:()=>new Response('studio')} as any)).status).toBe(200);
   expect((await earlierBeta({env:{},request:new Request(origin+'/audionaut-beta/daw.html'),next:()=>new Response('public studio')} as any)).status).toBe(200);
   expect((await authorizePro(new Request(url,{headers:{Cookie:device}}),env)).allowed).toBe(false);
-  holds=false;clearProMembershipCache();expect((await asset(device)).status).toBe(303);
-  holds=true;clearProMembershipCache();
+  holds=false;forget();expect((await asset(device)).status).toBe(303);
+  holds=true;forget();
   const issue=async()=>{const start=await post('start');const {code}=await body(start);
     await post('approve',signed.cookie,code);return takeCookie(await post('claim',takeCookie(start)));};
   const next=await issue();expect((await asset(device)).status).toBe(303);expect((await asset(next)).status).toBe(200);
@@ -133,6 +139,27 @@ describe('AudioNaut Pro server gate',()=>{
   for(const path of ['/audionaut-beta-pro/sell/%252e%252e/daw.html','/audionaut-beta-pro/sell/%252e/daw.html','/audionaut-beta-pro/sell/%255c..%255cdaw.html','/audionaut-beta-pro/sell/%2525252e%2525252e/daw.html']){
    const response=await middleware({env,request:new Request('https://xtrata.xyz'+path),next:()=>new Response('secret')} as any);expect(response.status).toBe(400);
   }
+ });
+ it('serves the whole studio from the verdict stored at sign-in, without asking Hiro per file',async()=>{
+  const signed=await signIn();
+  vi.mocked(fetch).mockClear();
+  clearProMembershipCache(); // a different, cold isolate serves the studio's files
+  const files=Array.from({length:200},(_,i)=>'/audionaut-beta-pro/daw/js/module-'+i+'.js');
+  const responses=await Promise.all(files.map(path=>middleware({env,request:new Request('https://xtrata.xyz'+path,{headers:{cookie:signed.cookie}}),next:()=>new Response('file')} as any)));
+  expect(responses.every(r=>r.status===200)).toBe(true);
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it('rechecks a stale verdict cheaply when the known Audionaut is still held, and fails closed when the gateway is down',async()=>{
+  const signed=await signIn();
+  expireStored();vi.mocked(fetch).mockClear();
+  expect((await authorizePro(new Request(url,{headers:{cookie:signed.cookie}}),env)).status).toBe(200);
+  const calls=vi.mocked(fetch).mock.calls.map(([input])=>String(input));
+  expect(calls.some(u=>u.includes('/holdings'))).toBe(true);
+  expect(calls.some(u=>u.includes('/get-token-mint-context'))).toBe(false); // #3061 is known to be an Audionaut
+  expireStored();unavailable=true;
+  expect((await authorizePro(new Request(url,{headers:{cookie:signed.cookie}}),env)).status).toBe(503);
+  unavailable=false;holds=false;expireStored();
+  expect((await authorizePro(new Request(url,{headers:{cookie:signed.cookie}}),env)).status).toBe(403);
  });
  it('rejects cross-origin sign-in mutations and expired sessions',async()=>{
   const bad=await api({env,request:new Request(url,{method:'POST',headers:{Origin:'https://attacker.test','content-type':'application/json'},body:'{}'})} as any);expect(bad.status).toBe(403);
