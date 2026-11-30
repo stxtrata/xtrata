@@ -13,6 +13,10 @@
  *    "Front", "Turn over", "Open case" and the rest bring it back to a tidy position.
  *  - "Put away" archives it: still the player's, only off the rack; "Archived" brings it back.
  *
+ * The shop tab (shop.ts, claude/radio-shop-tab-plan.md) uses the same rack with `layout: 'shop'`: covers face out on
+ * shelves, three or more to a row, so a long list is easy to look through on a phone; one taken out opens in a sheet
+ * over the shelves, with the shop's deal card under it.
+ *
  * Plain DOM and CSS 3D, no WebGL, light enough for a phone. Like the shop's inspector, the pose (turn, tilt, how far
  * the lid is open, zoom) is driven frame by frame from code, and which face shows is worked out from the angle itself,
  * so a face swaps exactly edge-on: nothing flickers or shows through, on iOS Safari too (which does not honour
@@ -35,6 +39,9 @@ export interface RackAlbum {
   removable: boolean;
   archived: boolean;
   playing: boolean;
+  /** The shop's line under a cover facing out ("1 STX · 4 left"), and a badge over it ("Sold out"). */
+  tag?: string;
+  badge?: string;
 }
 export interface RackDeps {
   albums(): RackAlbum[];
@@ -52,6 +59,16 @@ export interface RackDeps {
   /** A line to show (an error, or "Unlock your player first."), and whether a change is being saved. */
   note(): string;
   busy(): boolean;
+  /** 'rack' (the default): spines and a crate, the album out under its shelf. 'shop': covers face out, the album out in a sheet. */
+  layout?: 'rack' | 'shop';
+  /** The heading over the rack ("Your albums"); null for none. */
+  heading?: string | null;
+  /** Shown under the album out of the rack: the shop's deal card. Updated in place when `stamp` changes. */
+  detail?(a: RackAlbum): HTMLElement | null;
+  /** Anything else the detail depends on (prices, copies left, a payment under way). */
+  stamp?(): string;
+  /** Said when there is nothing on the shelves. */
+  empty?(): string;
 }
 
 type View = 'front' | 'back' | 'open' | 'out';
@@ -88,8 +105,10 @@ export const snapYaw = (from: number, back: boolean) => { const base = back ? 18
 export const facing = (deg: number) => Math.cos((deg * Math.PI) / 180) > 0;
 
 export function createRack(deps: RackDeps) {
-  const root = el('section', 'rk');
-  root.setAttribute('aria-label', 'Your albums');
+  const shop = deps.layout === 'shop';
+  const root = el('section', shop ? 'rk rk--shop' : 'rk');
+  root.setAttribute('aria-label', shop ? 'Shop' : 'Your albums');
+  let stamped = '';
   let pulled: string | null = null; // the key of the album out of the rack
   let view: View = 'front';
   let part: Part = 'book';
@@ -237,12 +256,25 @@ export function createRack(deps: RackDeps) {
     return b;
   }
 
-  function pull(key: string) {
-    if (pulled === key) { pulled = null; draw(true); return; }
+  /** A cover facing out on a shop shelf: a case or a sleeve, its title and who made it, and the shop's line. */
+  function face(a: RackAlbum) {
+    const b = btn(`rk-fc rk-fc--${a.format}${a.playing ? ' is-on' : ''}${pulled === a.key ? ' is-out' : ''}`, '', () => pull(a.key),
+      [a.title, a.by, a.format === 'vinyl' ? 'vinyl' : 'CD', a.tag, a.badge].filter(Boolean).join(', '));
+    const art = cover(a, 'rk-fc-art');
+    if (a.badge) art.append(el('span', 'rk-fc-badge', a.badge));
+    b.append(art, el('b', 'rk-fc-t', a.title), ...(a.by ? [el('span', 'rk-fc-b', a.by)] : []), ...(a.tag ? [el('span', 'rk-fc-tag', a.tag)] : []));
+    b.setAttribute('aria-haspopup', 'dialog');
+    return b;
+  }
+
+  /** Take an album out (or put it back): in the shop it opens in a sheet over the shelves. */
+  function pull(key: string | null) {
+    if (key === null || pulled === key) { pulled = null; draw(true); return; }
     pulled = key; view = 'front'; showArchived = false; entering = true;
     pose = home(); target = home();
     draw(true);
-    requestAnimationFrame(() => root.querySelector('.rk-out')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+    if (shop) requestAnimationFrame(() => (root.querySelector('.rk-out .rk-close') as HTMLElement | null)?.focus({ preventScroll: true }));
+    else requestAnimationFrame(() => root.querySelector('.rk-out')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
 
   /** The rear insert (a CD's back, a sleeve's back): title, what it is, every song in order, a barcode. */
@@ -355,9 +387,11 @@ export function createRack(deps: RackDeps) {
     const turn = btn('rk-btn', view === 'back' ? 'Front' : 'Turn over', () => setView(a, view === 'back' ? 'front' : 'back'));
     if (cd) main.push(btn('rk-btn', view === 'open' ? 'Close case' : 'Open case', () => setView(a, view === 'open' ? 'front' : 'open')), turn);
     else main.push(btn('rk-btn', view === 'out' ? 'Record back in' : 'Take record out', () => setView(a, view === 'out' ? 'front' : 'out')), turn);
-    const away = btn('rk-btn', 'Put away', () => { pulled = null; deps.archive(a, true); draw(true); });
-    away.disabled = deps.busy();
-    main.push(away);
+    if (!shop) {
+      const away = btn('rk-btn', 'Put away', () => { pulled = null; deps.archive(a, true); draw(true); });
+      away.disabled = deps.busy();
+      main.push(away);
+    }
     row.append(...main);
     const out: HTMLElement[] = [];
     if (cd && view === 'open') {
@@ -398,17 +432,22 @@ export function createRack(deps: RackDeps) {
     if (!box) return;
     box.dataset.view = view; box.dataset.part = part;
     box.querySelectorAll('.rk-parts, .rk-acts, .rk-tip').forEach((n) => n.remove());
-    const close = box.querySelector('.rk-close');
+    const close = box.querySelector('.rk-detail') ?? box.querySelector('.rk-close');
     for (const n of actions(a)) box.insertBefore(n, close);
     syncNow();
   }
 
   /** The album out of the rack. */
   function out(a: RackAlbum) {
-    const box = el('div', `rk-out rk-${a.format}${entering ? ' is-enter' : ''}`);
+    const box = el('div', `rk-out rk-${a.format}${entering ? ' is-enter' : ''}${shop ? ' rk-sheet' : ''}`);
     entering = false;
     box.dataset.view = view; box.dataset.part = part;
-    box.append(a.format === 'cd' ? outCd(a) : outLp(a), ...actions(a), btn('rk-close', '✕', () => { pulled = null; draw(true); }, 'Put it back on the rack'));
+    if (shop) { box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', a.title); }
+    const detail = deps.detail?.(a);
+    if (detail) detail.classList.add('rk-detail');
+    box.append(a.format === 'cd' ? outCd(a) : outLp(a), ...actions(a), ...(detail ? [detail] : []),
+      btn('rk-close', '✕', () => { pulled = null; draw(true); }, shop ? 'Back to the shelves' : 'Put it back on the rack'));
+    if (shop) box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { pulled = null; draw(true); } });
     return box;
   }
 
@@ -440,27 +479,39 @@ export function createRack(deps: RackDeps) {
   function draw(force = false) {
     const all = deps.albums();
     const out1 = pulled ? all.find((a) => a.key === pulled) : undefined;
-    const key = JSON.stringify([all.map((a) => [a.key, a.archived, a.playing, a.copy, a.format, !!deps.art(a)]), pulled, out1?.songs.map((x) => !!deps.songArt(x.id)), showArchived, deps.note(), deps.busy()]);
-    if (!force && key === drawn) { syncNow(); return; }
-    drawn = key;
+    const key = JSON.stringify([all.map((a) => [a.key, a.archived, a.playing, a.copy, a.format, a.tag, a.badge, !!deps.art(a)]), pulled, out1?.songs.map((x) => !!deps.songArt(x.id)), showArchived, deps.note(), deps.busy(), all.length ? '' : deps.empty?.() ?? '']);
+    const stamp = deps.stamp?.() ?? '';
+    if (!force && key === drawn) {
+      // Only the deal card changed (a price, copies left, a payment under way): swap it, leave the album where it is.
+      if (stamp !== stamped && out1) {
+        stamped = stamp;
+        const old = root.querySelector('.rk-out .rk-detail');
+        const next = deps.detail?.(out1);
+        if (next) next.classList.add('rk-detail');
+        if (old && next) old.replaceWith(next); else if (old) old.remove(); else if (next) root.querySelector('.rk-out .rk-close')?.before(next);
+      }
+      syncNow(); return;
+    }
+    drawn = key; stamped = stamp;
     const onRack = all.filter((a) => !a.archived), away = all.filter((a) => a.archived);
     if (pulled && !onRack.some((a) => a.key === pulled)) pulled = null;
     if (frame) { cancelAnimationFrame(frame); frame = 0; }
     parts = null;
     const kids: HTMLElement[] = [];
     const head = el('div', 'rk-head');
-    head.append(el('h3', 'rk-h', 'Your albums'));
-    if (away.length || showArchived) {
+    const heading = deps.heading === undefined ? 'Your albums' : deps.heading;
+    if (heading) head.append(el('h3', 'rk-h', heading));
+    if (!shop && (away.length || showArchived)) {
       const t = btn('rk-arc-btn', `Archived (${away.length})`, () => { showArchived = !showArchived; pulled = null; draw(true); });
       t.setAttribute('aria-expanded', String(showArchived));
       head.append(t);
     }
-    kids.push(head);
+    if (head.childElementCount) kids.push(head);
     const note = deps.note();
     if (note) kids.push(el('p', 'rk-warn', note));
     if (showArchived) kids.push(archivedList(away));
     const cds = onRack.filter((a) => a.format === 'cd'), lps = onRack.filter((a) => a.format === 'vinyl');
-    if (!onRack.length) kids.push(el('p', 'rk-mute', away.length ? 'Your rack is empty. The albums you put away are under Archived.' : 'No albums yet.'));
+    if (!onRack.length) kids.push(el('p', 'rk-mute', deps.empty?.() ?? (away.length ? 'Your rack is empty. The albums you put away are under Archived.' : 'No albums yet.')));
     const shelf = (label: string, list: RackAlbum[], make: (a: RackAlbum) => HTMLElement, cls: string) => {
       if (!list.length) return;
       const row = el('div', `rk-shelf ${cls}`);
@@ -471,8 +522,10 @@ export function createRack(deps: RackDeps) {
       const p = list.find((a) => a.key === pulled);
       if (p) kids.push(out(p));
     };
-    shelf('CDs', cds, spine, 'rk-cds');
-    shelf('Vinyl', lps, sleeve, 'rk-crate');
+    if (shop) { shelf('CDs', cds, face, 'rk-faces'); shelf('Vinyl', lps, face, 'rk-faces rk-faces--lp'); }
+    else { shelf('CDs', cds, spine, 'rk-cds'); shelf('Vinyl', lps, sleeve, 'rk-crate'); }
+    // The sheet covers the page: the page underneath stays still while it is open.
+    if (shop) document.documentElement.classList.toggle('rk-sheet-open', !!pulled);
     // Keep where each shelf was scrolled to.
     const scroll = [...root.querySelectorAll('.rk-shelf')].map((s) => (s as HTMLElement).scrollLeft);
     root.replaceChildren(...kids);
@@ -484,10 +537,15 @@ export function createRack(deps: RackDeps) {
 
   /** The rack, up to date; null when the player has no albums at all. */
   function render(): HTMLElement | null {
-    if (!deps.albums().length) return null;
+    if (!shop && !deps.albums().length) return null;
     draw();
     return root;
   }
 
-  return { render };
+  /** Take this album out (the shop opening on a release from a link), or put whatever is out back (null). */
+  const takeOut = (key: string | null) => pull(key);
+  /** The key of the album out now, if any. */
+  const current = () => pulled;
+
+  return { render, takeOut, current };
 }

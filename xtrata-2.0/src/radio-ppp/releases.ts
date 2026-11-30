@@ -278,14 +278,35 @@ export function createReleases(deps: ReleasesDeps) {
     top.append(square(cover, '💿', '', 'is-cover'), head);
     box.append(top, songList(tracks.map((t) => ({ id: t.id, title: t.title || `#${t.id}` })), deps.art.cover(v.cover)));
     box.append(el('p', `Released by ${deps.who(v.artist)}. ${v.added === 1 ? '1 player has' : `${v.added.toLocaleString()} players have`} added it.`, 'ppp-mute'));
+    const { lines, row } = purchase(v, 'above');
+    box.append(...lines);
+    row.append(button('Not now', () => { if (incoming) incoming.dismissed = true; deps.changed(); }, 'quiet'));
+    box.append(row);
+    if (working) box.append(el('p', working, 'ppp-cyan'));
+    if (note) box.append(el('p', note, 'ppp-warn'));
+    return [box];
+  }
+
+  /**
+   * What a listener can do about one release: the lines that say where it stands for them, and the buttons (add it,
+   * buy it, pay, check a payment, or play it once it is theirs). Shared by a release link (above) and the shop tab.
+   */
+  function purchase(v: ReleaseView, where: string): { lines: HTMLElement[]; row: HTMLElement } {
+    const box = { lines: [] as HTMLElement[], append(...n: HTMLElement[]) { this.lines.push(...n); } };
+    const price = BigInt(/^\d{1,12}$/.test(v.price ?? '') ? v.price! : '0');
     const p = deps.player();
     const have = shelfNow().find((a) => a.id === v.id);
     const row = el('div', '', 'ppp-award__row');
     if (have) {
       box.append(el('p', 'In your player ✓ It stays there until you hide or remove it.', 'ppp-ok'));
       row.append(button('Play it', () => deps.open(v), 'primary'));
-    } else if (!p.address) box.append(el('p', 'Make your player first (above), then add this album to it. It plays with your own plays, and every play pays the artist.', 'ppp-mute'));
-    else if (!p.unlocked) box.append(el('p', 'Unlock your player to add this album to it.', 'ppp-mute'));
+    } else if (!p.address) {
+      box.append(el('p', `Make your player first (${where}), then add this album to it. It plays with your own plays, and every play pays the artist.`, 'ppp-mute'));
+      if (where !== 'above') row.append(button('Make my player', () => window.dispatchEvent(new CustomEvent('xtrata:radio-panel')), 'primary'));
+    } else if (!p.unlocked) {
+      box.append(el('p', 'Unlock your player to add this album to it.', 'ppp-mute'));
+      if (where !== 'above') row.append(button('Unlock my player', () => window.dispatchEvent(new CustomEvent('xtrata:radio-panel')), 'primary'));
+    }
     else if (price > 0n) {
       const o = orders(p.address)[v.id], main = deps.main();
       const cost = `${stxText(o?.amount ?? price)} STX`;
@@ -317,16 +338,23 @@ export function createReleases(deps: ReleasesDeps) {
       }
     } else {
       box.append(el('p', 'Add it and it stays in your player. It plays with your own plays, and every play pays the artist.', 'ppp-mute'));
-      const add = button('Add to my player', () => { void act('add', v.id).then((ok) => { if (ok && incoming?.view) incoming.view = { ...incoming.view, added: incoming.view.added + 1 }; }); }, 'primary');
+      const add = button('Add to my player', () => { void act('add', v.id).then((ok) => { if (ok && incoming?.view?.id === v.id) incoming.view = { ...incoming.view, added: incoming.view.added + 1 }; }); }, 'primary');
       add.disabled = shelfBusy;
       row.append(add);
     }
-    row.append(button('Not now', () => { if (incoming) incoming.dismissed = true; deps.changed(); }, 'quiet'));
-    box.append(row);
-    if (working) box.append(el('p', working, 'ppp-cyan'));
-    if (note) box.append(el('p', note, 'ppp-warn'));
-    return [box];
+    return { lines: box.lines, row };
   }
+
+  /** The shop tab's buying part for one release: where it stands, the buttons, and what is happening now. */
+  function buyBox(v: ReleaseView): HTMLElement[] {
+    if (!enabled) return [el('p', 'Buying is not open right now.', 'ppp-mute')];
+    const { lines, row } = purchase(v, 'under You');
+    return [...lines, ...(row.childElementCount ? [row] : []), ...(working ? [el('p', working, 'ppp-cyan')] : []), ...(note ? [el('p', note, 'ppp-warn')] : [])];
+  }
+  /** Something about buying is under way or was just said (the shop redraws its deal card when this changes). */
+  const buyState = () => `${working}|${note}|${shelfBusy}|${JSON.stringify(orders(deps.player().address))}|${shelfNow().map((a) => a.id + ':' + (a.copy ?? '')).join(',')}`;
+  /** This player's copy of a release: its number, null when it has the album without a number, undefined when not. */
+  const owned = (id: string): number | null | undefined => { const a = shelfNow().find((x) => x.id === id); return a ? (a.copy ?? null) : undefined; };
 
   /** Hide, show and remove, for the albums this player has added. Null when it has none. */
   let manageOpen = false;
@@ -532,5 +560,5 @@ export function createReleases(deps: ReleasesDeps) {
     deps.changed();
   };
 
-  return { sync, albums, banner, manage, fold, wantsArt, enabled: () => enabled === true, all, isArchived, putAway, removeAlbum, gave, note: () => note, busy: () => shelfBusy };
+  return { sync, albums, banner, manage, fold, wantsArt, enabled: () => enabled === true, all, isArchived, putAway, removeAlbum, gave, buyBox, buyState, owned, note: () => note, busy: () => shelfBusy };
 }

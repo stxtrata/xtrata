@@ -29,6 +29,7 @@ import { createAwardWalk, type AwardScreen } from './award-view';
 import { createReleases } from './releases';
 import { createReplace } from './replace';
 import { createMove } from './move';
+import { createShop, type ShopEdition } from './shop';
 import type { PlayerView } from '../lib/listening-wallet/gift-players';
 import { copyButton, copyText } from './feedback';
 import { condenseName, playerIdAddress, shortAddress } from './player-id';
@@ -710,6 +711,52 @@ function start(root: HTMLElement) {
     busy: () => releases.busy()
   });
 
+  // ---- the Shop tab (shop.ts, claude/radio-shop-tab-plan.md): artists' pressed editions, on shelves, to buy here ----
+  const shopMount = document.getElementById('shopBox');
+  const tabNow = () => document.documentElement.getAttribute('data-tab');
+  let shopAsked = false;
+  const shopView = shopMount ? createShop({
+    json,
+    who: (address) => who(address),
+    coverArt: (e) => {
+      const first = listedTracks(e)[0]?.id;
+      return (e.cover != null && coverArt(e.cover)) || (e.cover != null ? thumb(String(e.cover)) : '') || (first ? thumb(String(first)) : '');
+    },
+    songArt: (id) => thumb(String(id)) || peek(String(id)) || '',
+    now: () => { const st = (window as any).XtrataRadio?.getState?.(); const id = Number(st?.nowPlaying?.tokenId); return { id: Number.isSafeInteger(id) ? id : null, playing: !!st?.playing }; },
+    playing: (e) => { const s = ppp.snapshot(); return s.slot === 0 && !s.gift?.player && featuredOpen?.id === e.id; },
+    // Played from the listener's own player, with their own plays (as any album on the rack), staying in the shop.
+    play: (e: ShopEdition, songId?: number) => {
+      const go = () => {
+        if (!songId && featuredOpen?.id === e.id) { toListen(); return; }
+        openFeatured(e, !songId);
+        playIn(songId);
+      };
+      if (ppp.snapshot().slot > 0) void Promise.resolve(ppp.openAlbum(0)).then(() => { if (ppp.snapshot().slot === 0) go(); });
+      else go();
+    },
+    stop: () => openFeatured(null),
+    buyBox: (e) => releases.buyBox(e),
+    buyState: () => releases.buyState(),
+    owned: (id) => releases.owned(id),
+    changed: () => render(ppp.snapshot()),
+    walkUrl: 'https://xtrata.xyz/music/shop',
+    store: {
+      get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+      set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* best effort */ } }
+    }
+  }) : null;
+  const renderShop = () => {
+    if (!shopView || !shopMount) return;
+    const r = shopView.render(tabNow() === 'shop');
+    if (shopMount.firstChild !== r) shopMount.replaceChildren(r);
+    // A link from the 3D shop opens straight onto its edition, on the Shop tab.
+    if (shopView.wants() && tabNow() !== 'shop' && !shopAsked) { shopAsked = true; window.dispatchEvent(new CustomEvent('xtrata:radio-shop-open')); }
+  };
+  window.addEventListener('xtrata:radio-tab', () => render(ppp.snapshot()));
+  // The Shop tab is there only where the shop can be bought from: here, with the player panel.
+  if (shopView) document.querySelector('#tabs [data-t=shop]')?.removeAttribute('hidden');
+
   // ---- the free first song (only with `?novice=preview`) ----
   let preview = newPreview();
   /** The shared album the radio may play right now as a preview, worked out once per render. */
@@ -1343,6 +1390,7 @@ function start(root: HTMLElement) {
     if (!giftWait && gifts.inProgress(raw)) return;
     renderTop(s);
     masters?.render(playerIdAddress(s));
+    renderShop();
     renderMode(s);
     renderClaim(s);
     renderYou(s);
@@ -2178,7 +2226,7 @@ function start(root: HTMLElement) {
       if (np && Number.isSafeInteger(Number(np.tokenId))) titles.set(Number(np.tokenId), { title: np.title || undefined, artist: np.artist || undefined });
       // The rack marks the song playing and spins the disc: tell it when that changes.
       const rackNow = `${np?.tokenId ?? ''}|${!!st?.playing}`;
-      if (rackNow !== rackMark) { rackMark = rackNow; rack.render(); }
+      if (rackNow !== rackMark) { rackMark = rackNow; rack.render(); renderShop(); }
       syncFind();
       if (introOn) { const mark = `${np?.tokenId ?? ''}|${!!st?.playing}`; if (mark !== introMark) { introMark = mark; render(ppp.snapshot()); } }
       if (previewLive(preview)) {
