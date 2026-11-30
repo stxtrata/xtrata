@@ -19,9 +19,10 @@ import {
 import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
 import { signShelfRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
+import { contentHash, editionLabel, signDigest, termsDigest, validateContent, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
-  SendRecordParams, SendRecordResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
+  SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
 } from '../../lib/listening-wallet/messages';
 import { LISTENING_FEATURES } from '../../lib/listening-wallet/messages';
 
@@ -59,7 +60,7 @@ export interface PasskeyPort {
 }
 
 export interface Panel {
-  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record';
+  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record' | 'edition';
   title: string;
   /**
    * One or two plain lines shown above the button. When set, `lines` and `warnings` fold into a
@@ -915,6 +916,53 @@ export function createListeningEngine(deps: {
      * it names this player and the time (both filled in here, never taken from the page), and it can move nothing.
      * The worst a page could do with it is change which albums this player's own list shows.
      */
+    /**
+     * Sign an edition, or new sale terms for one (claude/editions-design.md). The listener reads what is being signed in
+     * the box's own panel and confirms it there. Signed as the passkey's own wallet: the box fills in that address and
+     * the time itself, and for new terms it works out WHICH edition from the content it is given (so a page cannot put a
+     * price on a different edition than the one shown). Two SIP-018 signatures, never a transaction: nothing can move.
+     */
+    'listening.signEdition': (params: unknown): Promise<SignEditionResult> => interact(async () => {
+      const open = requireUnlocked();
+      const me = root ?? open;
+      const p = params as SignEditionParams | undefined;
+      const create = p?.mode === 'create';
+      if (!create && p?.mode !== 'terms') throw new Error('Unknown edition request. Nothing was signed.');
+      const at = now();
+      let content: EditionContent;
+      try {
+        const given = (p?.content ?? {}) as EditionContent;
+        if (!create && given.artist !== me.address) throw new Error('That edition was made by a different player. Nothing was signed.');
+        content = validateContent(create ? { ...given, artist: me.address, issued: at } : given, at, create);
+      } catch (e) { throw new Error((e as Error).message.replace(/Nothing was signed\.?$/, '').trim() + ' Nothing was signed.'); }
+      const hash = contentHash(content);
+      const terms = validateTerms({ artist: me.address, edition: hash, price: String(p?.terms?.price ?? ''), status: p?.terms?.status as 'on-sale', inShop: p?.terms?.inShop === true, issued: at }, at);
+      if (create && terms.status === 'ended') throw new Error('A new edition starts on sale or paused. Nothing was signed.');
+      const price = terms.price === '0' ? 'Free' : `${stxs(BigInt(terms.price))} STX each, paid straight to this player`;
+      const kinds = { single: 'Single', ep: 'EP', album: 'Album' } as const;
+      const state = terms.status === 'on-sale' ? 'On sale' : terms.status === 'paused' ? 'Paused (not on sale)' : 'Ended for good: no more copies will ever be sold';
+      await deps.ui.act({
+        kind: 'edition',
+        title: create ? 'Sign your edition' : 'Change sale terms',
+        summary: editionLabel(content),
+        lines: create ? [
+          `${kinds[content.kind]} · ${content.tracks.length} ${content.tracks.length === 1 ? 'song' : 'songs'} · ${content.size.toLocaleString('en')} ${content.size === 1 ? 'copy' : 'copies'}, numbered 1 to ${content.size.toLocaleString('en')}.`,
+          `Price: ${price}. ${state}. ${terms.inShop ? 'Listed in the Xtrata record shop.' : 'Not listed in the record shop.'}`,
+          'Once signed, its songs, cover, format, size and notes are fixed for good. Only the price, pausing and ending can change later.',
+          'This is a signature, not a payment: nothing is spent or moved.'
+        ] : [
+          `Price: ${price}.`, `${state}.`, terms.inShop ? 'Listed in the Xtrata record shop.' : 'Not listed in the record shop.',
+          'Copies already sold are not affected. This is a signature, not a payment: nothing is spent or moved.'
+        ],
+        confirmLabel: create ? 'Sign edition' : terms.status === 'ended' ? 'End it for good' : 'Sign'
+      }, async () => undefined);
+      if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before the edition was signed.');
+      return {
+        ...(create ? { content, signature: signDigest(hash, me.privateKey) } : {}),
+        terms, termsSignature: signDigest(termsDigest(terms), me.privateKey)
+      };
+    }),
+
     'listening.signShelf': async (params: unknown): Promise<SignShelfResult> => {
       const open = requireUnlocked();
       const me = root ?? open;

@@ -15,6 +15,7 @@ import { MIN_LIKE_INTERVAL_MS, MIN_PLAY_INTERVAL_MS, TARGET } from '../../../lib
 import { AWARDS_CONTRACT, LIKES_CONTRACT } from '../../../lib/listening-wallet/tx';
 import { buildRecord } from '../../../lib/music-awards/record';
 import { verifyShelfSignature } from '../../../lib/music-releases/release';
+import { contentHash, verifyContentSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
 import { assertNoSecrets } from '../../../lib/wallet/passkey/bridge/protocol';
 import { validateSaved } from '../../../radio-test-wallet/chain';
 
@@ -65,7 +66,7 @@ const play = (balance = '500000', nonce = '0') => ({ core: 3, song: 1234, receip
 describe('listening wallet engine (wallet origin)', () => {
   it('creates a wallet only after two matching PRF results and stores no secrets', async () => {
     const s = setup();
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition'] });
     const r = await s.h['listening.unlock']({ mode: 'create' });
     expect(r.address).toBe(ADDRESS);
     expect(s.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
@@ -88,7 +89,7 @@ describe('listening wallet engine (wallet origin)', () => {
     const other = Uint8Array.from(PRF); other[5] ^= 0xff;
     const s = setup({ outputs: [PRF, other] });
     await expect(s.h['listening.unlock']({ mode: 'create' })).rejects.toThrow(/stable/);
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition'] });
     // No wallet, and no half-made passkey kept either: an unstable passkey is dropped, not picked up again.
     const kept = JSON.parse(s.map.get('xtrata.listening-wallet.v1') ?? '{"wallets":[]}');
     expect(kept.wallets).toEqual([]);
@@ -1177,5 +1178,53 @@ describe('the albums a player keeps (signShelf)', () => {
     const s = setup();
     await s.h['listening.unlock']({ mode: 'create' });
     for (const bad of [{ action: 'transfer', release: '0123456789abcdef' }, { action: 'add', release: 'x' }, { action: 'add' }, {}, undefined]) await expect(s.h['listening.signShelf'](bad as never)).rejects.toThrow();
+  });
+});
+
+describe('signing an edition (signEdition)', () => {
+  // What the server's prepare step hands the page: the content without the signing time.
+  const prepared = { artist: ADDRESS, title: 'Astro Blaster', format: 'vinyl', tracks: [6344], cover: 3648, explicit: [], size: 100, notes: { genre: 'Chiptune' }, editionNo: 1, kind: 'single', art: [7001] };
+  it('shows the edition in a panel, then signs its fixed content and first terms as the player itself', async () => {
+    const s = setup();
+    await expect(s.h['listening.signEdition']({ mode: 'create', content: prepared, terms: { price: '2000000', status: 'on-sale', inShop: true } })).rejects.toThrow(/Unlock/);
+    await s.h['listening.unlock']({ mode: 'create' });
+    await s.h['listening.openSlot']({ slot: 1 }); // an album open: still signed as the passkey's own wallet
+    // A page that names someone else as the artist, or another time, is overruled by the box.
+    const r = await s.h['listening.signEdition']({ mode: 'create', content: { ...prepared, artist: MAIN, issued: 1 }, terms: { price: '2000000', status: 'on-sale', inShop: true } });
+    const content = r.content as EditionContent;
+    expect(content).toMatchObject({ artist: ADDRESS, issued: s.now(), size: 100, editionNo: 1 });
+    expect(verifyContentSignature(content, r.signature)).toBe(true);
+    expect(r.terms).toEqual({ artist: ADDRESS, edition: contentHash(content), price: '2000000', status: 'on-sale', inShop: true, issued: s.now() });
+    expect(verifyTermsSignature(r.terms as never, r.termsSignature)).toBe(true);
+    const panel = s.panels.at(-1)!;
+    expect(panel).toMatchObject({ kind: 'edition', title: 'Sign your edition', summary: 'Astro Blaster · First Edition · Vinyl', confirmLabel: 'Sign edition' });
+    expect(panel.lines.join(' ')).toMatch(/Single · 1 song · 100 copies, numbered 1 to 100\..*Price: 2 STX each, paid straight to this player.*fixed for good.*not a payment/);
+    assertNoSecrets(r);
+  });
+
+  it('new terms are for the edition it is shown, made by this player; ended is said plainly', async () => {
+    const s = setup();
+    await s.h['listening.unlock']({ mode: 'create' });
+    const made = await s.h['listening.signEdition']({ mode: 'create', content: prepared, terms: { price: '0', status: 'paused', inShop: false } });
+    s.tick(60 * 60_000); // an hour later: the edition was signed long ago, its terms are signed now
+    const t = await s.h['listening.signEdition']({ mode: 'terms', content: made.content, terms: { price: '5000000', status: 'ended', inShop: true } });
+    expect(t.content).toBeUndefined();
+    expect(t.terms).toMatchObject({ edition: contentHash(made.content as EditionContent), price: '5000000', status: 'ended' });
+    expect(s.panels.at(-1)).toMatchObject({ title: 'Change sale terms', confirmLabel: 'End it for good' });
+    expect(s.panels.at(-1)!.lines.join(' ')).toMatch(/Ended for good/);
+    await expect(s.h['listening.signEdition']({ mode: 'terms', content: { ...(made.content as object), artist: MAIN }, terms: { price: '0', status: 'on-sale', inShop: true } }))
+      .rejects.toThrow(/different player/);
+  });
+
+  it('refuses a bad edition, a bad price, a new edition that starts ended, and a cancelled panel signs nothing', async () => {
+    const s = setup({ cancel: ['edition'] });
+    await s.h['listening.unlock']({ mode: 'create' });
+    for (const [content, terms] of [
+      [{ ...prepared, size: 10_001 }, { price: '0', status: 'on-sale', inShop: true }],
+      [{ ...prepared, format: 'cassette' }, { price: '0', status: 'on-sale', inShop: true }],
+      [prepared, { price: '50', status: 'on-sale', inShop: true }],
+      [prepared, { price: '0', status: 'ended', inShop: true }]
+    ] as const) await expect(s.h['listening.signEdition']({ mode: 'create', content, terms } as never)).rejects.toThrow(/Nothing was signed|price|Format|Size/);
+    await expect(s.h['listening.signEdition']({ mode: 'create', content: prepared, terms: { price: '0', status: 'on-sale', inShop: true } })).rejects.toThrow();
   });
 });

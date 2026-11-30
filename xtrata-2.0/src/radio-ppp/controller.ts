@@ -16,7 +16,7 @@ import {
   type BalanceState, type ReturnMode
 } from '../lib/listening-wallet/policy';
 import { AWARDS_CONTRACT, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
-import type { SendRecordResult, SignAwardResult, SignShelfResult } from '../lib/listening-wallet/messages';
+import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignShelfResult } from '../lib/listening-wallet/messages';
 import type { BindSlotResult, MoveResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
 import type { Entry } from '../radio-test-wallet/model';
 
@@ -1373,6 +1373,21 @@ export function createPppController(deps: PppDeps) {
       if (walletLacks('shelf')) throw new Error('The listening wallet box needs an update before it can keep albums. Try again shortly.');
       const b = await ensureBridge();
       return b.request<SignShelfResult>('listening.signShelf', { action, ...(release ? { release } : {}) });
+    },
+
+    /**
+     * The player's own wallet signs an edition, or new sale terms for one (claude/editions-design.md). The box shows
+     * what is signed in its own panel and the listener confirms it there. Signatures only: nothing is spent or moved.
+     */
+    signEdition: async (mode: SignEditionParams['mode'], content: unknown, terms: SignEditionParams['terms']): Promise<SignEditionResult> => {
+      if (status?.state !== 'unlocked') throw new Error('Unlock your player first (under You), then try again.');
+      if (walletLacks('edition')) throw new Error('The listening wallet box needs an update before it can sign editions. Try again shortly.');
+      if (busy) throw new Error('Your player is busy. Try again in a moment.');
+      busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
+      try {
+        const b = await ensureBridge();
+        return await b.request<SignEditionResult>('listening.signEdition', { mode, content, terms } satisfies SignEditionParams);
+      } finally { busy = null; deps.changed(); }
     },
 
     /** Ask again where the player's record stands, and what name it would carry (after linking a wallet, say). */

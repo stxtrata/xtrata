@@ -39,6 +39,8 @@ const verify = (hash: string, signature: unknown, address: string): boolean => {
     return getAddressFromPublicKey(publicKeyFromSignatureRsv(hash, createMessageSignature(hex)), TransactionVersion.Mainnet) === address;
   } catch { return false; }
 };
+/** A SIP-018 signature over `hash` by `address` (shared with edition.ts). */
+export const verifySignature = (hash: string, signature: unknown, address: string): boolean => verify(hash, signature, address);
 const fresh = (issued: unknown, now: number, max: number) => Number.isSafeInteger(issued) && (issued as number) <= now + 60_000 && now - (issued as number) <= max;
 
 // ---------------------------------------------------------------- releasing
@@ -119,7 +121,11 @@ export const verifyPriceSignature = (req: PriceRequest, signature: unknown): boo
 export const isOrderId = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{16}$/.test(id);
 export const orderMemo = (id: string) => `buy ${id}`;
 /** What a buyer needs to pay an order (public: an address, an amount and a memo). */
-export interface OrderView { order: string; release: string; to: string; amount: string; memo: string; status: 'pending' | 'confirming' | 'paid' }
+export interface OrderView {
+  order: string; release: string; to: string; amount: string; memo: string; status: 'pending' | 'confirming' | 'paid' | 'flagged';
+  /** An edition's copy: its number once paid, and until when its place is held while it is paid for. */
+  number?: number; reservedUntil?: number;
+}
 /** "2", "0.5", "12.25": a price for people. */
 export const stxText = (micro: bigint | string) => { const m = BigInt(micro); const whole = m / 1_000_000n, frac = (m % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, ''); return frac ? `${whole}.${frac}` : `${whole}`; };
 /** What someone typed as a price, in microSTX; null when it is not an amount. */
