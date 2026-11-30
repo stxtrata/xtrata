@@ -243,3 +243,14 @@ describe('readHistory', () => {
     expect(await readHistory(SELF, () => Promise.resolve({ total: 4, results: shiftedTwice }), false)).toEqual({ ok: false });
   });
 });
+
+describe('a chosen address for the listener’s own top-ups', () => {
+  it('counts a return sent there against the top-ups, so what is left of the gift is still the gift', () => {
+    const NEXT = 'SP2CDR1G2FSWB09PC5E258JPJ8HSQ0BZW8DQVMAA';
+    const input = { self: SELF, balance: 27_600n, inbound: [inb(TREASURY, 38_000n, 1), inb(A, 1_000_000n, 2)], outgoing: [out(NEXT, 997_000n, 3)], gift: GIFT };
+    const without = buildLedger(input);
+    const with_ = buildLedger({ ...input, chosen: NEXT });
+    expect(without.ok && without.parts.map((p) => [p.kind, p.amount])).toEqual([['deposit', 27_600n]]);
+    expect(with_.ok && with_.parts.map((p) => [p.kind, p.to, p.amount])).toEqual([['gift', GIFTER, 24_600n], ['deposit', A, 3_000n]]);
+  });
+});

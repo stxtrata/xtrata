@@ -614,11 +614,11 @@ export function createPppController(deps: PppDeps) {
     const { balance: b, nonce } = await deps.chain.account(listening);
     const h = await deps.history!(listening, true);
     if (!h.ok) return null;
-    const ledger = buildLedger({ self: listening, balance: b, inbound: h.inbound, outgoing: h.outgoing, gift: { sender: info.treasury, payer: info.returnTo } });
-    if (!ledger.ok) return null;
     // An address the listener chose (moving to another player, say) takes their own top-ups, as it does for a player
     // that was not a gift. The gift's unused part still goes back to whoever gave it: that is never the listener's to redirect.
     const chosen = chosenAddress();
+    const ledger = buildLedger({ self: listening, balance: b, inbound: h.inbound, outgoing: h.outgoing, gift: { sender: info.treasury, payer: info.returnTo }, ...(chosen ? { chosen } : {}) });
+    if (!ledger.ok) return null;
     const deposits = ledger.parts.filter((p) => p.kind === 'deposit');
     const parts: LedgerPart[] = chosen && deposits.length
       ? [...ledger.parts.filter((p) => p.kind !== 'deposit'), { to: chosen, kind: 'deposit' as const, amount: deposits.reduce((t, p) => t + p.amount, 0n), newest: Math.max(...deposits.map((p) => p.newest)) }]

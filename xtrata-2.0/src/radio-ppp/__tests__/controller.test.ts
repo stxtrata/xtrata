@@ -1640,6 +1640,20 @@ describe('gifted wallets and gift players', () => {
       expect(lastSent(s)).toEqual({ to: NEXT, amount: '197000' });
     });
 
+    it('after a top-up went to the chosen address, what is left is the unused gift, and it goes back to the gifter', async () => {
+      // Jim's old player on 30 Nov 2026: a 0.038 STX wall gift, a 1 STX top-up, 0.997 STX already returned to his new player.
+      const NEXT = 'SP2CDR1G2FSWB09PC5E258JPJ8HSQ0BZW8DQVMAA', TOPUP = 'SP10W2EEM757922QTVDZZ5CSEW55JEFNN30J69TM7';
+      const s = await gifted(27_600n);
+      s.gift.inbound = [inb(TREASURY, 38_000n, 9502409), inb(TOPUP, 1_000_000n, 9618830)];
+      s.gift.outgoing = [out(NEXT, 997_000n, 9620999)];
+      s.ppp.setReturnAddress(NEXT);
+      await s.ppp.returnFunds('all');
+      // The 3,000 left of the top-up is less than a fee: it travels with the gift's last part.
+      expect(s.ppp.snapshot().returnPlan).toMatchObject({ state: 'ready', steps: [{ to: GIFTER, kind: 'gift', send: '21600' }], kept: 1 }); // an estimate: 'all' sweeps the 3,000 too
+      await s.ppp.returnFunds('all');
+      expect(lastSent(s)).toEqual({ to: GIFTER, amount: '24600' });
+    });
+
     it('the same balance with no top-up goes entirely back to the gifter, in one part', async () => {
       const s = await gifted(120_000n);
       s.gift.inbound = [inb(TREASURY, 300_000n, 10)];
