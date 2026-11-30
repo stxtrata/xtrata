@@ -42,7 +42,11 @@ export function initVinyl(app){
   const eps=cat.albums.filter(r=>r.type==='ep'),albs=cat.albums.filter(r=>r.type==='album');
   const rep=(a,n)=>{const o=[];for(let i=0;i<n;i++)o.push(...a);return o;};
   bin(2.2,-.25,12,[{label:'ALBUMS',items:rep(albs,Math.max(1,Math.ceil(6/Math.max(1,albs.length))))},{label:'EPs',items:rep(eps,2)}],'12-INCH · ALBUMS | EPs','v12');
-  bin(4.05,-.25,7,[{label:'SINGLES 1',items:rep(cat.singles.slice(0,Math.ceil(cat.singles.length/2)),2)},{label:'SINGLES 2',items:rep(cat.singles.slice(Math.ceil(cat.singles.length/2)),2)}],'7-INCH · SINGLES','v7');
+  // 7-inch singles: newest release first (highest inscription number), dealt alternately into the two lanes so the
+  // newest singles sit at the front of both lanes' first page, where a visitor flicks first
+  const newest=r=>Math.max(...r.tracks.map(t=>t.id)),sing=[...cat.singles].sort((a,b)=>newest(b)-newest(a));
+  V.singlesOrder=sing.map(r=>r.id);
+  bin(4.05,-.25,7,[{label:'SINGLES · NEW',items:rep(sing.filter((r,i)=>i%2===0),2)},{label:'SINGLES · NEW',items:rep(sing.filter((r,i)=>i%2===1),2)}],'7-INCH · SINGLES · NEWEST FIRST','v7');
   V.setPage=(L,p)=>{L.page=p;L.aim=-1;for(const it of L.items)it.piv.visible=!it.out&&it.pg===p;app.foley('slide');};
   const shown=it=>!it.out&&it.pg===it.lane.page;
   function itemTarget(it){if(!it.target)it.target={id:'vin:'+it.id,item:it,get title(){return it.rel.title;},get sub(){return (it.rel.artist||'—')+' · '+typeName(it.rel.type)+' · '+it.rel.vinyl+'-inch vinyl · '+it.rel.tracks.length+' track'+(it.rel.tracks.length>1?'s':'');},
