@@ -621,7 +621,7 @@ export function createPppController(deps: PppDeps) {
     const chosen = chosenAddress();
     const deposits = ledger.parts.filter((p) => p.kind === 'deposit');
     const parts: LedgerPart[] = chosen && deposits.length
-      ? [...ledger.parts.filter((p) => p.kind !== 'deposit'), { to: chosen, kind: 'deposit', amount: deposits.reduce((t, p) => t + p.amount, 0n), newest: Math.max(...deposits.map((p) => p.newest)) }]
+      ? [...ledger.parts.filter((p) => p.kind !== 'deposit'), { to: chosen, kind: 'deposit' as const, amount: deposits.reduce((t, p) => t + p.amount, 0n), newest: Math.max(...deposits.map((p) => p.newest)) }]
         .sort((a, b) => a.newest - b.newest)
       : ledger.parts;
     const plan = planReturns(parts, DEFAULT_RETURN_FEE);

@@ -1203,7 +1203,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   html[data-skin]:not([data-view]) .ppp-frame-label{font-size:13px;color:#a9b2bf}
   html[data-skin]:not([data-view]) .radio-wallet{justify-content:space-between}
   /* the tabs, and the small "now playing" bar on every screen but Listen */
-  html[data-skin]:not([data-view]) .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid #1f2530;
+  html[data-skin]:not([data-view]) .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid #1f2530;
     background:rgba(12,14,19,.96);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
     padding:6px max(10px,calc(50% - 250px)) calc(8px + env(safe-area-inset-bottom,0px))}
   /* Masters: its own screen, and a fifth tab when the player holds songs */
@@ -1211,7 +1211,65 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   html[data-skin]:not([data-view])[data-tab=masters] .rx,html[data-skin]:not([data-view])[data-tab=masters] #likesBox,html[data-skin]:not([data-view])[data-tab=masters] #findBox,html[data-skin]:not([data-view])[data-tab=masters] .sk-h[data-for=albums],html[data-skin]:not([data-view])[data-tab=masters] .sk-h[data-for=artists],html[data-skin]:not([data-view])[data-tab=masters] .artistbox,html[data-skin]:not([data-view])[data-tab=masters] .shelfbox,html[data-skin]:not([data-view])[data-tab=masters] #paidRadioStatus{display:none!important}
   html[data-skin]:not([data-view])[data-tab=masters] .sk-h[data-for=masters]{display:block;order:-2}
   html[data-skin]:not([data-view])[data-tab=masters] .masters{display:block;order:-1}
-  html[data-skin]:not([data-view])[data-masters="1"] .tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+  /* Masters is opened from You: an entry under the rack, and a way back. The tab button stays out of the bar. */
+  .tabs button[data-t=masters]{display:none!important}
+  .you-masters,.sk-back{display:none}
+  html[data-skin]:not([data-view])[data-tab=you] .you-masters:not([hidden]){display:flex;align-items:center;gap:12px;order:0;width:100%;min-height:64px;margin:0;padding:12px 14px;border:0;border-radius:16px;background:#171b23;color:#f2efe6;font:inherit;text-align:left;cursor:pointer}
+  .you-masters svg{flex:none;width:26px;height:26px;color:#8fe0f2}.you-masters span{flex:1;min-width:0}.you-masters b{display:block;font-size:16px}.you-masters small{display:block;font-size:13px;color:#a9b2bf}.you-masters i{font-style:normal;font-size:22px;color:#a9b2bf}
+  .you-masters:focus-visible,.sk-back:focus-visible{outline:2px solid #8fe0f2;outline-offset:2px}
+  html[data-skin]:not([data-view])[data-tab=masters] .sk-back{display:inline-flex;align-items:center;align-self:flex-start;order:-3;min-height:44px;padding:0 12px 0 4px;border:0;background:none;color:#8fe0f2;font:inherit;font-size:16px;cursor:pointer}
+  /* The Shop tab (src/radio-ppp/shop.ts): its own screen */
+  .shopbox,.sk-h[data-for=shop]{display:none}
+  html[data-skin]:not([data-view])[data-tab=shop] .rx,html[data-skin]:not([data-view])[data-tab=shop] #likesBox,html[data-skin]:not([data-view])[data-tab=shop] #findBox,html[data-skin]:not([data-view])[data-tab=shop] .sk-h[data-for=albums],html[data-skin]:not([data-view])[data-tab=shop] .sk-h[data-for=artists],html[data-skin]:not([data-view])[data-tab=shop] .artistbox,html[data-skin]:not([data-view])[data-tab=shop] .shelfbox,html[data-skin]:not([data-view])[data-tab=shop] #paidRadioStatus{display:none!important}
+  html[data-skin]:not([data-view])[data-tab=shop] .sk-h[data-for=shop]{display:block;order:-2}
+  html[data-skin]:not([data-view])[data-tab=shop] .shopbox{display:block;order:-1;min-width:0}
+  .shp{display:flex;flex-direction:column;gap:12px;color:#f2efe6}
+  .shp-top{display:flex;flex-direction:column;gap:10px}
+  .shp-intro{margin:0;font-size:14px;color:#a9b2bf}
+  .shp-fmt{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#171b23}
+  .shp-fmt-b{min-height:44px;border:0;border-radius:11px;background:none;color:#a9b2bf;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+  .shp-fmt-b[aria-selected=true]{background:#2a313d;color:#f2efe6}
+  .shp-find{display:flex;gap:8px}
+  .shp-find input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid #2c3341;border-radius:12px;background:#12151c;color:#f2efe6;font:inherit;font-size:16px}
+  .shp-find select{flex:none;min-height:44px;padding:0 8px;border:1px solid #2c3341;border-radius:12px;background:#12151c;color:#f2efe6;font:inherit;font-size:15px}
+  .shp-walk{align-self:center;padding:10px;color:#8fe0f2;font-size:14px;text-decoration:none}
+  .shp-fmt-b:focus-visible,.shp-walk:focus-visible{outline:2px solid #8fe0f2;outline-offset:2px}
+  /* covers facing out on shelves: three to a row on a phone, a wooden board under each row */
+  .rk--shop .rk-lab{display:none}
+  .rk-faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));align-items:end;gap:0;overflow:visible;padding:0;border:0;background:none}
+  .rk-fc{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;padding:14px 7px 8px;border:0;border-bottom:9px solid #6b4423;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.28));color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .rk-fc-art{position:relative;display:block;width:100%;aspect-ratio:1/1;border-radius:3px;background-size:cover;background-position:center;box-shadow:0 6px 12px rgba(0,0,0,.5);transition:transform .2s ease}
+  .rk-fc--cd .rk-fc-art{aspect-ratio:1.13/1;border-radius:2px;box-shadow:inset 7px 0 0 rgba(0,0,0,.35),inset 8px 0 0 rgba(255,255,255,.12),0 6px 12px rgba(0,0,0,.5)}
+  .rk-fc:hover .rk-fc-art,.rk-fc.is-out .rk-fc-art{transform:translateY(-4px)}
+  .rk-fc-t{margin-top:6px;overflow:hidden;font-size:13px;font-weight:700;line-height:1.25;white-space:nowrap;text-overflow:ellipsis}
+  .rk-fc-b{overflow:hidden;font-size:12px;color:#a9b2bf;white-space:nowrap;text-overflow:ellipsis}
+  .rk-fc-tag{overflow:hidden;font-size:12px;font-weight:600;color:#8fe0f2;white-space:nowrap;text-overflow:ellipsis}
+  .rk-faces::after{content:'';grid-column:auto/-1;border-bottom:9px solid #6b4423;background:linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.28))}
+  .rk-fc-badge{position:absolute;left:4px;bottom:4px;max-width:calc(100% - 8px);padding:2px 6px;border-radius:6px;background:rgba(13,17,23,.88);color:#f2efe6;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rk-fc.is-on .rk-fc-t{color:#8fe0f2}
+  .rk-fc:focus-visible{outline:2px solid #8fe0f2;outline-offset:-2px}
+  /* the one taken out: a sheet over the shelves, with the deal under it */
+  .rk-out.rk-sheet{position:fixed;inset:0;z-index:1000;justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:calc(56px + env(safe-area-inset-top,0px)) max(14px,calc(50% - 300px)) calc(28px + env(safe-area-inset-bottom,0px));background:#0a0c10}
+  .rk-sheet .rk-close{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:max(12px,calc(50% - 300px))}
+  html.rk-sheet-open,html.rk-sheet-open body{overflow:hidden}
+  .shp-deal{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:16px;border-radius:18px;background:#12151c;color:#f2efe6;text-align:left}
+  .shp-ed{margin:0;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8fe0f2}
+  .shp-t{margin:0;font-size:22px;line-height:1.2}
+  .shp-by{margin:0;font-size:14px;color:#a9b2bf;word-break:break-word}
+  .shp-price{margin:6px 0 0;font-size:15px;color:#a9b2bf}.shp-price b{font-size:26px;color:#f2efe6;margin-right:4px}
+  .shp-count{margin:0;font-size:14px}.shp-count.is-out{color:#ffb3a7}
+  .shp-warn{margin:0;color:#f3c77b}
+  .shp-buy{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+  .shp-buy p{margin:0;font-size:14px}
+  .shp-buy .ppp-award__row{display:flex;flex-wrap:wrap;gap:8px}
+  .shp-buy button{min-height:46px;padding:0 16px;border:1px solid #2c3341;border-radius:14px;background:none;color:#f2efe6;font:inherit;font-size:15px;cursor:pointer}
+  .shp-buy button.primary{background:#8fe0f2;border-color:#8fe0f2;color:#0c1a20;font-weight:700}
+  .shp-buy button:disabled{opacity:.5;cursor:default}
+  .shp-buy .ppp-mute{color:#a9b2bf}.shp-buy .ppp-ok{color:#7be0a4}.shp-buy .ppp-warn{color:#f3c77b}.shp-buy .ppp-cyan{color:#8fe0f2}
+  .shp-buy .ppp-rel-pay p{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.shp-buy code{word-break:break-all}
+  .shp-genre{align-self:flex-start;margin:6px 0 0;padding:3px 10px;border-radius:999px;background:#1f2530;font-size:12px;font-weight:600;color:#a9b2bf}
+  .shp-words h4{margin:10px 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#a9b2bf}
+  .shp-words p{margin:0 0 8px;font-size:15px;line-height:1.5;white-space:pre-line}
   .tabs button[hidden]{display:none}
   .masters{color:#f2efe6}
   .mst-lead{margin:0 0 6px;font-size:15px;line-height:1.5;color:#a9b2bf}
@@ -1393,12 +1451,17 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   </section>
   <aside class="side">
     <h2 class="sk-h sk-h--big" data-for="you">You</h2>
-    <!-- Masters: songs this player holds the master of, and its releases (src/radio-ppp/masters.ts). Its own tab, only for a player that holds songs. -->
+    <!-- The Shop tab: artists' pressed editions on shelves, to buy here (src/radio-ppp/shop.ts). -->
+    <h2 class="sk-h sk-h--big" data-for="shop">Shop</h2>
+    <section class="shopbox" id="shopBox" aria-label="Shop"></section>
+    <!-- Masters: songs this player holds the master of, and its releases (src/radio-ppp/masters.ts). Opened from You, only for a player that holds songs. -->
+    <button type="button" class="sk-back" id="mastersBack" data-for="masters">‹ You</button>
     <h2 class="sk-h sk-h--big" data-for="masters">Masters</h2>
     <section class="masters" id="mastersBox" aria-label="Masters"></section>
     <!-- Whether this player is connected to Xtrata Music right now (src/radio-ppp/page.ts renderYou). -->
     <div class="you-status" id="youStatus" data-on="0"><i aria-hidden="true"></i><div class="you-status__t"><b>Xtrata Music</b><span>Checking your player…</span></div></div>
     <section class="rack-box" id="rackBox" aria-label="Your albums"></section>
+    <button type="button" class="you-masters" id="youMasters" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17V5l10-2v12"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="15.5" cy="15" r="2.5"/></svg><span><b>Masters</b><small>Your songs, and the editions you press from them</small></span><i aria-hidden="true">›</i></button>
     <div class="sheet-bar"><b id="sheetTitle"></b><button type="button" id="sheetClose" aria-label="Close">×</button></div>
     <div class="sheet-extra" id="sheetExtra"></div>
     <!-- Pay-per-play first: the wallet box (and its unlock) stays near the top, whatever the likes list holds. -->
@@ -1473,6 +1536,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
 <nav class="tabs" id="tabs" aria-label="Sections">
   <button type="button" data-t="listen" aria-current="page"><svg viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M6 4l12 7-12 7z"/></svg>Listen</button>
   <button type="button" data-t="browse"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l4 4"/></svg>Browse</button>
+  <button type="button" data-t="shop" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-1.2 10.5H5.2z"/><path d="M8 8V6.5a3 3 0 016 0V8"/></svg>Shop</button>
   <button type="button" data-t="liked"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M11 19S3 14 3 8.5A4.5 4.5 0 0111 6a4.5 4.5 0 018 2.5C19 14 11 19 11 19z"/></svg>Liked</button>
   <button type="button" data-t="masters" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17V5l10-2v12"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="15.5" cy="15" r="2.5"/></svg>Masters</button>
   <button type="button" data-t="you"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="2.5"/></svg>You</button>
@@ -1487,10 +1551,13 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   function stationName(s){return s.band==='gift'&&s.gift?(s.gift.title||'Your album'):(STATIONS[stationKey(s.band,s.shuffle)]||STATIONS.fm)[0]}
   function plain(t){t=String(t||'').toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):''}
   function setTab(t){
-    if(!SKIN||!/^(listen|browse|liked|masters|you)$/.test(t))return;
-    if(t==='masters'&&$('tabs').querySelector('[data-t=masters]').hidden)t='listen';
+    if(!SKIN||!/^(listen|browse|shop|liked|masters|you)$/.test(t))return;
+    // Masters lives inside You (only for a player that holds songs): the You tab stays lit while it is open.
+    if(t==='masters'&&$('youMasters').hidden)t='you';
     ROOT.setAttribute('data-tab',t);
-    Array.prototype.forEach.call($('tabs').children,function(b){if(b.dataset.t===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    var lit=t==='masters'?'you':t;
+    Array.prototype.forEach.call($('tabs').children,function(b){if(b.dataset.t===lit)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    window.dispatchEvent(new CustomEvent('xtrata:radio-tab',{detail:{tab:t}}));
     if(t==='liked')$('likesBox').open=true;
     if(t==='browse')$('findBox').open=true;
     window.scrollTo(0,0);
@@ -1514,13 +1581,17 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
     // The player panel asks to be seen (set up, unlock, add plays): it lives under "You".
     window.addEventListener('xtrata:radio-panel',function(){setTab('you')});
     // Back to Masters once the player has signed an edition there (src/radio-ppp/masters.ts).
-    window.addEventListener('xtrata:radio-masters-open',function(){if(!$('tabs').querySelector('[data-t=masters]').hidden)setTab('masters')});
-    // Masters: a tab only for a player that holds songs (src/radio-ppp/masters.ts says when).
+    window.addEventListener('xtrata:radio-masters-open',function(){if(!$('youMasters').hidden)setTab('masters')});
+    // Masters: opened from You, only for a player that holds songs (src/radio-ppp/masters.ts says when).
     window.addEventListener('xtrata:radio-masters',function(e){
-      var has=!!(e.detail&&e.detail.has),b=$('tabs').querySelector('[data-t=masters]');
-      b.hidden=!has;if(has)ROOT.setAttribute('data-masters','1');else ROOT.removeAttribute('data-masters');
-      if(!has&&ROOT.getAttribute('data-tab')==='masters')setTab('listen');
+      var has=!!(e.detail&&e.detail.has);
+      $('youMasters').hidden=!has;if(has)ROOT.setAttribute('data-masters','1');else ROOT.removeAttribute('data-masters');
+      if(!has&&ROOT.getAttribute('data-tab')==='masters')setTab('you');
     });
+    $('youMasters').addEventListener('click',function(){setTab('masters')});
+    $('mastersBack').addEventListener('click',function(){setTab('you')});
+    // The Shop opens on an edition a link asked for (src/radio-ppp/shop.ts).
+    window.addEventListener('xtrata:radio-shop-open',function(){setTab('shop')});
     // Browse has two tabs once the listener has albums: "My albums" (covers) and "Search". The panel says when there are albums.
     var bChosen=false;
     function setBtab(t,byUser){
@@ -1979,7 +2050,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=c63e0d72010e');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=87fb3fef8436');
     showUnavailable();
   }).catch(showUnavailable);
 </script>
