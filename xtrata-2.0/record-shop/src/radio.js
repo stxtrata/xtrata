@@ -3,6 +3,8 @@ import * as THREE from 'three';
 // Each speaker is a positional Web Audio source heard only within a few metres of it, so you mostly hear the one you are under,
 // and each has its own character (two plain, one tinny and breaking up, one with blown tweeters).
 // It goes silent whenever a CD (case or player), a record or the Audionaut booth is playing, wherever you are.
+// On phones and tablets (and always on iPhone / iPad) the songs are decoded and played as Web Audio buffers, not through <audio> elements: Safari on iOS can
+// send an element's sound straight to the speaker, skipping the gain nodes, which made the radio loud everywhere on phones.
 export function initRadio(app){
   const cfg=window.XTRATA_SHOP_CONFIG||{},C=app.chain,P=app.playback,cat=app.catalog,{box,cyl,mats:M,scene}=app;
   const R={on:cfg.radio!==false,available:!!(C&&C.enabled),state:'idle',now:null,fails:0};app.radio=R;
@@ -15,7 +17,7 @@ export function initRadio(app){
   // artist by artist: up to three songs from one artist, then the next; later rounds pick up that artist's other songs
   const by=new Map();for(const r of cat.releases)for(const t of r.tracks){if(t.seconds<10||t.explicit)continue;const k=(r.artist||'Xtrata Music').trim().toLowerCase();if(!by.has(k))by.set(k,[]);by.get(k).push({rel:r,t});}
   const artists=[...by.values()],order=[];for(let round=0;round<6;round++)for(const a of artists){for(let k=0;k<3;k++){const it=a[round*3+k];if(it)order.push(it);else if(round===0)break;}}
-  R.order=order;R.qa=()=>({on:R.on,available:R.available,state:R.state,now:R.now?{id:R.now.id,artist:R.now.artist,title:R.now.title}:null,i:idx,queue:order.length,speakers:panners.length,duck:duck,muted:R.muted(),near:R.nearGain(app.camera.position.x,app.camera.position.z).map(v=>+v.toFixed(3)),level:+R.level().toFixed(5),characters:SPK,time:cur?cur.el.currentTime:0,dur:dur,paused:cur?cur.el.paused:true,artists:order.slice(0,8).map(o=>o.rel.artist)});
+  R.order=order;R.qa=()=>({on:R.on,available:R.available,state:R.state,now:R.now?{id:R.now.id,artist:R.now.artist,title:R.now.title}:null,i:idx,queue:order.length,speakers:panners.length,duck:duck,muted:R.muted(),near:R.nearGain(app.camera.position.x,app.camera.position.z).map(v=>+v.toFixed(3)),level:+R.level().toFixed(5),characters:SPK,time:cur?cur.time:0,dur:dur,paused:cur?cur.paused:true,decks:R.buffers?'buffer':'element',artists:order.slice(0,8).map(o=>o.rel.artist)});
   let ctx=null,master=null,panners=[],near=[],meter=null,decks=[],cur=null,idx=0,dur=0,busy=false,duck=1,retry=0,started=false;
   const SECS=Math.max(6,+cfg.radioSeconds||32),VOL=cfg.radioVolume==null?.09:Math.max(0,Math.min(1.5,+cfg.radioVolume)),FADE=1.6;
   function setup(){if(ctx)return true;ctx=P.ctx&&P.ctx();if(!ctx||ctx.state!=='running')return (ctx=null,false);
@@ -39,21 +41,41 @@ export function initRadio(app){
     SP.forEach(([x,y,z],i)=>{const dl=ctx.createDelay(.1);dl.delayTime.value=[0,.011,.019,.027][i];const pn=ctx.createPanner();pn.panningModel='HRTF';pn.distanceModel='linear';pn.rolloffFactor=0;pn.refDistance=1;pn.maxDistance=100;
       if(pn.positionX){pn.positionX.value=x;pn.positionY.value=y;pn.positionZ.value=z;}else pn.setPosition(x,y,z);
       const sg=ctx.createGain();sg.gain.value=0;master.connect(dl);tone(i,dl).connect(sg);sg.connect(pn);sg.connect(meter);pn.connect(ctx.destination);panners.push(pn);near.push(sg);});
-    for(let i=0;i<2;i++){const el=new Audio();el.crossOrigin='anonymous';el.preload='auto';const g=ctx.createGain();g.gain.value=0;ctx.createMediaElementSource(el).connect(g);g.connect(bus);decks.push({el,g});}
+    for(let i=0;i<2;i++){const g=ctx.createGain();g.gain.value=0;g.connect(bus);decks.push(R.buffers?bufferDeck(g):elementDeck(g));}
     return true;}
+  // ---- two kinds of deck, one interface: load(cue) -> Promise, play() -> Promise, stop(), time, paused ----
+  // where Web Audio is reliable, an <audio> element feeds the graph; on iOS the song is decoded into a buffer instead
+  const ua=navigator.userAgent||'',ios=/iPad|iPhone|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+  let touchFirst=false;try{touchFirst=matchMedia('(pointer: coarse)').matches;}catch(e){}       // phones and tablets of any make
+  R.buffers=cfg.radioBuffers!=null?!!cfg.radioBuffers:(/[?&]radiobuf=1\b/.test(location.search)||ios||touchFirst);
+  function elementDeck(g){const el=new Audio();el.crossOrigin='anonymous';el.preload='auto';ctx.createMediaElementSource(el).connect(g);
+    return {g,el,load:a=>new Promise((res,rej)=>{const ok=()=>{off();res();},bad=()=>{off();rej(new Error('decode'));},off=()=>{el.removeEventListener('canplay',ok);el.removeEventListener('error',bad);};el.addEventListener('canplay',ok);el.addEventListener('error',bad);el.src=a.url;el.load();}),
+      play(){el.currentTime=0;return el.play();},stop(){el.pause();},resume(){return el.paused&&el.src?el.play():Promise.resolve();},get time(){return el.currentTime;},get paused(){return el.paused||el.ended;}};}
+  const KEEP=()=>SECS+FADE+2;   // only the part the radio plays is kept decoded (a phone holds two of these at most)
+  function bufferDeck(g){let buf=null,src=null,t0=0,on=false;
+    const d={g,
+      async load(a){const r=await fetch(a.url,a.blob?{}:{headers:{Range:'bytes=0-1499999'}});if(!r.ok)throw new Error('HTTP '+r.status);const ab=await r.arrayBuffer();
+        const full=await new Promise((res,rej)=>{const p=ctx.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej);});
+        const n=Math.min(full.length,Math.ceil(KEEP()*full.sampleRate)),b=ctx.createBuffer(full.numberOfChannels,n,full.sampleRate);
+        for(let c=0;c<full.numberOfChannels;c++)b.copyToChannel(full.getChannelData(c).subarray(0,n),c);buf=b;},
+      play(){d.stop();if(!buf)return Promise.reject(new Error('nothing loaded'));const me=ctx.createBufferSource();me.buffer=buf;me.connect(g);me.onended=()=>{if(src===me)on=false;};src=me;t0=ctx.currentTime;me.start();on=true;return Promise.resolve();},
+      stop(){if(src){const s0=src;src=null;try{s0.stop();}catch(e){}s0.disconnect();}on=false;},
+      resume(){return on?Promise.resolve():d.play();},
+      get time(){return on?ctx.currentTime-t0:0;},get paused(){return !on;}};
+    return d;}
   const ramp=(g,v,t)=>{const n=ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(v,n+t);};
   async function next(){if(busy||!R.on||!R.available)return;busy=true;
     try{if(!setup()){busy=false;return;}const it=order[idx%order.length];idx++;const nx=order[idx%order.length];
       C.pins.add(it.t.id);const a=await C.cue(it.t.id,it.t.seconds);if(!a)throw new Error('no cue');
-      const d=decks[cur===decks[0]?1:0],old=cur;await new Promise((res,rej)=>{const ok=()=>{off();res();},bad=()=>{off();rej(new Error('decode'));},off=()=>{d.el.removeEventListener('canplay',ok);d.el.removeEventListener('error',bad);};d.el.addEventListener('canplay',ok);d.el.addEventListener('error',bad);d.el.src=a.url;d.el.load();});
+      const d=decks[cur===decks[0]?1:0],old=cur;await d.load(a);
       if(!R.on){busy=false;return;}
-      d.el.currentTime=0;await d.el.play();ramp(d.g,1,FADE);if(old){ramp(old.g,0,FADE);const oe=old.el,oid=old.id;setTimeout(()=>{oe.pause();if(oid!==it.t.id)C.pins.delete(oid);},FADE*1000+200);}
+      await d.play();ramp(d.g,1,FADE);if(old){ramp(old.g,0,FADE);const oid=old.id;setTimeout(()=>{if(cur!==old)old.stop();if(oid!==it.t.id)C.pins.delete(oid);},FADE*1000+200);}
       d.id=it.t.id;cur=d;dur=Math.min(SECS,(a.safe>=1e8?it.t.seconds:a.safe)-1);R.now={id:it.t.id,artist:it.rel.artist,title:it.t.title,rel:it.rel};R.state='playing';R.fails=0;app.emit('radio');
       if(nx)C.cue(nx.t.id,nx.t.seconds).catch(()=>{});
     }catch(e){R.fails++;if(R.fails>=4){R.state='off-air';retry=45;app.emit('radio');}}
     busy=false;}
   R.toggle=()=>{if(!R.available){app.toast('The shop radio needs a connection to xtrata.xyz.');return;}R.on=!R.on;app.audioInit();
-    if(!R.on){if(ctx&&master)ramp(master,0,.5);for(const d of decks)setTimeout(()=>{if(!R.on)d.el.pause();},600);R.state='idle';}else{if(cur&&cur.el.paused&&cur.el.src)cur.el.play().catch(()=>{});started=true;}
+    if(!R.on){if(ctx&&master)ramp(master,0,.5);for(const d of decks)setTimeout(()=>{if(!R.on)d.stop();},600);R.state='idle';}else{if(cur)cur.resume().catch(()=>{});started=true;}
     app.toast(R.on?'Shop radio on — playing through the four ceiling speakers.':'Shop radio off.');app.emit('radio');};
   R.start=()=>{started=true;};
   // silent while anything else is playing: a CD (in its case or the CD player), a record, or the Audionaut booth
@@ -63,7 +85,7 @@ export function initRadio(app){
   const buf=new Float32Array(1024);R.level=()=>{if(!meter)return 0;meter.getFloatTimeDomainData(buf);let a=0;for(const v of buf)a+=v*v;return Math.sqrt(a/buf.length);};
   const fwd=new THREE.Vector3(),up=new THREE.Vector3();let lt=0;
   R.update=dt=>{if(!R.available||!started)return;const rd=app.realDt||dt;
-    if(R.on){if(R.state==='off-air'){retry-=rd;if(retry<=0){R.fails=0;R.state='idle';}}else if(!busy&&(!cur||cur.el.paused||cur.el.ended||cur.el.currentTime>=dur-FADE))next();}
+    if(R.on){if(R.state==='off-air'){retry-=rd;if(retry<=0){R.fails=0;R.state='idle';}}else if(!busy&&(!cur||cur.paused||cur.time>=dur-FADE))next();}
     if(!ctx)return;
     // silent whenever someone is listening to a CD (in its case or the player), a record or the booth; back up slowly afterwards
     const want=R.on&&!R.muted()?1:0;if(want!==duck){duck=want;master.gain.setTargetAtTime(want*VOL,ctx.currentTime,want<1?.12:1.2);}

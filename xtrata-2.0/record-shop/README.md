@@ -136,6 +136,11 @@ is tinny and breaking up, back-right (above the vinyl bench) has blown tweeters 
 whenever a CD (in its case or the CD player), a record or the Audionaut booth is playing — anywhere in the shop — and
 fades back in afterwards.
 
+On phones and tablets (any touch-first screen, and always iPhone / iPad) each song's opening is decoded into a Web Audio
+buffer instead of playing through an `<audio>` element. Safari on iOS can send an element's sound straight to the
+speaker, skipping the gain nodes, which made the radio loud everywhere on phones. `radioBuffers: true / false` (or
+`?radiobuf=1`) overrides the choice; `IPHONE=1 python3 test/h_stream.py` runs the radio checks the phone way.
+
 ## Touch
 
 Dragging on the view looks the same way as the mouse: drag left to look left, up to look up. The pad bottom-left walks.
