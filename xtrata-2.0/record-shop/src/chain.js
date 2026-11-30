@@ -87,17 +87,35 @@ export function initChain(app){
   C.status=()=>{const t=curTrack(),id=t?t.id:C.id;if(C.state==='loading')return 'Loading inscription #'+id+' from the chain… '+C.pct+'%';
     if(C.state==='error')return 'Demo timer · could not stream inscription #'+id+' from xtrata.xyz ('+C.error+'). Foley only.';
     return 'Streaming from the on-chain player'+(id!=null?' · inscription #'+id:'')+(P.s.source==='vinyl'?' · full play on vinyl':P.previewLimit?' · free '+P.previewLimit+'-second CD preview':'');};
-  // ---------- artwork (same players; only the first part of each is downloaded) ----------
+  // ---------- artwork ----------
+  // Fast path: the small stored thumbnail the Explorer grid uses (256 px WebP, about 10 KB, cached for a year), looked up
+  // for every song at once through /index/page. Fallback: the first part of the song's own player page (about 400 KB).
+  // A cover shown from a thumbnail is sharpened to full size when someone opens that case or sleeve (C.sharpen).
   const keys=new Map();for(const r of cat.all)for(const t of r.tracks)if(!cat.images[t.img]){let k=keys.get(t.img);if(!k)keys.set(t.img,k={key:t.img,ids:[],cover:false});if(!k.ids.includes(t.id))k.ids.push(t.id);if(t.img===r.cover)k.cover=true;}
   // an artist edition's cover can be any image inscription (or a song) the artist held, not only one of its tracks
   for(const r of cat.editions||[])if(!cat.images[r.cover]&&!keys.has(r.cover)&&/^i\d+$/.test(r.cover))keys.set(r.cover,{key:r.cover,ids:[+r.cover.slice(1)],cover:true,direct:true});
-  async function fetchArt(k){let src=null;if(k.direct){const p=await C.fetchPrint(k.ids[0]);return applyArt(k,p.img);}for(const id of k.ids.slice(0,2)){try{let html=await getText(urlOf(id),400000);if(/\ssrc="data:image\/[^"]*$/.test(html))html=await getText(urlOf(id),2400000);src=imageSrc(html);if(src)break;}catch(e){}}
+  for(const r of cat.editions||[]){const k=keys.get(r.cover);if(k)k.ed=true;}         // the artist-editions wall loads first: it is a handful of items
+  const thumbs=new Map(),idx=()=>{const u=new URL(String(cfg.indexUrl||'https://xtrata.xyz/index/SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v3-2-3'));return {origin:u.origin,contract:u.pathname.split('/').pop()};};
+  // batches of 60: the index refuses one request of 113 songs (too many database variables), checked live 30 Nov
+  async function lookupThumbs(){const {origin,contract}=idx(),ids=[...new Set([...keys.values()].flatMap(k=>k.ids.slice(0,2)))];
+    await Promise.all(Array.from({length:Math.ceil(ids.length/60)},(_,i)=>ids.slice(i*60,i*60+60)).map(async chunk=>{
+      try{const r=await fetch(origin+'/index/page?primary='+encodeURIComponent(contract)+'&ids='+chunk.join(','));if(!r.ok)return;const j=await r.json();
+        for(const t of (j&&j.tokens)||[])if(t&&typeof t.thumb==='string'&&/^[A-Za-z0-9_-]{4,80}$/.test(t.thumb))thumbs.set(+t.id,t.thumb);}catch(e){}}));
+    C.thumbsKnown=thumbs.size;}
+  const loadImg=url=>new Promise((res,rej)=>{const i=new Image();if(!url.startsWith('data:'))i.crossOrigin='anonymous';i.onload=()=>i.width?res(i):rej(new Error('empty'));i.onerror=()=>rej(new Error('image failed'));i.src=url;});
+  async function fetchThumb(k){const {origin,contract}=idx();for(const id of k.ids.slice(0,2)){const v=thumbs.get(id);if(!v)continue;
+      try{const im=await loadImg(origin+'/thumb/'+encodeURIComponent(contract)+'/'+id+'?v='+encodeURIComponent(v));k.thumb=true;C.artThumbs=(C.artThumbs||0)+1;applyArt(k,im);return true;}catch(e){}}
+    return false;}
+  async function fetchArt(k,sharpen){if(!sharpen&&await fetchThumb(k))return;let src=null;if(k.direct){const p=await C.fetchPrint(k.ids[0]);return applyArt(k,p.img,sharpen);}for(const id of k.ids.slice(0,2)){try{let html=await getText(urlOf(id),400000);if(/\ssrc="data:image\/[^"]*$/.test(html))html=await getText(urlOf(id),2400000);src=imageSrc(html);if(src)break;}catch(e){}}
     if(!src)throw new Error('no image');const d=src.startsWith('data:')?null:depId(src),url=d?urlOf(d):src;
     const im=await new Promise((res,rej)=>{const i=new Image();if(!url.startsWith('data:'))i.crossOrigin='anonymous';i.onload=()=>i.width?res(i):rej(new Error('empty'));i.onerror=()=>rej(new Error('image failed'));i.src=url;});
-    applyArt(k,im);}
-  function applyArt(k,im){
+    applyArt(k,im,sharpen);}
+  function applyArt(k,im,sharpen){
     const touched=new Set();for(const r of cat.all){if(r.cover===k.key){art.setImage(art.cover(r),im);touched.add(r);}for(const t of r.tracks)if(t.img===k.key){art.setImage(art.track(r,t),im);touched.add(r);}}
-    for(const r of touched)art.refresh(r);C.artDone++;app.emit('art');}
+    for(const r of touched)art.refresh(r);if(sharpen){k.thumb=false;C.artSharp=(C.artSharp||0)+1;}else{C.artDone++;if(C.artLog.length<40)C.artLog.push(k.key);}app.emit('art');}
+  C.artLog=[];
+  // full-size art for a cover that is showing its small thumbnail, when someone opens that case or sleeve
+  C.sharpen=rel=>{const k=rel&&keys.get(rel.cover);if(!k||!k.thumb||k.sharpening)return;k.sharpening=true;fetchArt(k,true).catch(()=>{}).finally(()=>{k.sharpening=false;});};
   // an inscribed print for a poster frame: either an image inscription, or a page/player whose first image is used
   C.fetchPrint=async id=>{const r=await fetch(urlOf(id),{headers:{Range:'bytes=0-2399999'}});if(!r.ok)throw new Error('HTTP '+r.status);const ct=(r.headers.get('content-type')||'').toLowerCase();let url,title='';
     if(ct.startsWith('image/'))url=urlOf(id);else{const h=await r.text(),src=imageSrc(h);if(!src)throw new Error('no image in inscription #'+id);const d=src.startsWith('data:')?null:depId(src);url=d?urlOf(d):src;const m=/<title>([^<]{0,120})/i.exec(h);title=m?m[1].trim():'';}
@@ -110,9 +128,10 @@ export function initChain(app){
       let took=0;for(const t of c){if(took>=2||out.length>=n)break;if(seen.has(t.creator)&&c.length>3&&took>=1)continue;
         try{const im=await new Promise((res,rej)=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>i.width>=64&&i.height>=64?res(i):rej(new Error('small'));i.onerror=()=>rej(new Error('image failed'));i.src=urlOf(t.id);});out.push({id:t.id,img:im,title:'',mime:t.mime,size:t.totalSize,creator:t.creator||'',found:true});seen.add(t.creator);took++;}catch(e){}}}
     return out;};
-  const queue=[...keys.values()].sort((a,b)=>(b.cover?1:0)-(a.cover?1:0));C.artTotal=queue.length;
+  const rank=k=>k.ed?0:k.cover?1:2,queue=[...keys.values()].sort((a,b)=>rank(a)-rank(b));C.artTotal=queue.length;
   const worker=async()=>{for(;;){const k=queue.shift();if(!k)return;try{await fetchArt(k);}catch(e){C.artFail++;if(C.artFail>=6&&C.artDone===0){queue.length=0;return;}}}}; // offline: give up quietly
-  C.startArt=()=>{if(C.artStarted||cfg.art===false)return;C.artStarted=true;worker();worker();worker();};
-  C.qa=()=>({enabled:C.enabled,state:C.state,id:C.id,pct:C.pct,error:C.error,ready,cur,mode,safe:C.safe||0,paused:el.paused,time:el.currentTime,duration:el.duration||0,rate:el.playbackRate,srcKind:C.kind||null,src:(el.currentSrc||'').slice(0,40),artDone:C.artDone,artFail:C.artFail,artTotal:C.artTotal});
+  C.startArt=()=>{if(C.artStarted||cfg.art===false)return;C.artStarted=true;
+    Promise.race([lookupThumbs(),new Promise(r=>setTimeout(r,4000))]).catch(()=>{}).then(()=>{for(let i=0;i<4;i++)worker();});}; // a slow index never holds the artwork up for more than 4 s
+  C.qa=()=>({enabled:C.enabled,state:C.state,id:C.id,pct:C.pct,error:C.error,ready,cur,mode,safe:C.safe||0,paused:el.paused,time:el.currentTime,duration:el.duration||0,rate:el.playbackRate,srcKind:C.kind||null,src:(el.currentSrc||'').slice(0,40),artDone:C.artDone,artFail:C.artFail,artTotal:C.artTotal,artThumbs:C.artThumbs||0,artSharp:C.artSharp||0,artFirst:C.artLog.slice(0,6)});
   return C;
 }

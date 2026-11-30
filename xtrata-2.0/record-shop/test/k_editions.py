@@ -30,14 +30,20 @@ MORE=[ed(1,'Night Shift','cd','ep',[2830,3089,3091,317],'2500000',sold=37,notes=
       ed(2,'Paused Thing','cd','single',[1107],'1000000',status='paused',sold=2,size=10),
       ed(3,'Gone Already','vinyl','album',[2830,3089,3091,317,1107,315,134],'5000000',status='ended',reason='sold-out',sold=25,size=25)]
 FILES={'1107':('1107.html','text/html'),'2830':('2830.html','text/html'),'3089':('3089.html','text/html'),'317':('317.html','text/html'),'315':('315.bin','audio/webm'),'134':('134.bin','image/jpeg'),'6344':('6344.html','text/html'),'3648':('3648.bin','image/webp')}
-OPENED=[]; HIRO=[]
+OPENED=[]; HIRO=[]; THUMBS=[]; INDEXED=[]; THUMBED={6344,2830,3089}
 NAME_HEX='0x070a0c00000002046e616d65020000000665647465737409'+'6e616d657370616365'+'0200000003627463'   # (ok (some {name "edtest", namespace "btc"}))
 async def chain(route):
     req=route.request; H={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','access-control-allow-methods':'GET,POST,OPTIONS'}
     if '/hiro/' in req.url:
         if req.method=='OPTIONS': return await route.fulfill(status=204,headers=H)
         HIRO.append(req.post_data or ''); return await route.fulfill(status=200,headers={**H,'content-type':'application/json'},body='{"okay":true,"result":"%s"}'%(NAME_HEX if HIRO_NAME[0] else '0x0709'))
+    if '/index/page' in req.url:   # the Explorer index: small stored thumbnails exist for a few songs
+        ids=[int(x) for x in re.search(r'ids=([\d,]+)',req.url).group(1).split(',')]; INDEXED.append(len(ids))
+        if len(ids)>90: return await route.fulfill(status=500,headers={**H,'content-type':'application/json'},body='{"error":"D1_ERROR: too many SQL variables"}')   # as the live index answers
+        return await route.fulfill(status=200,headers={**H,'content-type':'application/json'},body=json.dumps({'tokens':[{'id':i,'thumb':'v%d'%i} for i in ids if i in THUMBED]}))
     if '/index/' in req.url: return await route.fulfill(status=200,headers={**H,'content-type':'application/json'},body='{"mintedCount":0,"tokens":[]}')
+    if '/thumb/' in req.url:
+        THUMBS.append(req.url); return await route.fulfill(status=200,headers={**H,'content-type':'image/webp'},body=open(os.path.join(FX,'3648.bin'),'rb').read())
     m=re.search(r'/i/(\d+)',req.url); f=FILES.get(m.group(1) if m else '',FILES['2830'])   # songs without a fixture play #2830
     if not f or not os.path.exists(os.path.join(FX,f[0])): return await route.fulfill(status=404,headers=H,body='')
     data=open(os.path.join(FX,f[0]),'rb').read(); h={**H,'content-type':f[1],'accept-ranges':'bytes','access-control-expose-headers':'Content-Range'}
@@ -76,6 +82,9 @@ async def main():
         await art_done(page)
         cov=await E("(()=>{const r=__QA.app.relById['ed_2c9463a0cb64411f'];return {fallback:__QA.app.art.cover(r).fallback}})()")
         ok('3 cover: image inscription #3648 is loaded as the sleeve art',cov['fallback'] is False,cov)
+        ch=(await E(S))['chain']
+        ok('fast art: the edition wall loads before everything else',ch['artFirst'][:1]==['i3648'],ch['artFirst'])
+        ok('fast art: songs with a stored thumbnail use it (index looked up in batches of 60, ~10 KB each) instead of the player page',ch['artThumbs']>=2 and INDEXED and all('?v=v' in u for u in THUMBS) and len(INDEXED)<=3 and max(INDEXED)<=60,(ch['artThumbs'],INDEXED,THUMBS[:2]))
         # wide shot of the wall
         await E("__QA.teleport(5.1,1.5,-Math.PI/2,-0.12)"); await E('__QA.step(.1)'); await page.wait_for_timeout(900)
         await page.screenshot(path=SHOTS+'/shot_editions_wall.png')
@@ -91,6 +100,7 @@ async def main():
         await page.mouse.click(640,400)
         await page.wait_for_function("__QA.state().inspect&&__QA.state().inspect.rel==='ed_2c9463a0cb64411f'",timeout=30000); await page.wait_for_timeout(1500)
         ok('5 clicking the sleeve on the wall (centre dot) opens it',hov and hov.startswith('vin:edlane'),hov)
+        ok('looking at an edition starts loading its song',(await E(S))['editions']['warmed']==['ed_2c9463a0cb64411f'])
         panel=await page.inner_text('#insp'); short=SELLER[:5]+'…'+SELLER[-4:]
         ok('3 the sleeve shows title, edition name and format, kind, price, sold / left and who released it',all(k in panel for k in ['Test Pressing · First Edition · Vinyl','Single','Free','0 of 3 sold','3 left','edition of 3','Released by '+short]),panel[:500])
         ok('3 no crate button on an edition; a Buy button instead',('Add to Crate' not in panel) and ('Buy · Free' in panel))
@@ -139,7 +149,10 @@ async def main():
             await E("(()=>{const a=__QA.app,s=a.stock.primary['%s'];__QA.teleport(s.pos.x-1.3,s.pos.z,-Math.PI/2,-.1);a.stock.extract(s,{autoOpen:true})})()"%rid)
             await page.wait_for_function("__QA.state().inspect&&__QA.state().inspect.open>.99",timeout=30000); t=await page.inner_text('#insp')
             return t
+        sharp0=(await E(S))['chain']['artSharp']
         night=await panel_of('ed_0000000000abc001')
+        await page.wait_for_function("__QA.state().chain.artSharp>%d"%sharp0,timeout=30000)
+        ok('opening a case whose cover came from a thumbnail sharpens it to full size',True)
         ok('3 a priced CD EP: price in STX, counts, notes',all(k in night for k in ['Night Shift · First Edition · CD','EP','2.5 STX','37 of 100 sold','63 left','Released by edtest.btc','Synthwave','Four songs for the late bus.','Mixed by Demo Artist','Buy · 2.5 STX']),night[:600])
         await page.screenshot(path=SHOTS+'/shot_editions_cd_priced.png')
         await E("__QA.app.inspector.playTile(0)"); await page.wait_for_function("__QA.state().chain.cur===2830&&__QA.state().chain.ready",timeout=60000)

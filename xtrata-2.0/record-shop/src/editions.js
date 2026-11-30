@@ -60,6 +60,10 @@ export function initEditions(app){
     x.font='600 21px system-ui,sans-serif';x.fillStyle=s.can?'#4a4038':'#c9bca6';x.fillText(fitText(x,e.name+' · '+formatName(e.format)+' · '+e.sold+' of '+e.size+' sold',w-30),22,70);});}
   const tags=new Map();
 
+  // looking at an edition starts loading its first song, so pressing play (or picking it up) starts at once
+  const warmed=new Set();ED.warmed=warmed;
+  const warm=rel=>{const c=app.chain;if(warmed.has(rel.id)||!c||!c.enabled)return;warmed.add(rel.id);const t=rel.tracks[0];
+    if(rel.edition.format==='cd')c.cue(t.id,t.seconds).catch(()=>{});else c.prefetch(t.id);};
   // ---------- the editions, newest first, face-out on the three shelves (eye level, then below, then the top) ----------
   // CD editions are cases (the stock module's pull-out and case inspector); vinyl editions are sleeves leaning on the
   // shelf (the vinyl module's inspect / pick up / turntable). A 12-inch sleeve is too tall for the top shelf.
@@ -75,7 +79,7 @@ export function initEditions(app){
         const s=ST.addSlot({fixture:'edition',kind:'face',own:true,rel,row:row.R,mesh:m,pos:new THREE.Vector3(FRONT+.035+CD.TA/2,y+.02+CD.H/2,zc),rotY:RY,normal:new THREE.Vector3(-1,0,0),z0:zc-w/2,z1:zc+w/2});
         row.R.slots.push(s);ST.primary[rel.id]=s;ED.cd.push(s);ST.place(s,0,false);
         const pm=new THREE.Mesh(new THREE.PlaneGeometry(CD.W+.02,CD.H+.02),M.pick);pm.position.set(FRONT-.03,s.pos.y,zc);pm.rotation.y=RY;g.add(pm);
-        app.addPick(pm,{reach:3.3,resolve:()=>ST.slotTarget(s)});
+        app.addPick(pm,{reach:3.3,resolve:()=>{warm(rel);return ST.slotTarget(s);}});
       }else{
         const size=rel.vinyl===7?7:12,j=JK[size];
         const piv=new THREE.Group();piv.rotation.order='YXZ';piv.position.set(FRONT+.1,y+.02,zc);piv.rotation.y=RY;piv.rotation.x=-.14;g.add(piv);
@@ -83,7 +87,7 @@ export function initEditions(app){
         const it={id:'edlane-'+lane.items.length,rel,lane,idx:lane.items.length,pos:lane.items.length,pg:0,out:false,piv,mesh:m,ang:-.14,lift:0,edition:true};
         lane.items.push(it);V.items.push(it);if(!V.primary[rel.id])V.primary[rel.id]=it;ED.vinyl.push(it);
         const pm=new THREE.Mesh(new THREE.PlaneGeometry(j.s+.02,j.s+.02),M.pick);pm.position.set(FRONT-.03,y+.02+j.s/2,zc);pm.rotation.y=RY;g.add(pm);
-        app.addPick(pm,{reach:3.3,resolve:()=>it.out?null:V.itemTarget(it)});
+        app.addPick(pm,{reach:3.3,resolve:()=>{if(it.out)return null;warm(rel);return V.itemTarget(it);}});
       }
       const t=tagFor(rel);tags.set(rel,t);const tp=plane(g,.24,.072,basic(t),FRONT-.03,y-.05,zc,RY);
       app.addPick(tp,{id:'edtag:'+rel.id,get title(){return rel.title+' · '+rel.edition.name;},get sub(){const s=editionState(rel.edition);return s.can?priceText(rel.edition.price)+' · '+s.text:s.text;},
@@ -105,6 +109,6 @@ export function initEditions(app){
     const url=ED.buyUrl(rel);ED.lastBuy=url;const w=window.open(url,'_blank');if(w){try{w.opener=null;}catch(err){}}else location.href=url; // a blocked pop-up: go there in this tab
     app.toast('Opening the order page for “'+rel.title+'” — your copy is numbered there once it is paid for.');return true;};
   ED.describe=rel=>{const e=rel.edition;return {label:e.label||[rel.title,e.name,formatName(e.format)].join(' · '),kind:typeName(rel.type),price:priceText(e.price),sold:e.sold+' of '+e.size+' sold',left:e.soldOut?'Sold out':e.remaining+' left',state:editionState(e),by:ED.seller(rel)};};
-  ED.qa=()=>({state:ED.state,count:ED.list.length,cd:ED.cd.length,vinyl:ED.vinyl.length,unshelved:ED.unshelved.length,notice:ED.notice?ED.notice.userData.msg:null,names:{...ED.names},lastBuy:ED.lastBuy||null});
+  ED.qa=()=>({warmed:[...warmed],state:ED.state,count:ED.list.length,cd:ED.cd.length,vinyl:ED.vinyl.length,unshelved:ED.unshelved.length,notice:ED.notice?ED.notice.userData.msg:null,names:{...ED.names},lastBuy:ED.lastBuy||null});
   return ED;
 }
