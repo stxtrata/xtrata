@@ -1685,11 +1685,16 @@ function start(root: HTMLElement) {
       requestAnimationFrame(() => fold.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     }
     // The rack (rack.ts): every album in the player, CDs spine-out and records in a crate. Tap one to take it out.
+    // The new look opens You on the rack (#rackBox, above the player panel); the old one keeps it in the panel.
     const feat = document.querySelector('#ppp .ppp-featured') as HTMLElement | null;
-    if (feat) {
-      const box = s.step === 'ready' ? rack.render() : null;
-      feat.hidden = !box;
-      if (box && feat.firstChild !== box) feat.replaceChildren(box);
+    const rackTop = shelfInBrowse() ? document.getElementById('rackBox') : null;
+    const rackBox = s.step === 'ready' ? rack.render() : null;
+    if (rackTop) {
+      if (rackBox) { if (rackTop.firstChild !== rackBox) rackTop.replaceChildren(rackBox); } else rackTop.replaceChildren();
+      if (feat) { feat.hidden = true; if (feat.firstChild) feat.replaceChildren(); }
+    } else if (feat) {
+      feat.hidden = !rackBox;
+      if (rackBox && feat.firstChild !== rackBox) feat.replaceChildren(rackBox);
     }
     // A release someone sent, and (for an artist) the section to release their own.
     const relIn = document.querySelector('#ppp .ppp-release-in-slot') as HTMLElement | null;
@@ -1889,6 +1894,7 @@ function start(root: HTMLElement) {
     kids.push(el('p', 'Every play pays the artist, and anyone can check it.', 'ppp-paid__note'));
     box.replaceChildren(...kids);
   }
+  let awardOpen = false; // the claimed record's fold, kept open or closed across redraws
   function renderAward(s: Snapshot) {
     const box = document.querySelector('#ppp .ppp-award') as HTMLElement | null;
     if (!box) return;
@@ -1906,8 +1912,15 @@ function start(root: HTMLElement) {
     const no = `No. ${String(a.number ?? 0).padStart(4, '0')}`;
     const art = (src: string) => { const w = el('div', '', 'ppp-award__art'); const f = document.createElement('iframe'); f.src = src; f.title = `${tier.name} record`; f.setAttribute('sandbox', 'allow-scripts'); f.setAttribute('loading', 'lazy'); w.append(f); return w; };
     const kids: HTMLElement[] = [];
+    // A claimed record is folded to one line (You opens on the rack); it opens to the record and what can be done with it.
+    let fold: HTMLDetailsElement | null = null;
     if (a.state === 'claimed') {
-      kids.push(head(`${tier.name} record · ${no}`));
+      fold = el('details', '', 'ppp-award__fold') as HTMLDetailsElement;
+      fold.open = awardOpen;
+      fold.ontoggle = () => { awardOpen = fold!.open; };
+      const sum = el('summary');
+      sum.append(head(`${tier.name} record · ${no}`));
+      fold.append(sum);
       if (a.inscription !== undefined) kids.push(art(`/i/${a.inscription}`));
       kids.push(el('p', a.holds === false ? 'You sent this record to another wallet, so your player has gone back to plain. Whoever holds it keeps a record that still names you.'
         : a.holds === null || a.holds === undefined ? `Yours: Xtrata inscription #${a.inscription}.` : `Yours for good: Xtrata inscription #${a.inscription}. It gives your player its ${tier.name} colours.`, a.holds === false ? 'ppp-mute' : 'ppp-ok'));
@@ -1958,7 +1971,7 @@ function start(root: HTMLElement) {
         : a.state === 'class-full' || a.state === 'not-open' ? 'Claiming is not open for this record right now.'
           : 'Can’t check your award right now. Your plays still count: this updates by itself.', 'ppp-mute'));
     }
-    box.replaceChildren(...kids);
+    if (fold) { fold.append(...kids); box.replaceChildren(fold); } else box.replaceChildren(...kids);
   }
 
   /**

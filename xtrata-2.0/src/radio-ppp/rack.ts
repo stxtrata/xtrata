@@ -5,15 +5,19 @@
  *
  *  - A CD is a jewel case. Open it and the lid swings back on its hinge: inside the lid is the booklet (a tile per
  *    song, each with its own artwork; a tap plays that song, the one playing is marked), and in the tray is the
- *    printed disc (a tap plays the album; it spins while the album plays). Turn it over for the rear insert: the songs
- *    in order, a barcode, the Xtrata Music line.
+ *    printed disc (a tap plays the album; it spins while the album plays). Its back is the rear insert: every song in
+ *    order (two columns when there are many), a barcode, the Xtrata Music line.
  *  - A record is a sleeve with the record peeking out. Take it out and it slides free (a tap plays the album; it
- *    spins while it plays). Turn the sleeve over for its back, with the songs.
+ *    spins while it plays). The sleeve's back lists the songs.
+ *  - Drag it to turn it any way, all the way round; pinch or double-tap to zoom in (then a drag moves it about).
+ *    "Front", "Turn over", "Open case" and the rest bring it back to a tidy position.
  *  - "Put away" archives it: still the player's, only off the rack; "Archived" brings it back.
  *
- * Plain DOM and CSS (no WebGL), light enough for a phone. Faces are swapped half-way through each turn (visibility),
- * not left to backface-visibility, which iOS Safari does not honour reliably. The rack draws only when what it shows
- * changes; opening, turning and the song playing are updated in place, so an animation is never restarted.
+ * Plain DOM and CSS 3D, no WebGL, light enough for a phone. Like the shop's inspector, the pose (turn, tilt, how far
+ * the lid is open, zoom) is driven frame by frame from code, and which face shows is worked out from the angle itself,
+ * so a face swaps exactly edge-on: nothing flickers or shows through, on iOS Safari too (which does not honour
+ * backface-visibility reliably). The rack draws only when what it shows changes; the pose and the song playing are
+ * updated in place, so movement is never restarted.
  */
 export interface RackSong { id: number; title: string }
 export interface RackAlbum {
@@ -52,6 +56,8 @@ export interface RackDeps {
 
 type View = 'front' | 'back' | 'open' | 'out';
 type Part = 'book' | 'disc' | 'both';
+/** Where the album is: turn and tilt (degrees), lid open (0..1), record out of its sleeve (0..1), shift sideways (case widths), zoom, pan (px). */
+interface Pose { yaw: number; pitch: number; lid: number; rec: number; shift: number; zoom: number; panX: number; panY: number }
 
 const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 const btn = (cls: string, text: string, on: (e: MouseEvent) => void, label?: string) => {
@@ -64,6 +70,8 @@ export const albumHue = (id: string) => [...id].reduce((h, c) => (h * 31 + c.cha
 const pad2 = (n: number) => String(n).padStart(2, '0');
 /** Booklet columns, as the shop lays its booklet out. */
 export const bookletColumns = (n: number) => (n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : Math.ceil(Math.sqrt(n)));
+/** Rear insert columns: one for a short list, two from nine songs (fourteen fit as two columns of seven). */
+export const rearColumns = (n: number) => (n <= 8 ? 1 : 2);
 /** A barcode that is always the same for an album: bar widths from its id. */
 export function barcode(id: string): number[] {
   let h = [...id].reduce((x, c) => (x * 33 + c.charCodeAt(0)) >>> 0, 5381);
@@ -72,6 +80,12 @@ export function barcode(id: string): number[] {
   return out;
 }
 const wide = () => { try { return window.matchMedia('(min-width: 700px)').matches; } catch { return false; } };
+const still = () => { try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+/** The nearest angle to `from` that shows the front (0) or the back (180). */
+export const snapYaw = (from: number, back: boolean) => { const base = back ? 180 : 0; return base + Math.round((from - base) / 360) * 360; };
+/** Which way a face points, from its own turn: true when it faces the viewer. */
+export const facing = (deg: number) => Math.cos((deg * Math.PI) / 180) > 0;
 
 export function createRack(deps: RackDeps) {
   const root = el('section', 'rk');
@@ -83,16 +97,136 @@ export function createRack(deps: RackDeps) {
   let drawn = '';
   let entering = false; // the album was just taken out: it slides in (a redraw later does not slide it again)
 
+  // ---------------------------------------------------------------- the album in the hand: its pose, moved frame by frame
+  const home = (): Pose => ({ yaw: 0, pitch: 0, lid: 0, rec: 0.3, shift: 0, zoom: 1, panX: 0, panY: 0 });
+  let pose = home(), target = home();
+  let frame = 0, last = 0;
+  let parts: { stage: HTMLElement; zoom: HTMLElement; body: HTMLElement; faces: Record<string, HTMLElement | null>; cd: boolean } | null = null;
+
+  /** Put every face where the pose says, and show only the faces turned towards the viewer. */
+  function apply() {
+    if (!parts) return;
+    const p = pose, { body, zoom, faces } = parts;
+    zoom.style.transform = `translate(${p.panX.toFixed(1)}px, ${p.panY.toFixed(1)}px) scale(${p.zoom.toFixed(3)})`;
+    if (parts.cd) {
+      // Open, the case turns about its spine; closed, about its middle.
+      body.style.transformOrigin = `${(50 - 50 * p.lid).toFixed(2)}% 50%`;
+      body.style.transform = `translateX(${(p.shift * 100).toFixed(2)}%) rotateX(${p.pitch.toFixed(2)}deg) rotateY(${p.yaw.toFixed(2)}deg)`;
+      const lidDeg = -178 * p.lid;
+      if (faces.lid) faces.lid.style.transform = `translateZ(6px) rotateY(${lidDeg.toFixed(2)}deg)`;
+      const front = facing(p.yaw), lidOut = facing(p.yaw + lidDeg);
+      show(faces.tray, front);
+      show(faces.rear, !front);
+      show(faces.out, lidOut && (p.lid > 0.02 || front));
+      show(faces.in, !lidOut && p.lid > 0.02);
+    } else {
+      body.style.transform = `rotateX(${p.pitch.toFixed(2)}deg) rotateY(${p.yaw.toFixed(2)}deg)`;
+      const front = facing(p.yaw);
+      show(faces.front, front);
+      show(faces.back, !front);
+      if (faces.rec) faces.rec.style.transform = `translateX(${(p.rec * 100).toFixed(2)}%) translateZ(0)`;
+      if (faces.wrap) faces.wrap.style.transform = `translateX(${(-40 * Math.max(0, p.rec - 0.3)).toFixed(2)}%)`;
+    }
+  }
+  const show = (n: HTMLElement | null | undefined, on: boolean) => { if (!n) return; const v = on ? '' : 'hidden'; if (n.style.visibility !== v) n.style.visibility = v; };
+
+  /** Ease the pose towards the target, a frame at a time, until it is there. */
+  function tick(t: number) {
+    frame = 0;
+    const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60;
+    last = t;
+    const k = still() ? 1 : 1 - Math.exp(-dt * 9);
+    let moving = false;
+    for (const key of Object.keys(pose) as (keyof Pose)[]) {
+      const d = target[key] - pose[key];
+      if (Math.abs(d) < (key === 'zoom' || key === 'lid' || key === 'rec' || key === 'shift' ? 0.001 : 0.05)) pose[key] = target[key];
+      else { pose[key] += d * k; moving = true; }
+    }
+    apply();
+    if (moving) frame = requestAnimationFrame(tick); else last = 0;
+  }
+  const go = () => { if (!frame) { last = 0; frame = requestAnimationFrame(tick); } };
+  /** Jump (no easing): while the listener's finger moves it. */
+  const jump = () => { pose = { ...target }; apply(); };
+
+  /** Drag to turn (any way round); with two fingers, pinch to zoom; zoomed in, a drag moves it about. Double-tap zooms. */
+  function gestures(stage: HTMLElement) {
+    const down = new Map<number, { x: number; y: number }>();
+    let start: { x: number; y: number; yaw: number; pitch: number; panX: number; panY: number; dist: number; zoom: number } | null = null;
+    let moved = false, lastTap = 0;
+    const spread = () => { const [a, b] = [...down.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0; };
+    const begin = () => {
+      const [a] = [...down.values()];
+      start = { x: a.x, y: a.y, yaw: target.yaw, pitch: target.pitch, panX: target.panX, panY: target.panY, dist: spread(), zoom: target.zoom };
+    };
+    stage.addEventListener('pointerdown', (e) => {
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (down.size === 1) moved = false;
+      begin();
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!down.has(e.pointerId) || !start) return;
+      down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (down.size >= 2) {
+        const d = spread();
+        if (start.dist > 0) { target.zoom = clamp(start.zoom * (d / start.dist), 1, 3); if (target.zoom === 1) { target.panX = 0; target.panY = 0; } moved = true; jump(); }
+        return;
+      }
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!moved && Math.hypot(dx, dy) < 6) return;
+      if (!moved) { moved = true; try { stage.setPointerCapture(e.pointerId); } catch { /* fine */ } }
+      if (target.zoom > 1.02) { target.panX = start.panX + dx; target.panY = start.panY + dy; }
+      else { target.yaw = start.yaw + dx * 0.6; if (e.pointerType === 'mouse') target.pitch = clamp(start.pitch - dy * 0.3, -35, 35); }
+      jump();
+    });
+    const end = (e: PointerEvent) => {
+      down.delete(e.pointerId);
+      if (down.size) { begin(); return; }
+      start = null;
+      if (moved) { syncTurn(); return; }
+      // A quick second tap in place: zoom in, or back out.
+      if (e.pointerType !== 'mouse') {
+        const now = Date.now();
+        if (now - lastTap < 320) { zoomTo(target.zoom > 1.02 ? 1 : 2.2); lastTap = 0; moved = true; } else lastTap = now;
+      }
+    };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+    // A drag never counts as a tap on whatever it started on.
+    stage.addEventListener('click', (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    stage.addEventListener('dblclick', (e) => { e.preventDefault(); zoomTo(target.zoom > 1.02 ? 1 : 2.2); });
+    // A trackpad pinch (or ctrl + wheel) zooms; a plain wheel still scrolls the page.
+    stage.addEventListener('wheel', (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      target.zoom = clamp(target.zoom * Math.exp(-e.deltaY / 200), 1, 3);
+      if (target.zoom === 1) { target.panX = 0; target.panY = 0; }
+      jump();
+    }, { passive: false });
+  }
+  function zoomTo(z: number) { target.zoom = z; if (z === 1) { target.panX = 0; target.panY = 0; } go(); }
+  /** After a drag, the buttons follow which side is towards the viewer. */
+  function syncTurn() {
+    const a = currentAlbum();
+    if (!a) return;
+    const backNow = !facing(target.yaw);
+    if (backNow && view !== 'back') { view = 'back'; place(a, false); }
+    else if (!backNow && view === 'back') { view = 'front'; place(a, false); }
+  }
+
   const paint = (node: HTMLElement, url: string, id: string) => {
     if (url) node.style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`;
     else node.style.backgroundColor = `hsl(${albumHue(id)} 45% 32%)`;
     return node;
   };
   const cover = (a: RackAlbum, cls: string) => paint(el('span', cls), deps.art(a), a.id);
+  const currentAlbum = () => (pulled ? deps.albums().find((x) => x.key === pulled) : undefined);
 
   function spine(a: RackAlbum) {
     const b = btn(`rk-sp${a.playing ? ' is-on' : ''}${pulled === a.key ? ' is-out' : ''}`, '', () => pull(a.key), `${a.title}${a.by ? ', ' + a.by : ''}${a.playing ? ', playing now' : ''}`);
-    b.append(cover(a, 'rk-sp-art'), el('span', 'rk-sp-t', a.title), ...(a.by ? [el('span', 'rk-sp-b', a.by)] : []));
+    const band = el('span', 'rk-sp-band');
+    band.append(el('span', 'rk-sp-t', a.title), ...(a.by ? [el('span', 'rk-sp-b', a.by)] : []));
+    b.append(cover(a, 'rk-sp-art'), band);
     b.setAttribute('aria-expanded', String(pulled === a.key));
     return b;
   }
@@ -106,20 +240,24 @@ export function createRack(deps: RackDeps) {
   function pull(key: string) {
     if (pulled === key) { pulled = null; draw(true); return; }
     pulled = key; view = 'front'; showArchived = false; entering = true;
+    pose = home(); target = home();
     draw(true);
     requestAnimationFrame(() => root.querySelector('.rk-out')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   }
 
-  /** The rear insert (a CD's back, a sleeve's back): title, what it is, the songs in order, a barcode. */
+  /** The rear insert (a CD's back, a sleeve's back): title, what it is, every song in order, a barcode. */
   function rear(a: RackAlbum, cls: string) {
     const r = el('div', `rk-rear ${cls}`);
     r.append(el('b', 'rk-rear-t', a.title), el('span', 'rk-rear-b', [a.by, `${a.songs.length} ${a.songs.length === 1 ? 'song' : 'songs'}`, a.copy].filter(Boolean).join(' · ')));
     const ol = el('ol', 'rk-songs');
+    const cols = rearColumns(a.songs.length);
+    ol.style.setProperty('--cols', String(cols));
+    ol.style.setProperty('--rows', String(Math.ceil(a.songs.length / cols)));
     a.songs.forEach((s, i) => {
       const li = el('li');
       const b = btn('rk-song', '', () => deps.play(a, s.id), `Play ${s.title}`);
       b.dataset.song = String(s.id);
-      b.append(el('span', 'rk-n', pad2(i + 1)), el('span', 'rk-st', s.title), el('span', 'rk-id', `#${s.id}`));
+      b.append(el('span', 'rk-n', pad2(i + 1)), el('span', 'rk-st', s.title));
       li.append(b); ol.append(li);
     });
     const foot = el('div', 'rk-rear-f');
@@ -164,37 +302,47 @@ export function createRack(deps: RackDeps) {
 
   function outCd(a: RackAlbum) {
     const stage = el('div', 'rk-stage rk-cdstage');
+    const zoom = el('div', 'rk-zoom');
     const kase = el('div', 'rk-case');
-    const tray = el('div', 'rk-tray');
+    const tray = el('div', 'rk-face rk-tray');
     tray.append(disc(a));
+    const back = rear(a, 'rk-face rk-cd-rear');
     const lid = el('div', 'rk-lid');
-    const outside = el('div', 'rk-lid-out');
+    const outside = el('div', 'rk-face rk-lid-out');
     outside.append(cover(a, 'rk-front-art'), el('span', 'rk-hinge'));
     if (a.copy) outside.append(el('span', 'rk-sticker', `${a.copy} · CD`));
     outside.addEventListener('click', () => setView(a, 'open'));
-    const inside = el('div', 'rk-lid-in');
+    const inside = el('div', 'rk-face rk-lid-in');
     inside.append(booklet(a));
     lid.append(outside, inside);
-    kase.append(tray, lid, rear(a, 'rk-cd-rear'));
-    stage.append(kase);
+    kase.append(tray, back, lid);
+    zoom.append(kase);
+    stage.append(zoom);
+    gestures(stage);
+    parts = { stage, zoom, body: kase, faces: { tray, rear: back, lid, out: outside, in: inside }, cd: true };
     return stage;
   }
 
   function outLp(a: RackAlbum) {
     const stage = el('div', 'rk-stage rk-lpstage');
+    const zoom = el('div', 'rk-zoom');
     const wrap = el('div', 'rk-lpwrap');
+    const jacket = el('div', 'rk-jacket');
     const rec = btn('rk-rec', '', () => deps.play(a), `Play ${a.title}`);
     const spin = el('span', 'rk-rec-spin');
     spin.append(paint(el('span', 'rk-rec-label'), deps.art(a), a.id), el('span', 'rk-rec-hole'));
     rec.append(spin);
-    const jacket = el('div', 'rk-jacket');
-    const front = el('div', 'rk-jk-front');
+    const front = el('div', 'rk-face rk-jk-front');
     front.append(cover(a, 'rk-front-art'));
     if (a.copy) front.append(el('span', 'rk-sticker', `${a.copy} · Vinyl`));
     front.addEventListener('click', () => setView(a, view === 'out' ? 'front' : 'out'));
-    jacket.append(front, rear(a, 'rk-jk-back'));
-    wrap.append(rec, jacket);
-    stage.append(wrap);
+    const back = rear(a, 'rk-face rk-jk-back');
+    jacket.append(rec, front, back);
+    wrap.append(jacket);
+    zoom.append(wrap);
+    stage.append(zoom);
+    gestures(stage);
+    parts = { stage, zoom, body: jacket, faces: { front, back, rec, wrap }, cd: false };
     return stage;
   }
 
@@ -211,33 +359,47 @@ export function createRack(deps: RackDeps) {
     away.disabled = deps.busy();
     main.push(away);
     row.append(...main);
+    const out: HTMLElement[] = [];
     if (cd && view === 'open') {
-      const parts = el('div', 'rk-parts');
-      parts.setAttribute('role', 'group');
-      parts.setAttribute('aria-label', 'What to look at');
+      const chips = el('div', 'rk-parts');
+      chips.setAttribute('role', 'group');
+      chips.setAttribute('aria-label', 'What to look at');
       const opts: [Part, string][] = [['book', 'Booklet'], ['disc', 'Disc'], ...(wide() ? [['both', 'Both'] as [Part, string]] : [])];
       for (const [p, label] of opts) {
-        const b = btn('rk-part', label, () => { part = p; place(a); });
+        const b = btn('rk-part', label, () => { part = p; aim(); place(a, false); });
         b.setAttribute('aria-pressed', String(part === p));
-        parts.append(b);
+        chips.append(b);
       }
-      return [parts, row];
+      out.push(chips);
     }
-    return [row];
+    out.push(row, el('p', 'rk-tip', 'Drag to turn it · pinch or double-tap to zoom'));
+    return out;
   }
 
-  /** Move the album to a view in place (so it animates), and redraw only the buttons. */
+  /** The tidy pose for the view: front or back square on, the lid open or shut, the record in or out, zoom back to 1. */
+  function aim() {
+    const a = currentAlbum();
+    target.pitch = 0; target.zoom = 1; target.panX = 0; target.panY = 0;
+    target.yaw = snapYaw(target.yaw, view === 'back');
+    target.lid = view === 'open' ? 1 : 0;
+    target.rec = view === 'out' ? 0.78 : 0.3;
+    target.shift = view === 'open' && a?.format === 'cd' ? (part === 'book' ? 1 : part === 'both' ? 0.5 : 0) : 0;
+    go();
+  }
+  /** Move the album to a view (it eases there), and redraw only the buttons. */
   function setView(a: RackAlbum, v: View) {
     if (v === 'open' && view !== 'open') part = wide() ? 'both' : 'book';
     view = v;
-    place(a);
+    aim();
+    place(a, true);
   }
-  function place(a: RackAlbum) {
+  function place(a: RackAlbum, _moved: boolean) {
     const box = root.querySelector('.rk-out') as HTMLElement | null;
     if (!box) return;
     box.dataset.view = view; box.dataset.part = part;
-    box.querySelectorAll('.rk-parts, .rk-acts').forEach((n) => n.remove());
-    box.append(...actions(a));
+    box.querySelectorAll('.rk-parts, .rk-acts, .rk-tip').forEach((n) => n.remove());
+    const close = box.querySelector('.rk-close');
+    for (const n of actions(a)) box.insertBefore(n, close);
     syncNow();
   }
 
@@ -253,7 +415,7 @@ export function createRack(deps: RackDeps) {
   /** Mark the song playing now, and spin the disc while its album plays (in place: no redraw). */
   function syncNow() {
     const n = deps.now();
-    const a = pulled ? deps.albums().find((x) => x.key === pulled) : undefined;
+    const a = currentAlbum();
     const sounding = !!a?.playing && n.playing;
     root.querySelectorAll('[data-song]').forEach((t) => t.classList.toggle('is-now', !!a?.playing && Number((t as HTMLElement).dataset.song) === n.id));
     root.querySelectorAll('.rk-cdisc, .rk-rec').forEach((d) => d.classList.toggle('is-spin', sounding));
@@ -278,12 +440,14 @@ export function createRack(deps: RackDeps) {
   function draw(force = false) {
     const all = deps.albums();
     const out1 = pulled ? all.find((a) => a.key === pulled) : undefined;
-    const key = JSON.stringify([all.map((a) => [a.key, a.archived, a.playing, a.copy, !!deps.art(a)]), pulled, out1?.songs.map((x) => !!deps.songArt(x.id)), showArchived, deps.note(), deps.busy()]);
+    const key = JSON.stringify([all.map((a) => [a.key, a.archived, a.playing, a.copy, a.format, !!deps.art(a)]), pulled, out1?.songs.map((x) => !!deps.songArt(x.id)), showArchived, deps.note(), deps.busy()]);
     if (!force && key === drawn) { syncNow(); return; }
     drawn = key;
     const onRack = all.filter((a) => !a.archived), away = all.filter((a) => a.archived);
     if (pulled && !onRack.some((a) => a.key === pulled)) pulled = null;
-    const parts: HTMLElement[] = [];
+    if (frame) { cancelAnimationFrame(frame); frame = 0; }
+    parts = null;
+    const kids: HTMLElement[] = [];
     const head = el('div', 'rk-head');
     head.append(el('h3', 'rk-h', 'Your albums'));
     if (away.length || showArchived) {
@@ -291,28 +455,30 @@ export function createRack(deps: RackDeps) {
       t.setAttribute('aria-expanded', String(showArchived));
       head.append(t);
     }
-    parts.push(head);
+    kids.push(head);
     const note = deps.note();
-    if (note) parts.push(el('p', 'rk-warn', note));
-    if (showArchived) parts.push(archivedList(away));
+    if (note) kids.push(el('p', 'rk-warn', note));
+    if (showArchived) kids.push(archivedList(away));
     const cds = onRack.filter((a) => a.format === 'cd'), lps = onRack.filter((a) => a.format === 'vinyl');
-    if (!onRack.length) parts.push(el('p', 'rk-mute', away.length ? 'Your rack is empty. The albums you put away are under Archived.' : 'No albums yet.'));
+    if (!onRack.length) kids.push(el('p', 'rk-mute', away.length ? 'Your rack is empty. The albums you put away are under Archived.' : 'No albums yet.'));
     const shelf = (label: string, list: RackAlbum[], make: (a: RackAlbum) => HTMLElement, cls: string) => {
       if (!list.length) return;
       const row = el('div', `rk-shelf ${cls}`);
       row.setAttribute('role', 'list');
       row.setAttribute('aria-label', label);
       for (const a of list) { const it = make(a); it.setAttribute('role', 'listitem'); row.append(it); }
-      parts.push(el('p', 'rk-lab', `${label} · ${list.length.toLocaleString()}`), row);
+      kids.push(el('p', 'rk-lab', `${label} · ${list.length.toLocaleString()}`), row);
       const p = list.find((a) => a.key === pulled);
-      if (p) parts.push(out(p));
+      if (p) kids.push(out(p));
     };
     shelf('CDs', cds, spine, 'rk-cds');
     shelf('Vinyl', lps, sleeve, 'rk-crate');
     // Keep where each shelf was scrolled to.
     const scroll = [...root.querySelectorAll('.rk-shelf')].map((s) => (s as HTMLElement).scrollLeft);
-    root.replaceChildren(...parts);
+    root.replaceChildren(...kids);
     [...root.querySelectorAll('.rk-shelf')].forEach((s, i) => { if (scroll[i]) (s as HTMLElement).scrollLeft = scroll[i]; });
+    // The album in the hand keeps its pose through a redraw.
+    if (parts) { apply(); if (JSON.stringify(pose) !== JSON.stringify(target)) go(); }
     syncNow();
   }
 
