@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createStacksPrivateKey, getAddressFromPrivateKey, makeRandomPrivKey, privateKeyToString, signMessageHashRsv, TransactionVersion } from '@stacks/transactions';
 import { playerHash, type PlayerDefinition } from '../../listening-wallet/gift-players';
 import {
-  RELEASE_DOMAIN, releaseDigest, SHELF_DOMAIN, shelfDigest, signShelfRequest, validateReleaseRequest, validateShelfRequest, verifyReleaseSignature, verifyShelfSignature,
-  type ReleaseRequest, type ShelfRequest
+  giveDigest, RELEASE_DOMAIN, releaseDigest, SHELF_DOMAIN, shelfDigest, signGiveRequest, signShelfRequest, validateGiveRequest, validateReleaseRequest, validateShelfRequest,
+  verifyGiveSignature, verifyReleaseSignature, verifyShelfSignature, type GiveRequest, type ReleaseRequest, type ShelfRequest
 } from '../release';
 
 const key = () => privateKeyToString(makeRandomPrivKey()).slice(0, 64) + '01';
@@ -52,5 +52,29 @@ describe('a player’s shelf: the player’s signature', () => {
   it('is its own kind of message: not a release, not a wallet link, never a transaction', () => {
     expect(SHELF_DOMAIN).not.toBe(RELEASE_DOMAIN);
     expect(shelfDigest(req)).not.toBe(releaseDigest({ artist: player, hash: req.release, issued: T }));
+  });
+});
+
+describe('giving a copy: the giving player’s signature', () => {
+  const k = key(), from = addr(k), to = addr(key());
+  const req: GiveRequest = { release: '0123456789abcdef', from, to, issued: T };
+
+  it('only the giver’s key can give, and the signature covers the album, the recipient and the time', () => {
+    const sig = signGiveRequest(req, k);
+    expect(verifyGiveSignature(req, sig)).toBe(true);
+    expect(verifyGiveSignature(req, signGiveRequest(req, key()))).toBe(false);
+    expect(verifyGiveSignature({ ...req, to: addr(key()) }, sig)).toBe(false);
+    expect(verifyGiveSignature({ ...req, release: 'fedcba9876543210' }, sig)).toBe(false);
+    expect(verifyGiveSignature({ ...req, issued: T + 1 }, sig)).toBe(false);
+    // Never the same digest as a shelf request: a shelf signature can not be passed off as a gift.
+    expect(giveDigest(req)).not.toBe(shelfDigest({ action: 'remove', release: req.release, player: from, issued: T }));
+  });
+  it('needs an album, a different standard mainnet recipient and a recent time', () => {
+    expect(validateGiveRequest({ ...req, to: `  ${to} ` }, T + 1000)).toEqual(req);
+    expect(() => validateGiveRequest({ ...req, release: 'nope' }, T)).toThrow(/not an album/);
+    expect(() => validateGiveRequest({ ...req, to: from }, T)).toThrow(/this player itself/);
+    expect(() => validateGiveRequest({ ...req, to: 'ST2294HSREF13E7W9N7ATV92WPTWH4NM9FKHGMH41' }, T)).toThrow(/mainnet address/);
+    expect(() => validateGiveRequest({ ...req, to: 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.send-many-memo' }, T)).toThrow(/mainnet address/);
+    expect(() => validateGiveRequest(req, T + 6 * 60_000)).toThrow(/expired/);
   });
 });

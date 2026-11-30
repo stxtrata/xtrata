@@ -24,8 +24,8 @@ import { kindOf } from '../../src/lib/music-releases/kind';
 import { isMainnetStandardAddress } from '../../src/lib/listening-wallet/link';
 import { isPlayerId, validatePlayer, type PlayerDefinition, type PlayerView } from '../../src/lib/listening-wallet/gift-players';
 import {
-  isOrderId, orderMemo, playsMemo, releaseDigest, SEND_MANY, SHELF_MAX, stxText, validatePriceRequest, validateReleaseRequest, validateShelfRequest, verifyPriceSignature, verifyReleaseSignature, verifyShelfSignature,
-  type OrderView, type PriceRequest, type ReleaseRequest, type ShelfRequest
+  isOrderId, orderMemo, playsMemo, releaseDigest, SEND_MANY, SHELF_MAX, stxText, validateGiveRequest, validatePriceRequest, validateReleaseRequest, validateShelfRequest,
+  verifyGiveSignature, verifyPriceSignature, verifyReleaseSignature, verifyShelfSignature, type GiveRequest, type OrderView, type PriceRequest, type ReleaseRequest, type ShelfRequest
 } from '../../src/lib/music-releases/release';
 
 export type ReleaseEnv = GiftEnv & {
@@ -106,6 +106,11 @@ export async function ensureReleaseTables(env: ReleaseEnv) {
   // The rack (claude/radio-album-rack-plan.md): albums a player has put away that are not on its release shelf (the
   // albums every player comes loaded with, and the albums in its numbered wallets). Still the player's: shown again on request.
   await run(env, 'CREATE TABLE IF NOT EXISTS radio_rack_archive(player TEXT NOT NULL, album TEXT NOT NULL, archived_at INTEGER NOT NULL, PRIMARY KEY(player, album))');
+  // A copy given from one player to another (claude/player-migration-plan.md): the order keeps its number and moves to the
+  // new player; this keeps who gave it, to whom, when, and the giver's signature. Never deleted.
+  await run(env, `CREATE TABLE IF NOT EXISTS radio_release_transfers(
+    order_id TEXT NOT NULL, release TEXT NOT NULL, number INTEGER, from_player TEXT NOT NULL, to_player TEXT NOT NULL, at INTEGER NOT NULL, issued INTEGER NOT NULL, signature TEXT NOT NULL)`);
+  await run(env, 'CREATE INDEX IF NOT EXISTS radio_release_transfers_order ON radio_release_transfers(order_id, at)');
   if (db) ensured.add(db);
 }
 
@@ -340,6 +345,51 @@ export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; 
   // Added or shown: on the rack again, wherever it was put away.
   if (req.action === 'add' || req.action === 'show') await run(env, 'DELETE FROM radio_rack_archive WHERE player=? AND album=?', [req.player, req.release]);
   return { albums: await shelfOf(env, req.player), archived: await archivedOf(env, req.player) };
+}
+
+// ---------------------------------------------------------------- giving a copy (claude/player-migration-plan.md)
+/**
+ * A player gives its copy of an edition to another player: the copy (its order, with its number) and its place on the
+ * shelf move to the recipient, and the giver no longer has it. Signed by the giver's own key (the box shows the full
+ * recipient first). The edition may have ended since: a copy already made is still a copy. Refused for a copy whose
+ * plays sit in an album wallet of the giver's passkey (that wallet cannot move with it), when the recipient already has
+ * a copy, or is paying for one. No money moves and nothing on chain changes. Answers with the giver's shelf.
+ */
+export async function giveCopy(env: ReleaseEnv, body: { request?: GiveRequest; signature?: unknown }, now: number): Promise<{ given: { release: string; number: number | null; to: string }; albums: ShelfItem[]; archived: string[] }> {
+  requireOn(env);
+  let req: GiveRequest;
+  try { req = validateGiveRequest(body?.request as GiveRequest, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
+  if (!verifyGiveSignature(req, body.signature)) throw new GiftError('That was not signed by this player.', 403);
+  await ensureReleaseTables(env);
+  const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE id=?', [req.release]);
+  if (!r?.edition) throw new GiftError('Only a copy of an edition can be given.', 404);
+  const o = await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE release=? AND player=?', [req.release, req.from]);
+  if (o?.status !== 'paid') throw new GiftError('This player has no copy of that album to give.', 404);
+  if (Number(o.plays) > 0 && o.plays_to) throw new GiftError('This copy came with plays in an album wallet of this player, and that wallet cannot go with it. It stays here for now.', 409);
+  const theirs = await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE release=? AND player=?', [req.release, req.to]);
+  if (theirs?.status === 'paid') throw new GiftError('That player already has a copy of this album.', 409);
+  if (theirs && (theirs.txid || theirs.status === 'flagged')) throw new GiftError('That player is paying for a copy of this album right now, so it cannot be given one.', 409);
+  // Used once: an older (or the same) signed request than this player's last is refused.
+  const fresh = await run(env, 'INSERT INTO radio_release_seen(player, issued) VALUES(?, ?) ON CONFLICT(player) DO UPDATE SET issued=excluded.issued WHERE excluded.issued > radio_release_seen.issued', [req.from, req.issued]) as { meta?: { changes?: number }; changes?: number };
+  if (!(fresh?.meta?.changes ?? fresh?.changes)) throw new GiftError('That request was already used. Try again.', 409);
+  const db = (env as any).DB;
+  // One transaction. Everything after the order's move happens only if the copy really is the recipient's now (another
+  // give of the same copy at the same moment moves it once; the other changes nothing).
+  const isTheirs = "EXISTS(SELECT 1 FROM radio_release_orders WHERE id=? AND player=? AND status='paid')";
+  const statements = [
+    // An unpaid order of the recipient's holds no money (checked above): it makes way for the copy it is given.
+    ...(theirs ? [db.prepare("DELETE FROM radio_release_orders WHERE id=? AND status='pending' AND txid IS NULL").bind(theirs.id)] : []),
+    db.prepare("UPDATE radio_release_orders SET player=? WHERE id=? AND player=? AND status='paid'").bind(req.to, o.id, req.from),
+    db.prepare(`UPDATE radio_release_shelf SET removed_at=? WHERE player=? AND release=? AND removed_at IS NULL AND ${isTheirs}`).bind(now, req.from, req.release, o.id, req.to),
+    db.prepare(`INSERT INTO radio_release_shelf(player, release, added_at, hidden, removed_at) SELECT ?, ?, ?, 0, NULL WHERE ${isTheirs}
+      ON CONFLICT(player, release) DO UPDATE SET hidden=0, added_at=excluded.added_at, removed_at=NULL`).bind(req.to, req.release, now, o.id, req.to),
+    db.prepare(`DELETE FROM radio_rack_archive WHERE player=? AND album=? AND ${isTheirs}`).bind(req.to, req.release, o.id, req.to),
+    db.prepare(`INSERT INTO radio_release_transfers(order_id, release, number, from_player, to_player, at, issued, signature) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${isTheirs}`)
+      .bind(o.id, req.release, o.number ?? null, req.from, req.to, now, req.issued, String(body.signature), o.id, req.to)
+  ];
+  const out = await db.batch(statements) as { meta?: { changes?: number } }[];
+  if (!out[theirs ? 1 : 0]?.meta?.changes) throw new GiftError('The copy could not be given: it may have just been given already. Nothing changed.', 409);
+  return { given: { release: req.release, number: o.number ? Number(o.number) : null, to: req.to }, albums: await shelfOf(env, req.from), archived: await archivedOf(env, req.from) };
 }
 
 // ---------------------------------------------------------------- selling a release (stage 3)

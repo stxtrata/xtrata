@@ -523,6 +523,14 @@ export function createReleases(deps: ReleasesDeps) {
   const isArchived = (id: string) => archivedNow().has(id) || all().some((a) => a.id === id && a.hidden);
   const putAway = (id: string, away: boolean) => act(away ? 'hide' : 'show', id);
   const removeAlbum = (id: string) => act('remove', id);
+  /** The server's answer to a copy given away (move.ts): this player's shelf as it now stands. */
+  const gave = (albums: unknown, archivedIds: unknown) => {
+    const p = deps.player().address;
+    if (!p) return;
+    keep(p, albums, true);
+    if (Array.isArray(archivedIds)) keepArchived(p, archivedIds, true);
+    deps.changed();
+  };
 
-  return { sync, albums, banner, manage, fold, wantsArt, enabled: () => enabled === true, all, isArchived, putAway, removeAlbum, note: () => note, busy: () => shelfBusy };
+  return { sync, albums, banner, manage, fold, wantsArt, enabled: () => enabled === true, all, isArchived, putAway, removeAlbum, gave, note: () => note, busy: () => shelfBusy };
 }

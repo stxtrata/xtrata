@@ -90,6 +90,41 @@ export const verifyShelfSignature = (req: ShelfRequest, signature: unknown): boo
 export const signShelfRequest = (req: ShelfRequest, privateKey: string): string =>
   signMessageHashRsv({ messageHash: shelfDigest(req), privateKey: createStacksPrivateKey(privateKey) }).data;
 
+// ---------------------------------------------------------------- giving a copy (claude/player-migration-plan.md)
+/**
+ * A player gives its copy of an edition to another player (moving to a new player, or a present). The copy keeps its
+ * number; only who holds it changes. Signed by the giving player's own key in its wallet box, which fills in that
+ * address and the time itself and shows the FULL recipient before it signs. Not a transaction: it moves no money.
+ */
+export const GIVE_PURPOSE = 'Give my copy of this album to another player on Xtrata Music; no spending permission';
+export interface GiveRequest {
+  /** The edition's id. */
+  release: string;
+  /** The giving player: the passkey's own wallet. Its key signs. */
+  from: string;
+  /** The player the copy goes to. */
+  to: string;
+  issued: number;
+}
+export function validateGiveRequest(req: GiveRequest, now = Date.now()): GiveRequest {
+  if (!req || !isPlayerId(req.release)) throw new Error('That is not an album.');
+  if (!isMainnetStandardAddress(req.from)) throw new Error('A player address is required.');
+  if (typeof req.to !== 'string' || !isMainnetStandardAddress(req.to.trim())) throw new Error('Choose a standard mainnet address (starting SP) to give it to.');
+  const to = req.to.trim();
+  if (to === req.from) throw new Error('That is this player itself. Choose a different address.');
+  if (!fresh(req.issued, now, SHELF_MAX_AGE_MS)) throw new Error('Request expired. Try again.');
+  return { release: req.release, from: req.from, to, issued: req.issued };
+}
+export const giveData = (req: GiveRequest) => ({
+  domain: tupleCV({ name: stringAsciiCV(SHELF_DOMAIN), version: stringAsciiCV('1'), 'chain-id': uintCV(1) }),
+  message: tupleCV({ purpose: stringAsciiCV(GIVE_PURPOSE), release: stringAsciiCV(req.release), from: stringAsciiCV(req.from), to: stringAsciiCV(req.to), issued: uintCV(req.issued) })
+});
+export const giveDigest = (req: GiveRequest) => bytesToHex(sha256(encodeStructuredData(giveData(req))));
+export const verifyGiveSignature = (req: GiveRequest, signature: unknown): boolean => verify(giveDigest(req), signature, req.from);
+/** Used only inside the wallet origin, where the key lives. */
+export const signGiveRequest = (req: GiveRequest, privateKey: string): string =>
+  signMessageHashRsv({ messageHash: giveDigest(req), privateKey: createStacksPrivateKey(privateKey) }).data;
+
 // ---------------------------------------------------------------- selling a release (stage 3)
 /**
  * An artist may put a price on a release. A listener then adds it by paying that price STRAIGHT to the artist's

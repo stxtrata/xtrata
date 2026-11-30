@@ -1973,6 +1973,62 @@ describe('sending a claimed record on', () => {
   });
 });
 
+describe('moving to another player: sending a song, a cover or the record, and giving a copy', () => {
+  const TO = 'SP16538G41XMAGHYB0JZAP29R7YBSKDR569QP1SMF';
+  const player = async (view: any = { state: 'claimed', cls: 'bronze', number: 111, inscription: 6335, holds: true }) => {
+    const s = setup({ passkeyOnly: true }); s.setMain(undefined);
+    s.awards.view = view;
+    await s.ppp.forceRefresh(); await s.ppp.create();
+    s.chain.balance = 100_000n;
+    await s.ppp.forceRefresh();
+    return s;
+  };
+
+  it('sends exactly that inscription to the address given, once, and remembers it is on its way', async () => {
+    const s = await player();
+    await s.ppp.sendInscription(6344, ` ${TO} `);
+    expect(s.ppp.snapshot().error).toBe('');
+    expect(s.chain.broadcasts).toHaveLength(1);
+    const tx = deserializeTransaction(s.chain.broadcasts[0]) as any;
+    expect(tx.payload.functionName.content).toBe('transfer');
+    expect(tx.payload.functionArgs.map((a: any) => cvToJSON(a).value)).toEqual(['6344', LISTENING, TO]);
+    expect(s.ppp.sentInscriptions()['6344']).toMatchObject({ to: TO, txid: expect.stringMatching(/^0x/) });
+    await s.ppp.sendInscription(6344, TO);
+    expect(s.ppp.snapshot().error).toMatch(/already on its way/);
+    expect(s.chain.broadcasts).toHaveLength(1);
+    // The award view hears about its own record going, too.
+    expect(s.ppp.snapshot().award).not.toHaveProperty('sendTx');
+    await s.ppp.sendInscription(6335, TO);
+    expect(s.ppp.snapshot().award).toMatchObject({ sendTx: expect.stringMatching(/^0x/) });
+  });
+
+  it('sends nothing to something that is not an address, to itself, or without the fee', async () => {
+    for (const [to, why] of [['jim.btc', /starting SP/], [LISTENING, /your player itself/]] as const) {
+      const s = await player();
+      await s.ppp.sendInscription(6344, to);
+      expect(s.ppp.snapshot().error).toMatch(why);
+      expect(s.chain.broadcasts).toHaveLength(0);
+    }
+    const s = await player();
+    s.chain.balance = 1_000n;
+    await s.ppp.sendInscription(6344, TO);
+    expect(s.ppp.snapshot().error).toMatch(/network fee/);
+    expect(s.chain.broadcasts).toHaveLength(0);
+  });
+
+  it('signs a gift of a copy in the wallet box, naming this player and the recipient; nothing goes to the chain', async () => {
+    const s = setup({ passkeyOnly: true }); s.setMain(undefined);
+    await s.ppp.forceRefresh();
+    await expect(s.ppp.signGive('0123456789abcdef', TO)).rejects.toThrow(/Unlock your player first/);
+    await s.ppp.create();
+    const r = await s.ppp.signGive('0123456789abcdef', ` ${TO}`, { title: 'Test Pressing', copy: 1 });
+    expect(r.request).toMatchObject({ release: '0123456789abcdef', from: LISTENING, to: TO });
+    expect(r.signature).toMatch(/^[0-9a-f]{130}$/);
+    await expect(s.ppp.signGive('0123456789abcdef', LISTENING)).rejects.toThrow(/your player itself/);
+    expect(s.chain.broadcasts).toHaveLength(0);
+  });
+});
+
 describe('the albums a player keeps', () => {
   it('signs a shelf request in the wallet box only while the player is open', async () => {
     const s = setup({ passkeyOnly: true }); s.setMain(undefined);

@@ -28,6 +28,7 @@ import { createAudition } from './audition';
 import { createAwardWalk, type AwardScreen } from './award-view';
 import { createReleases } from './releases';
 import { createReplace } from './replace';
+import { createMove } from './move';
 import type { PlayerView } from '../lib/listening-wallet/gift-players';
 import { copyButton, copyText } from './feedback';
 import { condenseName, playerIdAddress, shortAddress } from './player-id';
@@ -328,6 +329,28 @@ function start(root: HTMLElement) {
       set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* best effort */ } }
     },
     now: () => Date.now()
+  });
+  // Moving what this player holds to another player of the listener's (move.ts, claude/player-migration-plan.md).
+  const move = createMove({
+    json,
+    player: () => { const s = ppp.snapshot(); const address = s.slot === 0 ? s.listening : s.root; return { address, unlocked: !!address && ['ready', 'fund', 'over', 'link'].includes(s.step) }; },
+    record: () => { const a = ppp.snapshot().award; return a?.state === 'claimed' && a.holds === true && !a.sendTx && Number.isSafeInteger(a.inscription) ? a.inscription! : null; },
+    copies: () => releases.all().filter((a) => Number.isSafeInteger(a.copy) && !!a.edition)
+      .map((a) => ({ id: a.id, title: a.title, copy: a.copy!, plays: !!a.edition?.terms?.plays && a.edition.terms.plays !== '0' })),
+    sendInscription: (id, to) => ppp.sendInscription(id, to),
+    sent: () => ppp.sentInscriptions(),
+    signGive: (release, to, shown) => ppp.signGive(release, to, shown),
+    gave: (albums, archived) => releases.gave(albums, archived),
+    returnTo: () => { const s = ppp.snapshot(); return s.returnToKind === 'chosen' ? s.returnTo : undefined; },
+    linked: () => ppp.snapshot().linked,
+    setReturnTo: (address) => ppp.setReturnAddress(address),
+    busy: () => !!ppp.snapshot().busy,
+    changed: () => render(ppp.snapshot()),
+    explorer: (txid) => `https://explorer.hiro.so/txid/${txid}?chain=mainnet`,
+    store: {
+      get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+      set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* best effort */ } }
+    }
   });
   /** The albums a player shows: the ones every player comes loaded with, then the releases this player has added. */
   const loadedAlbums = (): PlayerView[] => { const seen = new Set(featured.map((p) => p.id)); return [...featured, ...releases.albums().filter((p) => !seen.has(p.id))].filter((p) => !releases.isArchived(p.id)); };
@@ -1010,7 +1033,9 @@ function start(root: HTMLElement) {
       case 'link': return set('Finish setup', 'warn', 'Link the listening wallet to your main wallet');
       case 'fund': return s.depositPending ? set('Plays on their way', 'quiet', 'Plays start by themselves when they land')
         : set(s.entries.some((e) => e.kind === 'play') ? 'No plays left · add plays' : 'Add plays', 'warn', 'Add plays to keep listening');
-      case 'over': return set('Too much in your player', 'warn', 'Return the extra to keep counting plays');
+      // Over 1 STX: a player with backup words is asked to back up first (that lifts the limit); an older one to return the extra.
+      case 'over': return s.phrase ? set('Back up your player', 'warn', 'Write down your 24 backup words to hold more than 1 STX and keep playing')
+        : set('Too much in your player', 'warn', 'Return the extra to keep counting plays');
       case 'loading': return set('Xtrata Music', 'quiet', 'Checking your player');
       case 'ready':
         return s.payingOn && left > 0 && !s.giftStop
@@ -1111,6 +1136,30 @@ function start(root: HTMLElement) {
    * box shows the full address again and asks for confirmation before anything is sent.
    */
   let pickDraft = ''; // survives the panel re-rendering while the listener types
+  /**
+   * "Move to another player" (move.ts): a fold of its own under "This device", for the open player only. Its body is
+   * drawn only while it is open (it reads what the player holds), and its address field is kept across redraws.
+   */
+  function renderMove(s: Snapshot) {
+    let fold = root.querySelector('.ppp-move') as HTMLDetailsElement | null;
+    if (!fold) {
+      const wallets = root.querySelector('.ppp-wallets');
+      if (!wallets) return;
+      fold = document.createElement('details');
+      fold.className = 'ppp-fold ppp-move';
+      fold.append(el('summary', '⇄ Move to another player'), el('div', '', 'ppp-move-body'));
+      wallets.after(fold);
+    }
+    fold.ontoggle ??= () => render(ppp.snapshot());
+    const shown = s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step);
+    fold.hidden = !shown;
+    if (!shown) return;
+    const body = fold.querySelector('.ppp-move-body') as HTMLElement;
+    const out = move.body(fold.open);
+    // Never pull the address field out from under someone typing in it.
+    if (body.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT') return;
+    body.replaceChildren(...(out ?? []));
+  }
   function returnPicker(s: Snapshot): HTMLElement {
     const box = el('div', '', 'ppp-pick');
     if (s.funderMultiple && s.returnToKind === 'funder')
@@ -1497,17 +1546,21 @@ function start(root: HTMLElement) {
         break;
       }
       case 'over':
-        key.push(el('p', 'Over 1 STX · return the excess to keep paying', 'ppp-bad'));
-        // A player with backup words has a second way out: write them down, and it may hold more.
+        // Over 1 STX, and not backed up. A player with backup words: back up first. Once its 24 words are written down
+        // the limit is gone for good (a lost passkey is no longer lost money). Returning the extra stays as the other way.
         if (s.phrase) {
-          key.push(el('p', 'Or back up your player. With its 24 words written down it can hold more, because a lost passkey is no longer lost money.', 'ppp-mute'));
-          actions.push(button('Back up my player · 24 words', () => void ppp.backup(), ''));
+          key.push(el('p', 'Over 1 STX · back up your player to keep playing', 'ppp-bad'));
+          key.push(el('p', 'Write down your 24 backup words and this player can hold more than 1 STX from then on. Or return the extra instead.', 'ppp-mute'));
+          actions.push(button('Back up my player · 24 words', () => void ppp.backup(), 'primary'));
+        } else {
+          key.push(el('p', 'Over 1 STX · return the excess to keep paying', 'ppp-bad'));
+          key.push(el('p', 'This player was made before backup words existed, so it cannot hold more than 1 STX: a lost passkey would be lost money. Return the extra to your wallet.', 'ppp-mute'));
         }
         if (s.solo && !s.returnTo) {
           key.push(el('p', s.funderState === 'failed' ? 'Could not check who funded this wallet. Enter an address to send the excess to.' : 'Enter an address to send the excess to.'));
           key.push(returnPicker(s));
         }
-        if (!s.solo || s.returnTo) actions.push(button('Return excess', () => void ppp.returnFunds('excess'), 'primary'), button('Return all', () => void ppp.returnFunds('all')));
+        if (!s.solo || s.returnTo) actions.push(button('Return excess', () => void ppp.returnFunds('excess'), s.phrase ? '' : 'primary'), button('Return all', () => void ppp.returnFunds('all')));
         break;
       case 'ready':
         if (s.payingOn && s.session && s.session.playsLeft > 0 && s.giftStop?.reason !== 'off') {
@@ -1792,6 +1845,7 @@ function start(root: HTMLElement) {
     }));
     renderPaid(s);
     $('.ppp-wallets').hidden = !(facts.childElementCount || more.length);
+    renderMove(s);
     $('.ppp-more').hidden = !lines.length;
     const history = $('.ppp-history');
     history.hidden = !s.entries.length;

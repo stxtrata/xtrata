@@ -500,7 +500,8 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   html[data-view=album][data-sheet] .ppp-fold{display:none}
   html[data-view=album][data-sheet=music] .ppp-shelf:not([hidden]),html[data-view=album][data-sheet=gifts] .ppp-gifts:not([hidden]),
   html[data-view=album][data-sheet=device] .ppp-wallets:not([hidden]),html[data-view=album][data-sheet=device] .ppp-recent:not([hidden]),
-  html[data-view=album][data-sheet=device] .ppp-more:not([hidden]){display:block}
+  html[data-view=album][data-sheet=device] .ppp-more:not([hidden]),html[data-view=album][data-sheet=device] .ppp-move:not([hidden]){display:block}
+  .ppp-move-body p{margin:6px 0}.ppp-move-body code{word-break:break-all}.ppp-move-body p>button{margin-left:6px}
   .album,.albumlist{color:#f2f0ea;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
   .album button,.albumlist button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
   .album button:disabled,.albumlist button:disabled{cursor:default;opacity:.4}
@@ -1428,6 +1429,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
       <div class="ppp-folds">
         <details class="ppp-fold ppp-recent" hidden><summary>♪ Recently played</summary><ol class="ppp-recent-list"></ol><details class="ppp-history" hidden></details></details>
         <details class="ppp-fold ppp-wallets" hidden><summary>◎ This device</summary><dl class="ppp-facts" hidden></dl><div class="ppp-actions ppp-actions2"></div></details>
+        <details class="ppp-fold ppp-move" hidden><summary>⇄ Move to another player</summary><div class="ppp-move-body"></div></details>
         <details class="ppp-fold ppp-more" hidden><summary>? How plays work</summary><div class="ppp-body"></div></details>
         <details class="ppp-fold ppp-yours" hidden><summary>✦ Make it yours</summary><div class="ppp-yours-body"></div></details>
         <details class="ppp-fold ppp-release" hidden><summary>♫ Release music</summary><div class="ppp-release-body"></div></details>
@@ -1977,7 +1979,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=31bc77fbcc8b');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=cadf9ffe2026');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

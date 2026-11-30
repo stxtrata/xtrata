@@ -62,6 +62,7 @@ export interface StatusResult {
  * `award` (listening.signAward: claim a Music Hero record from the one award contract the box knows),
  * `sendRecord` (listening.signSendRecord: send an inscription the player holds to an address confirmed in the box),
  * `shelf` (listening.signShelf: sign a request about the albums this player keeps; no panel, moves nothing),
+ * `give` (listening.signGive: give this player's copy of an edition to another player, recipient confirmed in a panel; moves no money),
  * `edition` (listening.signEdition: sign an edition or its sale terms, shown in a panel; moves nothing),
  * `playsIncluded` (signEdition also signs a plays share: part of each copy's price that funds the buyer's plays),
  * `rootPlay` (listening.signPlay with `from: 'root'`: an album wallet with no plays left plays its own songs from the
@@ -69,7 +70,7 @@ export interface StatusResult {
  * `likeFee` (listening.signLike accepts the 0.0003 STX like fee; a box without it signs likes at 0.0002 only),
  * `phrase` (new players have a 24-word backup phrase that opens in other Stacks wallets; listening.backup shows it in the box).
  */
-export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay'] as const;
+export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give'] as const;
 
 /** `listening.status`: the connected main wallet, if any, so the box answers for that address's listening wallet. */
 export interface StatusParams {
@@ -263,6 +264,13 @@ export interface SignEditionResult {
   content?: unknown; signature?: string;
   terms: { artist: string; edition: string; price: string; status: string; inShop: boolean; issued: number }; termsSignature: string;
 }
+/**
+ * `listening.signGive` (claude/player-migration-plan.md): give this player's copy of an edition to another player. The
+ * listener confirms the FULL recipient address in a panel; the box fills in the giving player and the time. `title` and
+ * `copy` are only shown (the signature covers the edition's id, the two players and the time). Moves no money.
+ */
+export interface SignGiveParams { release: string; to: string; title?: string; copy?: number }
+export interface SignGiveResult { request: { release: string; from: string; to: string; issued: number }; signature: string }
 export interface SignShelfResult { request: { action: string; release: string; player: string; issued: number }; signature: string }
 
 export interface MoveResult extends SignedResult {
