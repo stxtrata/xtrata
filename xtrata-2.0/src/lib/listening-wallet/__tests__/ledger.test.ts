@@ -226,4 +226,20 @@ describe('readHistory', () => {
     };
     expect(await readHistory(SELF, shifted, false)).toEqual({ ok: false });
   });
+
+  it('counts a transfer Hiro lists twice (stx-transfer and stx-transfer-memo) once, and the list as complete', async () => {
+    // As Hiro answered for a gifted player on 30 Nov 2026: total 4, two transfers, each listed as both types.
+    const row = (x: InboundTransfer, transfer_type: string) => ({ ...inRow(x), transfer_type });
+    const gift = inb(TREASURY, 38_000n, 9502409), topUp = inb(A, 1_000_000n, 9618830);
+    const all = [row(topUp, 'stx-transfer'), row(topUp, 'stx-transfer-memo'), row(gift, 'stx-transfer'), row(gift, 'stx-transfer-memo')];
+    const h = await readHistory(SELF, (path) => Promise.resolve(path.includes('/stx_inbound') ? { total: 4, results: all } : { total: 0, results: [] }), true);
+    expect(h.ok).toBe(true);
+    expect(h.ok && h.inbound.map((t) => [t.sender, t.amount])).toEqual([[A, '1000000'], [TREASURY, '38000']]);
+    // And the ledger then adds up: 1.038 in, nothing out, the whole balance accounted for.
+    const ledger = buildLedger({ self: SELF, balance: 1_038_000n, inbound: h.ok ? h.inbound : [], outgoing: [], gift: GIFT });
+    expect(ledger.ok).toBe(true);
+    // A row repeated by a shift while paging is still caught: same type twice is one row, so the count falls short.
+    const shiftedTwice = [row(topUp, 'stx-transfer'), row(topUp, 'stx-transfer'), row(gift, 'stx-transfer'), row(gift, 'stx-transfer-memo')];
+    expect(await readHistory(SELF, () => Promise.resolve({ total: 4, results: shiftedTwice }), false)).toEqual({ ok: false });
+  });
 });

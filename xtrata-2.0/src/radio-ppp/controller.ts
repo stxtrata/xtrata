@@ -616,8 +616,16 @@ export function createPppController(deps: PppDeps) {
     if (!h.ok) return null;
     const ledger = buildLedger({ self: listening, balance: b, inbound: h.inbound, outgoing: h.outgoing, gift: { sender: info.treasury, payer: info.returnTo } });
     if (!ledger.ok) return null;
-    const plan = planReturns(ledger.parts, DEFAULT_RETURN_FEE);
-    return { balance: b, nonce, parts: ledger.parts, steps: plan.steps, tooSmall: plan.tooSmall.length };
+    // An address the listener chose (moving to another player, say) takes their own top-ups, as it does for a player
+    // that was not a gift. The gift's unused part still goes back to whoever gave it: that is never the listener's to redirect.
+    const chosen = chosenAddress();
+    const deposits = ledger.parts.filter((p) => p.kind === 'deposit');
+    const parts: LedgerPart[] = chosen && deposits.length
+      ? [...ledger.parts.filter((p) => p.kind !== 'deposit'), { to: chosen, kind: 'deposit', amount: deposits.reduce((t, p) => t + p.amount, 0n), newest: Math.max(...deposits.map((p) => p.newest)) }]
+        .sort((a, b) => a.newest - b.newest)
+      : ledger.parts;
+    const plan = planReturns(parts, DEFAULT_RETURN_FEE);
+    return { balance: b, nonce, parts, steps: plan.steps, tooSmall: plan.tooSmall.length };
   }
 
   const returnPlanView = (): ReturnPlanView => {
