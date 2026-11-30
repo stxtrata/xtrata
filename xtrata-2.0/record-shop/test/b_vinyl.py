@@ -154,6 +154,9 @@ async def main():
             cnt=await E("(()=>{let n=0;__QA.app.vinyl.root.traverse(o=>{if(o.geometry&&o.geometry.type==='CylinderGeometry'&&Math.abs(o.geometry.parameters.radiusTop-.172)<1e-6)n++});return n})()")
             ok(tag+'14 return: lifted clear, resleeved, exact crate slot restored, no duplicate media',q['phase']=='empty' and q['rec'] is None and q['sleeve'] is None and st['carry'] is None and cnt==0 and await E('!IT.out&&IT.piv.visible') and await E('__QA.app.vinyl.items.filter(i=>i.out).length')==0 and st['playback']['rel'] is None,(q['phase'],cnt))
             await page.keyboard.press('Escape'); await E('__QA.step(1)')
+        c7=await E('''(()=>{const V=__QA.app.vinyl,top=r=>Math.max(...r.tracks.map(t=>t.id)),L=V.lanes.filter(l=>l.size===7);
+          return {front:L.map(l=>l.items.filter(i=>i.pg===0).slice(0,3).map(i=>top(i.rel))),all:__QA.app.catalog.singles.map(top).sort((a,b)=>b-a).slice(0,6)}})()''')
+        ok('15 the 7-inch crate shows the newest singles first, at the front of both lanes',[c7['front'][0][0],c7['front'][1][0],c7['front'][0][1],c7['front'][1][1]]==c7['all'][:4],c7)
         await run(12,'alb_04596c4461b5')
         await run(7,'alb_4c6883677c73')
         ok('no console errors',len(errs)==0,errs[:5])
