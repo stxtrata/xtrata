@@ -63,10 +63,13 @@ export interface StatusResult {
  * `sendRecord` (listening.signSendRecord: send an inscription the player holds to an address confirmed in the box),
  * `shelf` (listening.signShelf: sign a request about the albums this player keeps; no panel, moves nothing),
  * `edition` (listening.signEdition: sign an edition or its sale terms, shown in a panel; moves nothing),
+ * `playsIncluded` (signEdition also signs a plays share: part of each copy's price that funds the buyer's plays),
+ * `rootPlay` (listening.signPlay with `from: 'root'`: an album wallet with no plays left plays its own songs from the
+ *   player's main credits),
  * `likeFee` (listening.signLike accepts the 0.0003 STX like fee; a box without it signs likes at 0.0002 only),
  * `phrase` (new players have a 24-word backup phrase that opens in other Stacks wallets; listening.backup shows it in the box).
  */
-export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition'] as const;
+export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay'] as const;
 
 /** `listening.status`: the connected main wallet, if any, so the box answers for that address's listening wallet. */
 export interface StatusParams {
@@ -136,6 +139,11 @@ export interface SignPlayParams {
   nonce: string;
   /** Confirmed balance the page observed; the wallet refuses above the 1 STX target. */
   balance: string;
+  /**
+   * Who pays: the open wallet (default), or `root`, the player's own wallet (its main credits), when an album wallet is
+   * open and has no plays left of its own (claude/album-onboarding-sales-plan.md). `balance` is then the root's.
+   */
+  from?: 'open' | 'root';
 }
 
 export interface SignLikeParams {
@@ -248,7 +256,8 @@ export interface SignShelfParams { action: 'add' | 'hide' | 'show' | 'remove' | 
 export interface SignEditionParams {
   mode: 'create' | 'terms';
   content: unknown;
-  terms: { price: string; status: 'on-sale' | 'paused' | 'ended'; inShop: boolean };
+  /** `plays`: microSTX of each copy's price that funds the buyer's plays of this album; absent or "0": the album only. */
+  terms: { price: string; status: 'on-sale' | 'paused' | 'ended'; inShop: boolean; plays?: string };
 }
 export interface SignEditionResult {
   content?: unknown; signature?: string;

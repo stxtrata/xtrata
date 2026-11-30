@@ -15,7 +15,7 @@ import { MIN_LIKE_INTERVAL_MS, MIN_PLAY_INTERVAL_MS, TARGET } from '../../../lib
 import { AWARDS_CONTRACT, LIKES_CONTRACT } from '../../../lib/listening-wallet/tx';
 import { buildRecord } from '../../../lib/music-awards/record';
 import { verifyShelfSignature } from '../../../lib/music-releases/release';
-import { contentHash, verifyContentSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
+import { contentHash, termsDigest, verifyContentSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
 import { assertNoSecrets } from '../../../lib/wallet/passkey/bridge/protocol';
 import { validateSaved } from '../../../radio-test-wallet/chain';
 
@@ -66,7 +66,7 @@ const play = (balance = '500000', nonce = '0') => ({ core: 3, song: 1234, receip
 describe('listening wallet engine (wallet origin)', () => {
   it('creates a wallet only after two matching PRF results and stores no secrets', async () => {
     const s = setup();
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay'] });
     const r = await s.h['listening.unlock']({ mode: 'create' });
     expect(r.address).toBe(ADDRESS);
     expect(s.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
@@ -89,7 +89,7 @@ describe('listening wallet engine (wallet origin)', () => {
     const other = Uint8Array.from(PRF); other[5] ^= 0xff;
     const s = setup({ outputs: [PRF, other] });
     await expect(s.h['listening.unlock']({ mode: 'create' })).rejects.toThrow(/stable/);
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay'] });
     // No wallet, and no half-made passkey kept either: an unstable passkey is dropped, not picked up again.
     const kept = JSON.parse(s.map.get('xtrata.listening-wallet.v1') ?? '{"wallets":[]}');
     expect(kept.wallets).toEqual([]);
@@ -1226,5 +1226,38 @@ describe('signing an edition (signEdition)', () => {
       [prepared, { price: '0', status: 'ended', inShop: true }]
     ] as const) await expect(s.h['listening.signEdition']({ mode: 'create', content, terms } as never)).rejects.toThrow(/Nothing was signed|price|Format|Size/);
     await expect(s.h['listening.signEdition']({ mode: 'create', content: prepared, terms: { price: '0', status: 'on-sale', inShop: true } })).rejects.toThrow();
+  });
+});
+
+describe('an album with no plays left plays from the main credits (signPlay from root)', () => {
+  it('signs the play as the player\'s own wallet only while an album wallet is open', async () => {
+    const s = setup();
+    await s.h['listening.unlock']({ mode: 'create', terms: s.terms(5) });
+    await expect(s.h['listening.signPlay']({ ...play(), from: 'root' } as never)).rejects.toThrow(/only while an album wallet is open/);
+    await s.h['listening.openSlot']({ slot: 1 });
+    const album = await s.h['listening.signPlay'](play());
+    s.tick(MIN_PLAY_INTERVAL_MS);
+    const main = await s.h['listening.signPlay']({ ...play('500000', '7'), from: 'root' } as never);
+    const signerOf = (raw: string) => (deserializeTransaction(raw) as any).auth.spendingCondition.signer as string;
+    expect(signerOf(main.raw)).not.toBe(signerOf(album.raw)); // a different wallet paid
+    const root = await s.h['listening.slotAddress']({ slot: 0 });
+    expect(root.address).toBe(ADDRESS);
+    assertNoSecrets(main);
+  });
+});
+
+describe('editions sold with plays included (signEdition terms.plays)', () => {
+  const prepared = { artist: ADDRESS, title: 'Astro Blaster', format: 'vinyl', tracks: [6344], cover: 3648, explicit: [], size: 100, notes: {}, editionNo: 1, kind: 'single', art: [] };
+  it('shows the split in the panel and signs the plays share with the terms', async () => {
+    const s = setup();
+    await s.h['listening.unlock']({ mode: 'create' });
+    const r = await s.h['listening.signEdition']({ mode: 'create', content: prepared, terms: { price: '1000000', status: 'on-sale', inShop: true, plays: '100000' } });
+    expect(r.terms).toMatchObject({ price: '1000000', plays: '100000' });
+    expect(verifyTermsSignature(r.terms as never, r.termsSignature)).toBe(true);
+    // Without the share the signature is a different one: a page cannot drop it.
+    expect(termsDigest({ ...(r.terms as never), plays: undefined } as never)).not.toBe(termsDigest(r.terms as never));
+    expect(s.panels.at(-1)!.lines.join(' ')).toMatch(/1 STX each: 0\.9 STX paid straight to this player, and 0\.1 STX into the buyer's player as about 285 plays of this album/);
+    await expect(s.h['listening.signEdition']({ mode: 'create', content: prepared, terms: { price: '1000000', status: 'on-sale', inShop: true, plays: '1000000' } })).rejects.toThrow(/less than the price/);
+    await expect(s.h['listening.signEdition']({ mode: 'create', content: prepared, terms: { price: '0', status: 'on-sale', inShop: true, plays: '100000' } })).rejects.toThrow(/less than the price/);
   });
 });

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { albumHue, barcode, bookletColumns, createRack, type RackAlbum } from '../rack';
+import { albumHue, barcode, bookletColumns, createRack, facing, rearColumns, snapYaw, type RackAlbum } from '../rack';
 
 const album = (o: Partial<RackAlbum> & { key: string }): RackAlbum => ({
   id: o.key.replace(/\W/g, '').padEnd(16, '0').slice(0, 16), title: 'Ordinals', by: 'Audionals', format: 'cd',
@@ -61,7 +61,7 @@ describe('the rack', () => {
     t.tap('.rk-btn', 'Close case');
     t.tap('.rk-btn', 'Turn over');
     expect(box().dataset.view).toBe('back');
-    expect([...t.root().querySelectorAll('.rk-cd-rear .rk-song')].map((x) => x.textContent)).toEqual(['01Entertainment#315', '02Russian Rampage#319']);
+    expect([...t.root().querySelectorAll('.rk-cd-rear .rk-song')].map((x) => x.textContent)).toEqual(['01Entertainment', '02Russian Rampage']);
     expect(t.root().querySelectorAll('.rk-bars i').length).toBe(34);
     (t.root().querySelector('.rk-cd-rear .rk-song') as HTMLElement).click();
     t.tap('.rk-play');
@@ -140,4 +140,20 @@ describe('the rack', () => {
   });
 
   it('an album with no artwork yet always gets the same colour', () => { expect(albumHue('0123456789abcdef')).toBe(albumHue('0123456789abcdef')); });
+
+  it('turns to a tidy pose: the nearest front or back, and the face shown follows the angle itself', () => {
+    expect([snapYaw(30, false), snapYaw(200, false), snapYaw(-170, true), snapYaw(400, true)]).toEqual([0, 360, -180, 540]);
+    expect([facing(0), facing(89), facing(91), facing(180), facing(-271), facing(360)]).toEqual([true, true, false, false, true, true]);
+  });
+
+  it('lists every song on the back: one column for a short album, two from nine songs', () => {
+    expect([1, 8, 9, 14, 20].map(rearColumns)).toEqual([1, 1, 2, 2, 2]);
+    const songs = Array.from({ length: 14 }, (_, i) => ({ id: 100 + i, title: `Song ${i + 1}` }));
+    const t = setup([album({ key: 'f:a', songs })]);
+    t.tap('.rk-sp');
+    const list = t.root().querySelector('.rk-cd-rear .rk-songs') as HTMLElement;
+    expect(list.style.getPropertyValue('--cols')).toBe('2');
+    expect(list.style.getPropertyValue('--rows')).toBe('7');
+    expect(list.querySelectorAll('.rk-song')).toHaveLength(14);
+  });
 });

@@ -216,6 +216,7 @@ describe('selling an edition', () => {
     const got = await b.ask('add', v.id);
     expect(got.albums.map((x) => x.id)).toEqual([v.id]);
     expect(got.albums[0].copy).toBe(2); // the rack shows this player's copy: No. 2 of 2
+    expect(got.albums[0].edition?.content.format).toBe('vinyl'); // and its format: a record goes in the crate
     expect((await releaseView(s.env, v.id)).edition).toMatchObject({ sold: 2, soldOut: true });
     await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ message: 'This edition is sold out.' });
   });
@@ -265,5 +266,19 @@ describe('cover choices (images a wallet holds)', () => {
     expect(await imagesHeld(t.env, me, async () => [6344, 3648, 7002, 7001, 3648])).toEqual({ images: [3648, 7001], more: false });
     await expect(imagesHeld(t.env, me, async () => { throw new Error('down'); })).rejects.toThrow(/Could not read/);
     await expect(imagesHeld(t.env, 'nope', async () => [])).rejects.toThrow(/mainnet wallet/);
+  });
+});
+
+describe('plays included (claude/album-onboarding-sales-plan.md)', () => {
+  it('is refused until that way of selling is open, then kept with the terms; buying one waits for the split payment', async () => {
+    const closed = await setup();
+    await expect(closed.make({}, { price: '1000000', plays: '100000' } as never)).rejects.toMatchObject({ status: 409, message: /opens soon/ });
+    const s = await setup({ RADIO_RELEASE_PLAYS_ENABLED: '1' } as never);
+    const v = await s.make({}, { price: '1000000', plays: '100000' } as never);
+    expect(v.edition!.terms).toMatchObject({ price: '1000000', plays: '100000', playsApprox: 285 });
+    await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ message: /plays included. Buying it opens soon/ });
+    // Back to the album only: the share goes, and it sells as before.
+    const back = await s.terms(v, { plays: '0' } as never);
+    expect(back.edition!.terms.plays).toBe('0');
   });
 });

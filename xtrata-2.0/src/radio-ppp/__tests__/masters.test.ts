@@ -93,7 +93,7 @@ describe('making and changing editions', () => {
     edition: { content: { ...content, issued: 1 }, contentHash: HASH, name: 'First Edition', label: 'Arcade Nights · First Edition · Vinyl', terms: { price: '2000000', status, endedReason: status === 'ended' ? 'artist' : null, inShop: true }, sold, reserved: 0, remaining: 50 - sold, soldOut: false }
   });
 
-  function harness(releases: () => any[]) {
+  function harness(releases: () => any[], config: any = {}) {
     const mount = document.createElement('div');
     const posts: { url: string; body: any }[] = [];
     const signs: any[] = [];
@@ -111,6 +111,7 @@ describe('making and changing editions', () => {
         if (url.startsWith('/radio/release/songs')) return SONGS;
         if (url.startsWith('/radio/release/by')) return { releases: releases() };
         if (url.startsWith('/radio/release/images')) return { images: [9001] };
+        if (url.startsWith('/radio/release/config')) return config;
         if (url.startsWith('/radio/counts')) return COUNTS;
         throw new Error('404 ' + url);
       },
@@ -202,5 +203,30 @@ describe('making and changing editions', () => {
     failing.render(ME); await settle();
     [...mount.querySelectorAll('.mst-ed button')].find((b) => b.textContent === 'Pause')!.click(); await settle();
     expect(mount.textContent).toContain('Not signed. Nothing changed.');
+  });
+
+  it('with plays included open, an artist can put part of each price into the buyer\'s player', async () => {
+    const t = harness(() => [], { playsIncluded: true });
+    t.m.render(ME); await settle();
+    t.click('new'); await settle();
+    t.click('pick-3646');
+    t.type('d-title', 'Arcade Nights');
+    t.click('cover-9001');
+    t.type('d-price', '1');
+    t.click('d-withPlays'); await settle();
+    (t.mount.querySelector('[data-k="d-withPlays"]') as HTMLInputElement).checked = true;
+    t.mount.querySelector('[data-k="d-withPlays"]')!.dispatchEvent(new Event('change'));
+    t.type('d-plays', '0.1');
+    t.click('check'); await settle();
+    expect(t.mount.textContent).toContain('1 STX each: 0.9 STX paid straight to this player, and 0.1 STX into the buyer\'s player as about 285 plays of this album');
+    t.click('sign'); await settle();
+    expect(t.signs[0].terms).toEqual({ price: '1000000', status: 'on-sale', inShop: true, plays: '100000' });
+  });
+
+  it('without it, the option is not offered', async () => {
+    const t = harness(() => []);
+    t.m.render(ME); await settle();
+    t.click('new'); await settle();
+    expect(t.mount.querySelector('[data-k="d-withPlays"]')).toBeNull();
   });
 });

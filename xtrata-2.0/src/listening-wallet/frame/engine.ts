@@ -19,7 +19,7 @@ import {
 import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
 import { signShelfRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
-import { contentHash, editionLabel, signDigest, termsDigest, validateContent, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
+import { contentHash, editionLabel, playsFor, signDigest, termsDigest, validateContent, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
   SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
@@ -746,8 +746,13 @@ export function createListeningEngine(deps: {
     }),
 
     'listening.signPlay': async (params: unknown): Promise<SignedResult> => {
-      const id = requireUnlocked();
+      const open = requireUnlocked();
       if (!ledger) throw new Error('No approved listening session. This start plays free.');
+      // An album wallet with no plays left plays its own songs from the player's main credits (the page knows which
+      // songs are the album's; the payment is to the song's holder, exactly as from the album wallet).
+      const fromRoot = (params as SignPlayParams | undefined)?.from === 'root';
+      if (fromRoot && (!root || root === open)) throw new Error('Main credits pay only while an album wallet is open. This start plays free.');
+      const id = fromRoot ? root! : open;
       if (signing) throw new Error('Still signing the previous play. This start plays free.');
       signing = true;
       try {
@@ -759,7 +764,7 @@ export function createListeningEngine(deps: {
         const session = ledger;
         session.consume(fee, now());
         const tx = await makeContractCall({ ...options, senderKey: id.privateKey });
-        if (identity !== id || ledger !== session) throw new Error('Listening stopped before signing finished. Nothing was returned.');
+        if (identity !== open || ledger !== session) throw new Error('Listening stopped before signing finished. Nothing was returned.');
         refreshIdle();
         return { raw: toHex(tx.serialize()), txid: '0x' + tx.txid() };
       } finally {
@@ -936,9 +941,13 @@ export function createListeningEngine(deps: {
         content = validateContent(create ? { ...given, artist: me.address, issued: at } : given, at, create);
       } catch (e) { throw new Error((e as Error).message.replace(/Nothing was signed\.?$/, '').trim() + ' Nothing was signed.'); }
       const hash = contentHash(content);
-      const terms = validateTerms({ artist: me.address, edition: hash, price: String(p?.terms?.price ?? ''), status: p?.terms?.status as 'on-sale', inShop: p?.terms?.inShop === true, issued: at }, at);
+      const terms = validateTerms({ artist: me.address, edition: hash, price: String(p?.terms?.price ?? ''), status: p?.terms?.status as 'on-sale', inShop: p?.terms?.inShop === true, issued: at,
+        ...(p?.terms?.plays !== undefined && p.terms.plays !== '0' ? { plays: String(p.terms.plays) } : {}) }, at);
       if (create && terms.status === 'ended') throw new Error('A new edition starts on sale or paused. Nothing was signed.');
-      const price = terms.price === '0' ? 'Free' : `${stxs(BigInt(terms.price))} STX each, paid straight to this player`;
+      const playsShare = terms.plays ? BigInt(terms.plays) : 0n;
+      const price = terms.price === '0' ? 'Free'
+        : playsShare > 0n ? `${stxs(BigInt(terms.price))} STX each: ${stxs(BigInt(terms.price) - playsShare)} STX paid straight to this player, and ${stxs(playsShare)} STX into the buyer's player as about ${playsFor(playsShare).toLocaleString('en')} plays of this album`
+        : `${stxs(BigInt(terms.price))} STX each, paid straight to this player`;
       const kinds = { single: 'Single', ep: 'EP', album: 'Album' } as const;
       const state = terms.status === 'on-sale' ? 'On sale' : terms.status === 'paused' ? 'Paused (not on sale)' : 'Ended for good: no more copies will ever be sold';
       await deps.ui.act({

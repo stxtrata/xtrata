@@ -588,6 +588,34 @@ describe('likes from the listening wallet, credited to the main wallet', () => {
       expect(signer(s.chain.broadcasts[0])).toBe(LISTENING);
     });
 
+    it('an album with no plays of its own left plays from the main credits, never moving money into it', async () => {
+      const s = setup();
+      const slot = await album(s, 0n);
+      expect(s.ppp.snapshot()).toMatchObject({ step: 'ready', listening: slot, albumFromMain: true, giftStop: null });
+      await s.ppp.onListened({ song: 1, id: rid(1), title: 'Night Drive' });
+      expect(s.chain.broadcasts).toHaveLength(1);
+      expect(signer(s.chain.broadcasts[0])).toBe(LISTENING); // paid by the player's own wallet
+      expect(s.ppp.snapshot().message).toBe('♪ Paid “Night Drive” from your main credits');
+      expect(s.chain.deposits.filter(([to]) => to === slot)).toEqual([]); // nothing moved into the album wallet
+      // With plays of its own again, the album pays for itself.
+      s.mineAll();
+      s.chain.balanceOf.set(slot, 500_000n);
+      s.tick(MIN_PLAY_INTERVAL_MS); await s.ppp.forceRefresh();
+      expect(s.ppp.snapshot().albumFromMain).toBe(false);
+      await s.ppp.onListened({ song: 2, id: rid(2) });
+      expect(signer(s.chain.broadcasts[1])).toBe(slot);
+    });
+
+    it('an album and the main credits both empty: out of plays, the radio previews', async () => {
+      const s = setup();
+      await album(s, 0n);
+      s.chain.mined.add('0x' + 'd'.repeat(64));
+      s.chain.balanceOf.set(LISTENING, 0n);
+      await s.ppp.forceRefresh();
+      expect(s.ppp.snapshot()).toMatchObject({ step: 'fund', albumFromMain: false });
+      expect(s.ppp.snapshot().giftStop).not.toBeNull(); // nothing is paid: the radio stops paying (previews)
+    });
+
     it('does not read an unreadable balance as empty', async () => {
       const s = setup();
       await album(s);
