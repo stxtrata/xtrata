@@ -25,12 +25,13 @@ npm run build        # regenerates ../music/shop/index.html
 ## Test
 
 ```sh
-npm run fixtures     # downloads six real on-chain players for the streaming suite (not committed)
+npm run fixtures     # downloads real on-chain players, a cover and a catalogue snapshot for the streaming suites (not committed)
 npm test             # CHROME=/path/to/chrome to override the browser
 ```
 
 The suites drive the built file from disk with real mouse, keyboard and touch events. `h_stream.py` replays
-real downloaded inscriptions through a mocked route; `j_live.py` serves the page over a local web server with a mocked
+real downloaded inscriptions through a mocked route; `k_editions.py` puts the real "Test Pressing" edition (and a
+few made-up ones) on the artist-editions wall; `j_live.py` serves the page over a local web server with a mocked
 live catalogue and length endpoint. Nothing in the browser tests talks to the live site or a wallet. The catalogue and
 length rules are tested in `../functions/lib/__tests__/shop-catalogue.test.ts` (`npx vitest run` from the site root).
 
@@ -55,9 +56,30 @@ JSON, or rejected by `normalize()` (also offline, from `file://`, or with `?noda
   address to 120 reports an hour.
 - **Explicit songs** (`EXPLICIT_SONGS` in `src/lib/radio/artist-credits.mjs`) are listed but never played by the shop
   radio, same as the web radio.
-- **Coming later:** artists choosing which singles and albums appear, how many prints and editions, and prices. That
-  belongs in `shop-catalogue.ts` (filter and annotate the releases it builds), most likely fed by the artist releases
-  system (`functions/lib/radio-releases.ts`). Until then everything verified on chain is listed.
+- **Single, EP or album** follows one rule shared with artist editions (`src/lib/music-releases/kind.ts`): 1–3 songs
+  under 30 min is a single (A-side + B-sides), 4–6 under 30 min an EP, 7 or more (or 30 min or more) an album.
+
+## Artist editions (the right-hand wall)
+
+Numbered, limited runs an artist signed in the radio's Masters tab and put "in the shop" (design:
+`claude/editions-design.md` in the Xtrata Music project). The catalogue endpoint merges them in as `editions`
+(`functions/lib/shop-catalogue.ts` `editionRelease`, reading `shopEditions` from `functions/lib/radio-releases.ts`);
+`null` there means "could not be read just now", and the wall says so instead of looking empty.
+
+- **Where:** their own wall unit on the right-hand wall (`src/editions.js`), with an "ARTIST EDITIONS" sign, a board
+  that explains how they differ, and a quick-jump button. CD editions stand as cases, vinyl editions as sleeves,
+  newest first, eye-level shelf first. Ids are `ed_<id>`; they never mix with the automatic listing (`cat.editions`,
+  not `cat.releases`), though the same song can be in both.
+- **What each shows:** the label (title · edition name · format), kind, cover (any image inscription), price ("Free" /
+  "2.5 STX"), "N of SIZE sold", "N left" or "Sold out", who released it (primary BNS name, else a short address), and
+  notes when present. A shelf tag under each item repeats price and copies left.
+- **Status:** only `on-sale` with copies left shows **Buy**. Paused shows "Not on sale right now"; an edition that ended
+  by selling out stays as a "Sold out" record; ended by the artist or because a master moved, and anything not
+  `inShop`, is not listed at all.
+- **Buy** opens `https://radio.xtrata.xyz/radio?release=<id>&buy=1&return=shop` (override with `editionBuyUrl`, `{id}`
+  is replaced). The radio reserves, numbers on confirmed payment and keeps one copy per player. The shop never
+  numbers, takes payments or holds money, and editions never go in the crate (baskets come with the split contract).
+- **Play:** an edition's songs play like any CD (30 s preview) or record (full), in the edition's track order.
 
 ## What it reads from the network
 
@@ -134,6 +156,7 @@ window.XTRATA_SHOP_CONFIG = {
   cdPreviewSeconds: 30,      // 0 removes the CD limit
   stream: true,              // false = no on-chain audio or artwork
   catalogueUrl: '…', lengthsUrl: '…', reportLengths: true,  // defaults: catalogue / lengths beside the page
+  editionBuyUrl: 'https://radio.xtrata.xyz/radio?release={id}&buy=1&return=shop',
   radio: true, radioSeconds: 32, radioVolume: 0.42,
   sky: 'live',               // 'live' | 'rain' | 'golden'
   weather: true, location: { lat: 53.48, lon: -2.24, name: 'Manchester' },

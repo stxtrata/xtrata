@@ -56,7 +56,8 @@ export function initVinyl(app){
     for(const it of L.items)if(shown(it)){const dd=Math.abs(it.pos-want);if(dd<bd){bd=dd;best=it;}}
     return best?itemTarget(best):null;
   }
-  V.laneResolve=laneResolve;
+  V.laneResolve=laneResolve;V.itemTarget=itemTarget;
+  V.makeJacketMesh=(rel,size)=>{const m=new THREE.Mesh(jGeo[size||rel.vinyl],jMats(rel));m.castShadow=true;return m;};
   V.showJacket=(it,vis)=>{it.out=!vis;it.piv.visible=vis&&it.pg===it.lane.page;app.emit('stock');};
   V.jacketWorldPose=it=>{it.mesh.updateWorldMatrix(true,false);const p=new THREE.Vector3(),q=new THREE.Quaternion();it.mesh.getWorldPosition(p);it.mesh.getWorldQuaternion(q);p.y+=.12;return {p,q};};
   V.neighbour=(it,dir)=>{const a=it.lane.items;let i=it.idx;for(let k=0;k<a.length;k++){i=(i+dir+a.length)%a.length;if(!a[i].out&&a[i].pg===it.lane.page)return a[i]===it?null:a[i];}return null;};

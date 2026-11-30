@@ -23,8 +23,8 @@ export function initChain(app){
   // ---- running lengths: a track the live catalogue only has an estimate for gets its real length the first time this
   // browser loads it (from the WebM header of the cued opening, or from the whole file), and the server remembers it ----
   const told=new Set();
-  C.learn=(id,sec)=>{const e=app.trackById&&app.trackById.get(id);if(!e||!e.t.est||!(sec>=3&&sec<=10800))return;const t=e.t;t.seconds=Math.round(sec*10)/10;delete t.est;
-    e.rel.seconds=e.rel.tracks.reduce((a,x)=>a+x.seconds,0);e.rel.minutes=Math.round(e.rel.seconds/6)/10;app.emit('lengths',{id,seconds:t.seconds});
+  C.learn=(id,sec)=>{const all=(app.trackById&&app.trackById.get(id)||[]).filter(e=>e.t.est);if(!all.length||!(sec>=3&&sec<=10800))return;const v=Math.round(sec*10)/10;
+    for(const e of all){delete e.t.est;e.t.seconds=v;e.rel.seconds=e.rel.tracks.reduce((a,x)=>a+x.seconds,0);e.rel.minutes=Math.round(e.rel.seconds/6)/10;}const t={seconds:v};app.emit('lengths',{id,seconds:v});
     if(!told.has(id)&&cfg.reportLengths!==false&&/^https?:$/.test(location.protocol)){told.add(id);fetch(cfg.lengthsUrl||(app.shopUrl?app.shopUrl('lengths'):'lengths'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({id,seconds:t.seconds}),keepalive:true}).catch(()=>{});}};
   const headLen=(b64,mime)=>{if(!/webm/i.test(mime||''))return null;try{return webmSeconds(b64Head(b64));}catch(e){return null;}};
   const setState=(st,err)=>{C.state=st;C.error=err||null;app.emit('playback');};
@@ -88,11 +88,15 @@ export function initChain(app){
     if(C.state==='error')return 'Demo timer · could not stream inscription #'+id+' from xtrata.xyz ('+C.error+'). Foley only.';
     return 'Streaming from the on-chain player'+(id!=null?' · inscription #'+id:'')+(P.s.source==='vinyl'?' · full play on vinyl':P.previewLimit?' · free '+P.previewLimit+'-second CD preview':'');};
   // ---------- artwork (same players; only the first part of each is downloaded) ----------
-  const keys=new Map();for(const r of cat.releases)for(const t of r.tracks)if(!cat.images[t.img]){let k=keys.get(t.img);if(!k)keys.set(t.img,k={key:t.img,ids:[],cover:false});k.ids.push(t.id);if(t.img===r.cover)k.cover=true;}
-  async function fetchArt(k){let src=null;for(const id of k.ids.slice(0,2)){try{let html=await getText(urlOf(id),400000);if(/\ssrc="data:image\/[^"]*$/.test(html))html=await getText(urlOf(id),2400000);src=imageSrc(html);if(src)break;}catch(e){}}
+  const keys=new Map();for(const r of cat.all)for(const t of r.tracks)if(!cat.images[t.img]){let k=keys.get(t.img);if(!k)keys.set(t.img,k={key:t.img,ids:[],cover:false});if(!k.ids.includes(t.id))k.ids.push(t.id);if(t.img===r.cover)k.cover=true;}
+  // an artist edition's cover can be any image inscription (or a song) the artist held, not only one of its tracks
+  for(const r of cat.editions||[])if(!cat.images[r.cover]&&!keys.has(r.cover)&&/^i\d+$/.test(r.cover))keys.set(r.cover,{key:r.cover,ids:[+r.cover.slice(1)],cover:true,direct:true});
+  async function fetchArt(k){let src=null;if(k.direct){const p=await C.fetchPrint(k.ids[0]);return applyArt(k,p.img);}for(const id of k.ids.slice(0,2)){try{let html=await getText(urlOf(id),400000);if(/\ssrc="data:image\/[^"]*$/.test(html))html=await getText(urlOf(id),2400000);src=imageSrc(html);if(src)break;}catch(e){}}
     if(!src)throw new Error('no image');const d=src.startsWith('data:')?null:depId(src),url=d?urlOf(d):src;
     const im=await new Promise((res,rej)=>{const i=new Image();if(!url.startsWith('data:'))i.crossOrigin='anonymous';i.onload=()=>i.width?res(i):rej(new Error('empty'));i.onerror=()=>rej(new Error('image failed'));i.src=url;});
-    const touched=new Set();for(const r of cat.releases){if(r.cover===k.key){art.setImage(art.cover(r),im);touched.add(r);}for(const t of r.tracks)if(t.img===k.key){art.setImage(art.track(r,t),im);touched.add(r);}}
+    applyArt(k,im);}
+  function applyArt(k,im){
+    const touched=new Set();for(const r of cat.all){if(r.cover===k.key){art.setImage(art.cover(r),im);touched.add(r);}for(const t of r.tracks)if(t.img===k.key){art.setImage(art.track(r,t),im);touched.add(r);}}
     for(const r of touched)art.refresh(r);C.artDone++;app.emit('art');}
   // an inscribed print for a poster frame: either an image inscription, or a page/player whose first image is used
   C.fetchPrint=async id=>{const r=await fetch(urlOf(id),{headers:{Range:'bytes=0-2399999'}});if(!r.ok)throw new Error('HTTP '+r.status);const ct=(r.headers.get('content-type')||'').toLowerCase();let url,title='';

@@ -58,5 +58,40 @@ export function normalize(raw){
   }
   cat.releases=[...cat.albums,...cat.singles];
   cat.trackCount=tids.size;
+  // Artist editions: numbered, limited runs an artist put in the shop (claude/editions-design.md). Kept apart from the
+  // automatic listing: their own shelves, their own ids (ed_…), and the same songs may also be in the automatic listing.
+  // undefined = this catalogue has no edition list (built-in snapshot); null = the server could not read them just now.
+  cat.editionsState=raw.editions===undefined?'absent':raw.editions===null?'unavailable':'ok';
+  cat.editions=[];
+  if(Array.isArray(raw.editions))for(const r0 of raw.editions){try{const r=normEdition(r0,ids);ids.add(r.id);cat.editions.push(r);}catch(e){cat.editionNotes=(cat.editionNotes||[]).concat(e.message);}}
+  cat.all=[...cat.releases,...cat.editions];
   return cat;
+}
+const FMT={cd:'CD',vinyl:'Vinyl'},STATUS=['on-sale','paused','ended'];
+const nat=v=>Number.isSafeInteger(v)&&v>=0;
+function normEdition(r,ids){
+  if(!r||typeof r.id!=='string'||!/^ed_[0-9a-f]{16}$/.test(r.id))throw new Error('edition: bad id');
+  if(ids.has(r.id))throw new Error('edition: duplicate id '+r.id);
+  const e=r.edition;if(!e||!FMT[e.format]||!STATUS.includes(e.status))throw new Error('edition: bad format/status for '+r.id);
+  if(!['album','ep','single'].includes(r.type)||typeof r.title!=='string'||typeof r.artist!=='string')throw new Error('edition: bad type/title for '+r.id);
+  if(!Array.isArray(r.tracks)||!r.tracks.length)throw new Error('edition: no tracks for '+r.id);
+  const seen=new Set();for(const t of r.tracks){if(!Number.isSafeInteger(t.id)||seen.has(t.id)||!(t.seconds>0)||typeof t.title!=='string')throw new Error('edition: bad track in '+r.id);seen.add(t.id);}
+  if(!(Number.isSafeInteger(e.size)&&e.size>0)||!nat(e.sold)||!nat(e.reserved)||!nat(e.remaining)||!/^\d{1,15}$/.test(String(e.price)))throw new Error('edition: bad counts for '+r.id);
+  const o={...r,flags:Array.isArray(r.flags)?r.flags:[],trust:'artist',tracks:r.tracks.map((t,i)=>({...t,n:i+1}))};
+  o.edition={...e,notes:e.notes&&typeof e.notes==='object'?e.notes:{},soldOut:e.soldOut===true||e.remaining===0};
+  o.seconds=o.tracks.reduce((a,t)=>a+t.seconds,0);
+  o.vinyl=o.type==='single'?7:12;o.isEdition=true;
+  return o;
+}
+export const formatName=f=>FMT[f]||'unavailable';
+/** "Free" / "2.5 STX" from microSTX. */
+export function priceText(micro){if(!/^\d{1,15}$/.test(String(micro)))return 'unavailable';const n=BigInt(micro);if(n===0n)return 'Free';const w=n/1000000n,f=String(n%1000000n).padStart(6,'0').replace(/0+$/,'');return w.toLocaleString('en-GB')+(f?'.'+f:'')+' STX';}
+/** What a visitor can do with an edition right now. */
+export function editionState(e){
+  if(!e)return {can:false,text:'unavailable'};
+  if(e.soldOut)return {can:false,text:'Sold out'};
+  if(e.status==='ended')return {can:false,text:'Closed at '+e.sold+' of '+e.size};
+  if(e.status==='paused')return {can:false,text:'Not on sale right now'};
+  if(e.remaining<=0)return {can:false,text:'All copies are being bought right now — try again in a little while'};
+  return {can:true,text:e.remaining+' left'};
 }

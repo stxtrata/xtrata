@@ -59,13 +59,13 @@ export function initShop(app){
     plaques.forEach((pl,i)=>{const s=dup[i];if(!s){pl.m.visible=false;return;}pl.m.position.set(-7.316,s.row.lipTop-.03,s.pos.z);const x=pl.t.userData.canvas.getContext('2d');x.fillStyle=i%2?'#58d7e8':'#f2b84b';x.fillRect(0,0,256,56);x.fillStyle='#14100d';x.textAlign='center';let fs=26;x.font=`800 ${fs}px ${F}`;const tx=TAGS[i].toUpperCase();while(x.measureText(tx).width>240){fs-=1;x.font=`800 ${fs}px ${F}`;}x.fillText(tx,128,37);pl.t.needsUpdate=true;pl.t.userData.redraw=()=>{x.fillStyle=i%2?'#58d7e8':'#f2b84b';x.fillRect(0,0,256,56);x.fillStyle='#14100d';x.textAlign='center';x.font=`800 ${fs}px ${F}`;x.fillText(tx,128,37);};});
     if(!quiet){app.toast('Displays shuffled · seed '+S.seed.toString(36).toUpperCase());app.foley('slide');}app.emit('shuffle');};
   // ---------- finder ----------
-  const FILTERS={all:()=>true,'cd-albums':r=>r.type!=='single','cd-singles':r=>r.type==='single',v12:r=>r.vinyl===12,v7:r=>r.vinyl===7};
-  S.filters={all:'Everything','cd-albums':'CD bay · Albums & EPs','cd-singles':'CD bay · Singles',v12:'12-inch crates',v7:'7-inch crates'};
+  const FILTERS={all:()=>true,editions:r=>!!r.isEdition,'cd-albums':r=>!r.isEdition&&r.type!=='single','cd-singles':r=>!r.isEdition&&r.type==='single',v12:r=>!r.isEdition&&r.vinyl===12,v7:r=>!r.isEdition&&r.vinyl===7};
+  S.filters={all:'Everything',editions:'Artist editions','cd-albums':'CD bay · Albums & EPs','cd-singles':'CD bay · Singles',v12:'12-inch crates',v7:'7-inch crates'};
   S.search=(q,filter='all')=>{q=String(q||'').trim().toLowerCase();const out=[],f=FILTERS[filter]||FILTERS.all;
     const exact=/^#(\d+)$/.exec(q);
-    for(const r of cat.releases){if(!f(r))continue;let tracks=[];
+    for(const r of cat.all){if(!f(r))continue;let tracks=[];
       if(exact){tracks=r.tracks.filter(t=>String(t.id)===exact[1]);if(!tracks.length)continue;}
-      else if(q){const hay=[r.title,r.artist,typeName(r.type),r.type,r.id,r.from||'',r.flags.join(' '),'cd compact disc vinyl record '+r.vinyl+'-inch '+r.vinyl+'" '+(r.vinyl===7?'45 single seven':'33 lp twelve')].join(' \n ').toLowerCase();
+      else if(q){const hay=[r.title,r.artist,typeName(r.type),r.type,r.id,r.from||'',r.flags.join(' '),r.isEdition?'artist edition numbered limited '+r.edition.label+' '+r.edition.format:'','cd compact disc vinyl record '+r.vinyl+'-inch '+r.vinyl+'" '+(r.vinyl===7?'45 single seven':'33 lp twelve')].join(' \n ').toLowerCase();
         const toks=q.split(/\s+/);let ok=true;for(const tk of toks){const t2=tk.replace(/^#/,'');const tm=r.tracks.filter(t=>t.title.toLowerCase().includes(tk)||String(t.id)===t2||('#'+t.id)===tk);if(tm.length){for(const t of tm)if(!tracks.includes(t))tracks.push(t);}else if(!hay.includes(tk)){ok=false;break;}}
         if(!ok)continue;}
       out.push({rel:r,tracks});}
@@ -78,19 +78,21 @@ export function initShop(app){
   S.routeCD=(rel,then)=>{
     if(app.cd.state!=='none'&&app.cd.rel===rel&&app.cd.state!=='carried'){app.jump('CD Player');app.toast('“'+rel.title+'” is loaded at the CD listening booth.');return;}
     let s=app.stock.primary[rel.id];if(!s){app.toast('“'+rel.title+'” has no CD copy on the wall in this oversized catalogue — find its vinyl instead.');return;}if(s.out)s=app.stock.slots.find(x=>x.rel===rel&&!x.out&&x.fixture!=='endcap')||s;
-    const stand={x:s.pos.x+1.35,z:s.pos.z};app.jump(null,{x:stand.x,z:stand.z,look:new THREE.Vector3(s.pos.x,s.pos.y,s.pos.z),then:()=>{S.setBeacon(new THREE.Vector3(s.pos.x+.02,s.pos.y,s.pos.z),new THREE.Vector3(.05,CD.H+.03,CD.W+.03));if(then)then(s);}});};
+    const stand={x:s.pos.x+s.normal.x*1.35,z:s.pos.z+s.normal.z*1.35};app.jump(null,{x:stand.x,z:stand.z,look:new THREE.Vector3(s.pos.x,s.pos.y,s.pos.z),then:()=>{S.setBeacon(new THREE.Vector3(s.pos.x+s.normal.x*.02,s.pos.y,s.pos.z),new THREE.Vector3(.05,CD.H+.03,CD.W+.03));if(then)then(s);}});};
   S.routeVinyl=rel=>{
     if(app.vinyl.b.rel===rel){app.jump('Turntable');app.toast('“'+rel.title+'” is on the vinyl listening bench.');return;}
     if(app.carry&&app.carry.kind==='vinyl'&&app.carry.rel===rel){app.toast('You are carrying that sleeve.');return;}
-    let it=app.vinyl.primary[rel.id];if(it.out)it=app.vinyl.items.find(x=>x.rel===rel&&!x.out)||it;const L=it.lane;
+    let it=app.vinyl.primary[rel.id];if(!it){app.toast('“'+rel.title+'” is not on a shelf right now.');return;}if(it.out)it=app.vinyl.items.find(x=>x.rel===rel&&!x.out)||it;const L=it.lane;
+    if(L.edition){const p=it.piv.position,j=it.rel.vinyl===7?.205:.315;app.jump(null,{x:p.x-1.3,z:p.z,look:new THREE.Vector3(p.x,p.y+j/2,p.z),then:()=>S.setBeacon(new THREE.Vector3(p.x-.03,p.y+j/2,p.z),new THREE.Vector3(.03,j+.03,j+.03),0)});return;}
     app.jump(null,{x:L.x,z:L.zFront+.82,look:new THREE.Vector3(L.x,.7+L.j.s-.03,it.piv.position.z-.05),then:()=>{app.vinyl.highlight(it);S.setBeacon(new THREE.Vector3(L.x,.7+L.j.s/2+.02,it.piv.position.z-.03),new THREE.Vector3(L.j.s+.03,L.j.s+.03,.03),0);}});};
-  S.openRelease=(rel,playIdx)=>{S.routeCD(rel,s=>{app.whenIdle(()=>{if(!s.out)app.stock.extract(s,playIdx!=null?{playIdx}:{autoOpen:true});});});};
+  S.openRelease=(rel,playIdx)=>{if(rel.isEdition&&rel.edition.format==='vinyl'){const it=app.vinyl.primary[rel.id];S.routeVinyl(rel);if(it&&it.lane.edition)app.whenIdle(()=>{if(!it.out)app.vinyl.inspect(it);});return;}
+    S.routeCD(rel,s=>{app.whenIdle(()=>{if(!s.out)app.stock.extract(s,playIdx!=null?{playIdx}:{autoOpen:true});});});};
   // ---------- crate list ----------
   const KEY='xtrata-music/crate-v1';
   try{const raw=localStorage.getItem(KEY);if(raw){const a=JSON.parse(raw);if(Array.isArray(a))for(const e0 of a){const e=e0&&!app.relById[e0.id]&&app.idAlias&&app.idAlias[e0.id]?{...e0,id:app.idAlias[e0.id]}:e0;if(e&&app.relById[e.id]&&(e.format==='cd'||e.format==='vinyl')&&!S.crate.some(c=>c.id===e.id&&c.format===e.format))S.crate.push({id:e.id,format:e.format});}}}catch(e){S.crate=[];S.storageNote='Saved crate list was unreadable and has been reset.';}
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S.crate));}catch(e){}};
   S.inCrate=(rel,format)=>S.crate.some(c=>c.id===rel.id&&c.format===format);
-  S.toggleCrate=(rel,format)=>{const i=S.crate.findIndex(c=>c.id===rel.id&&c.format===format);if(i>=0){S.crate.splice(i,1);app.toast('Removed from Crate List: '+rel.title+' ('+(format==='cd'?'CD':'Vinyl')+')');}else{S.crate.push({id:rel.id,format});app.toast('Added to Crate List: '+rel.title+' ('+(format==='cd'?'CD':'Vinyl')+')');}save();app.foley('click');drawPOS();app.emit('crate');};
+  S.toggleCrate=(rel,format)=>{if(rel.isEdition){app.toast('Artist editions are bought on their own: use Buy on the case or sleeve.');return;}const i=S.crate.findIndex(c=>c.id===rel.id&&c.format===format);if(i>=0){S.crate.splice(i,1);app.toast('Removed from Crate List: '+rel.title+' ('+(format==='cd'?'CD':'Vinyl')+')');}else{S.crate.push({id:rel.id,format});app.toast('Added to Crate List: '+rel.title+' ('+(format==='cd'?'CD':'Vinyl')+')');}save();app.foley('click');drawPOS();app.emit('crate');};
   S.clearCrate=()=>{S.crate=[];save();drawPOS();app.emit('crate');};
   S.receipt=()=>{const now=new Date(),items=S.crate.map(c=>{const r=app.relById[c.id];const o={release_id:r.id,title:r.title,artist:r.artist,type:r.type,format:c.format==='cd'?'CD':r.vinyl+'-inch vinyl',trust:r.trust,minutes:r.minutes,cover:r.cover,flags:r.flags.slice()};if(r.from!=null)o.from=r.from;o.tracks=r.tracks.map(t=>({n:t.n,id:t.id,seconds:t.seconds,img:t.img,title:t.title}));return o;});
     return {schema:'xtrata-music/crate-receipt-v1',receipt_id:'XM-'+now.getTime().toString(36).toUpperCase()+'-'+Math.floor(Math.random()*46656).toString(36).toUpperCase().padStart(3,'0'),created_at:now.toISOString(),created_local:now.toLocaleString(),network:'Stacks',platform:'Xtrata',shop:'XTRATA MUSIC — The Record Shop',status:'catalogue-reference-only',payment:null,transaction_id:null,

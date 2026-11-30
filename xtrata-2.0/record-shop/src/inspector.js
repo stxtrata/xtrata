@@ -28,7 +28,7 @@ export function initInspector(app){
   };
   function syncBooklet(){const it=I.item;if(!it||it.kind!=='cd')return;const pb=app.playback.s;const on=pb.source==='cd-case'&&pb.rel===it.rel;it.model.drawBooklet(on?pb.idx:-1,on&&pb.playing);}
   app.on('playback',()=>{syncBooklet();if(I.item)render();});app.on('art',()=>{syncBooklet();if(I.item)render();});
-  app.on('inspect',()=>{const it=I.item,c=app.chain;if(it&&it.kind==='cd'&&c&&c.cueDisc)c.cueDisc(it.rel);});app.on('cue',()=>{if(I.item)render();});app.on('lengths',()=>{if(I.item)render();});app.on('crate',()=>{if(I.item)render();});
+  app.on('inspect',()=>{const it=I.item,c=app.chain;if(it&&it.kind==='cd'&&c&&c.cueDisc)c.cueDisc(it.rel);});app.on('cue',()=>{if(I.item)render();});app.on('lengths',()=>{if(I.item)render();});app.on('editions',()=>{if(I.item)render();});app.on('crate',()=>{if(I.item)render();});
   I.close=(then)=>{const it=I.item;if(!it||I.phase==='exit')return;I.phase='exit';I.t=0;I.then=then;I.openT=0;
     I.from.p.copy(it.model.group.position);I.from.q.copy(it.model.group.quaternion);
     if(it.kind==='cd'){const s=it.slot,P=stockPose(s,1,app.stock.faceYawFor(s),{});const c=camSpaceOf(new THREE.Vector3(P.x,P.y,P.z),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,P.rotY,0)));I.to=c;I.toWorld=P;}
@@ -169,18 +169,18 @@ export function initInspector(app){
     const mine=cd&&pb.source==='cd-case'&&pb.rel===r,out=cd&&app.cd.state!=='none'&&app.cd.slot===it.slot,inCrate=app.shop.inCrate(r,it.kind);
     const fmtName=cd?'CD':r.vinyl+'-inch vinyl'+(r.vinyl===7?' · 45 rpm':' · 33⅓ rpm');
     el.hidden=false;el.innerHTML=`<header><img alt="" src="${art.thumb(art.cover(r))}"><div><h2>${esc(r.title)}</h2><p>${esc(r.artist||'—')}</p><p class="dim">${typeName(r.type)} · ${fmtName} · ${r.tracks.length} track${r.tracks.length>1?'s':''} · ${fmt(r.seconds)}</p></div></header>
-<p class="meta">${esc(r.id)} · trust: ${esc(r.trust)}${r.from?' · from “'+esc(r.from)+'”':''}${r.flags.length?' · flags: '+esc(r.flags.join(', ')):''}${art.cover(r).fallback?' · <em>artwork fallback</em>':''}</p>
+${r.isEdition?app.ui.editionHTML(r):''}<p class="meta">${esc(r.id)} · trust: ${esc(r.trust)}${r.from?' · from “'+esc(r.from)+'”':''}${r.flags.length?' · flags: '+esc(r.flags.join(', ')):''}${art.cover(r).fallback?' · <em>artwork fallback</em>':''}</p>
 ${(()=>{const q=cd&&app.chain&&app.chain.cueInfo?app.chain.cueInfo(r):null;return q?`<p class="cue" aria-live="polite">${q.ready>=q.total?'● Cued from the chain — every track starts instantly':'◌ Cueing from the chain… '+q.ready+' of '+q.total+' tracks ready'}</p>`:'';})()}<ol class="trk">${r.tracks.map((t,i)=>`<li class="${mine&&pb.idx===i?'on':''}"><button data-a="trk" data-i="${i}" aria-label="${cd?'Play':'Track'} ${t.n}: ${esc(t.title)}" ${cd?'':'disabled'}><img alt="" src="${art.thumb(art.track(r,t))}"><span><b>${t.n}. ${esc(t.title)}</b><i>#${t.id} · ${(t.est?'~':'')+fmt(t.seconds)}${mine&&pb.idx===i?(pb.playing?' · ▶ playing':' · ❚❚ paused'):''}</i></span></button></li>`).join('')}</ol>
 <div class="btns">${cd?`<button data-a="open">${I.openT?'Close case (O)':'Open case (O)'}</button><button data-a="flip">Flip (F)</button><button data-a="prev" aria-label="Previous case">◀ Prev</button><button data-a="next" aria-label="Next case">Next ▶</button>
 ${I.openT?`<button data-a="vbook" aria-pressed="${I.view==='book'}">View booklet</button><button data-a="vdisc" aria-pressed="${I.view==='disc'}">View disc</button><button data-a="vboth" aria-pressed="${I.view==='both'}">View both</button>`:''}<button data-a="play">${mine&&pb.playing?'Pause':'Play'} (Space)</button><button data-a="take" class="gold">${app.carry&&app.carry.kind==='cd'&&app.carry.slot===it.slot?'Put disc back':out?'Disc is at the booth':'Take CD to Player (T)'}</button>`
 :`<button data-a="flip">Flip (F)</button><button data-a="peek">Peek at vinyl (O)</button><button data-a="prev" aria-label="Previous sleeve">◀ Prev</button><button data-a="next" aria-label="Next sleeve">Next ▶</button><button data-a="pick" class="gold">Pick Up (E)</button>`}
-<button data-a="crate">${inCrate?'Remove from Crate':'Add to Crate'} (C)</button><button data-a="ret">Return to ${cd?'shelf':'crate'} (Esc)</button></div>
+${r.isEdition?'':`<button data-a="crate">${inCrate?'Remove from Crate':'Add to Crate'} (C)</button>`}<button data-a="ret">Return to ${cd?'shelf':'crate'} (Esc)</button></div>
 <p class="dim small">${cd?'Use the chips around the case, or click the cover to open it and click a track artwork to audition it. Scroll to zoom.':'Use the chips around the sleeve: Flip, Back to crate, Carry. Walking forward (W) also carries it. Scroll to zoom.'}</p>`;}
   I.render=render;
   el.addEventListener('click',e=>{const b=e.target.closest('button[data-a]');if(!b||!I.item)return;const a=b.dataset.a;
     if(a==='trk')I.item.kind==='cd'&&(I.openT||I.toggleOpen(true),I.item.model.open>.9?I.playTile(+b.dataset.i):(I.item.pending=+b.dataset.i));
     else if(a==='open')I.toggleOpen();else if(a==='flip')I.flipCase();else if(a==='prev')I.step(-1);else if(a==='next')I.step(1);
     else if(a==='play')I.toggleCurrent();else if(a==='take')I.takeDisc();else if(a==='peek')I.togglePeek();else if(a==='pick')I.pickUp();
-    else if(a==='crate')app.shop.toggleCrate(I.item.rel,I.item.kind);else if(a==='ret')I.close();else if(a==='vbook')I.setView('book');else if(a==='vdisc')I.setView('disc');else if(a==='vboth')I.setView('both');});
+    else if(a==='crate')app.shop.toggleCrate(I.item.rel,I.item.kind);else if(a==='buy')app.editions.buy(I.item.rel);else if(a==='ret')I.close();else if(a==='vbook')I.setView('book');else if(a==='vdisc')I.setView('disc');else if(a==='vboth')I.setView('both');});
   return I;
 }

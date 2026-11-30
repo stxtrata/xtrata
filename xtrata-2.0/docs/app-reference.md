@@ -112,7 +112,9 @@ Purpose: one-stop map of where code lives and which files to touch for common up
   radio-verified HTML song on the shop contract, grouped into albums by artist + album in inscription order, with the
   built-in snapshot as fallback. Running lengths are learnt by the first browser to load a song and remembered through
   `POST /music/shop/lengths` (D1 `shop_song_lengths`, median of up to five visitors, 120 reports/hour per address).
-  Artist choice of what appears, prints, editions and pricing are planned and will plug into `shop-catalogue.ts`.
+  Artist editions (numbered, limited, signed in the radio's Masters tab and listed "in the shop") come in the same
+  response as `editions` and stand on their own wall on the right; Buy opens the radio's order page
+  (`radio.xtrata.xyz/radio?release=<id>&buy=1&return=shop`). The shop never numbers copies or takes payments.
   See `record-shop/README.md`.
 - `music/artist/` provides `/music/artist/`, royalty overview, collection list and
   a planned pay-per-play reporting page. `src/music-artist/routes.ts` is the

@@ -33,6 +33,7 @@ export function initStock(app){
   const bays=[{id:'S',name:'CD · SINGLES',filter:'cd-singles',z0:-3.63,z1:-.63,rels:cat.singles,nF:7},{id:'A',name:'CD · ALBUMS & EPs',filter:'cd-albums',z0:-.53,z1:2.47,rels:cat.albums,nF:6}];
   const basic=t=>new THREE.MeshBasicMaterial({map:t,toneMapped:false});
   function addSlot(s){s.hover=0;s.hoverT=0;s.out=false;s.id=s.fixture+'-'+ST.slots.length;ST.slots.push(s);return s;}
+  ST.addSlot=addSlot; // the artist-editions wall (editions.js) adds its own face-out slots, each with its own mesh (own:true)
   for(const bay of bays){
     const hd=art.card(bay.name,'tap sign to browse this bay','#17120f','#f2b84b');
     box(g,2.2,.22,.03,M.black,-7.34,2.2,(bay.z0+bay.z1)/2,{cast:false}).rotation.y=Math.PI/2;
@@ -105,6 +106,7 @@ export function initStock(app){
   const P={};
   function place(s,p,hidden){
     if(s.fixture==='endcap'){s.mesh.visible=!hidden;return;}
+    if(s.own){stockPose(s,p,null,P);s.mesh.position.set(P.x,P.y,P.z);s.mesh.rotation.set(0,P.rotY,0);s.mesh.visible=!hidden;return;}
     stockPose(s,p,null,P);dummy.position.set(P.x,P.y,P.z);dummy.rotation.set(0,P.rotY,0);dummy.scale.setScalar(hidden?0:1);dummy.updateMatrix();s.mesh.setMatrixAt(s.inst,dummy.matrix);s.mesh.instanceMatrix.needsUpdate=true;
   }
   for(const s of ST.slots)place(s,0,false);
@@ -149,7 +151,7 @@ export function initStock(app){
     const T=thick(s.rel),hw=CD.W/2,hh=CD.H/2,ht=T/2,r=s.row,end=stockPose(s,.68,null,{});
     const cp=camPos||app.camera.position,fy=Math.atan2(cp.x-end.x,cp.z-end.z);
     const along0=s.pos.x*s.normal.x+s.pos.z*s.normal.z; // front plane expressed along outward normal
-    const frontAlong=s.fixture==='wall'?r.front*s.normal.x:s.fixture==='island'?(IX*s.normal.x+r.front):along0+r.front;
+    const frontAlong=s.fixture==='wall'||s.fixture==='edition'?r.front*s.normal.x:s.fixture==='island'?(IX*s.normal.x+r.front):along0+r.front;
     let minSwivel=1e9,minLip=1e9,minCeil=1e9,rotInside=0,p0={};
     for(let i=0;i<=200;i++){const p=i/200;stockPose(s,p,fy,p0);const c=Math.cos(p0.rotY),sn=Math.sin(p0.rotY);let minAlong=1e9;
       for(const sx of [-1,1])for(const sz of [-1,1]){const lx=sx*hw,lz=sz*ht,wx=p0.x+lx*c+lz*sn,wz=p0.z-lx*sn+lz*c;minAlong=Math.min(minAlong,wx*s.normal.x+wz*s.normal.z);}

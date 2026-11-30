@@ -74,8 +74,9 @@ export function buildRoom(app){
   R.sign=sign;
   // posters (about eleven, varied sizes)
   // back wall: two posters either side of the booth opening (x -1.97..0.77)
+  // right wall: the two over the artist-editions unit (z -0.35..3.35) hang high, above its sign
   const PS=[[-3.5,1.95,-5.45,0,.9,1.2],[-2.47,1.7,-5.45,0,.7,.7],[1.25,1.85,-5.45,0,.62,.87],[2.2,1.75,-5.45,0,.8,.8],
-    [7.95,1.95,-2.7,-Math.PI/2,1,1.4],[7.95,1.75,-1.1,-Math.PI/2,.8,.8],[7.95,1.8,.6,-Math.PI/2,1.3,.87],[7.95,1.95,2.4,-Math.PI/2,.9,1.2],[7.95,1.7,4.2,-Math.PI/2,.7,.7],
+    [7.95,1.95,-2.7,-Math.PI/2,1,1.4],[7.95,1.75,-1.1,-Math.PI/2,.8,.8],[7.95,3.0,.6,-Math.PI/2,1.3,.87],[7.95,3.05,2.4,-Math.PI/2,.9,1.2],[7.95,1.7,4.2,-Math.PI/2,.7,.7],
     [-7.95,1.95,3.45,Math.PI/2,.9,1.2],[-7.95,1.75,4.75,Math.PI/2,.72,.72]];
   PS.forEach(([x,y,z,ry,w,h],i)=>{const c=art.mkCanvas(512,Math.round(512*h/w)),tex=art.mkTex(c);
     const f=box(g,w+.09,h+.09,.045,i%2?M.dark:M.black,x,y,z,{cast:false});f.rotation.y=ry;

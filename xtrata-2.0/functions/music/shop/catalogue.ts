@@ -3,8 +3,8 @@ import { loadCatalogue } from '../../lib/shop-catalogue';
 
 /**
  * GET /music/shop/catalogue — the 3D record shop's catalogue, built live from the songs the radio has verified on
- * chain (functions/lib/shop-catalogue.ts). Edge-cached for a minute, so a new song or a newly learnt running length
- * appears within about a minute. The shop falls back to its built-in snapshot if this is unreachable.
+ * chain (functions/lib/shop-catalogue.ts). Edge-cached for 30 s, so a new song, an artist edition or a newly learnt running length
+ * appears within about half a minute. The shop falls back to its built-in snapshot if this is unreachable.
  */
 const headers = (cache: string) => ({ 'content-type': 'application/json', 'cache-control': cache, 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' });
 
@@ -17,7 +17,7 @@ export async function onRequest(context: { request: Request; env: Env; waitUntil
   const edge = (globalThis as { caches?: { default?: Cache } }).caches?.default ?? null;
   if (edge) { const hit = await edge.match(key); if (hit) return hit; }
   try {
-    const body = new Response(JSON.stringify(await loadCatalogue(env)), { status: 200, headers: headers('public, max-age=30, s-maxage=60, stale-while-revalidate=300') });
+    const body = new Response(JSON.stringify(await loadCatalogue(env)), { status: 200, headers: headers('public, max-age=15, s-maxage=30, stale-while-revalidate=120') });
     if (edge) { const put = edge.put(key, body.clone()).catch(() => undefined); if (context.waitUntil) context.waitUntil(put); else await put; }
     return body;
   } catch {
