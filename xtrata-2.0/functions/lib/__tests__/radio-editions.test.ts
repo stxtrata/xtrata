@@ -213,7 +213,9 @@ describe('selling an edition', () => {
     const v = await s.make({ size: 2 }, { price: '0' });
     const a = s.listener(), b = s.listener();
     expect((await a.ask('add', v.id)).pay).toBeUndefined();
-    expect((await b.ask('add', v.id)).albums.map((x) => x.id)).toEqual([v.id]);
+    const got = await b.ask('add', v.id);
+    expect(got.albums.map((x) => x.id)).toEqual([v.id]);
+    expect(got.albums[0].copy).toBe(2); // the rack shows this player's copy: No. 2 of 2
     expect((await releaseView(s.env, v.id)).edition).toMatchObject({ sold: 2, soldOut: true });
     await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ message: 'This edition is sold out.' });
   });

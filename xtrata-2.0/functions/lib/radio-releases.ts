@@ -89,6 +89,9 @@ export async function ensureReleaseTables(env: ReleaseEnv) {
   // (never recomputed), and may belong to a basket (checkout). seen_at: when its payment was first seen.
   for (const column of ['number INTEGER', 'reserved_until INTEGER', 'checkout TEXT', 'seen_at INTEGER']) await addColumn(env, 'radio_release_orders', column);
   await run(env, 'CREATE UNIQUE INDEX IF NOT EXISTS radio_release_orders_number ON radio_release_orders(release, number) WHERE number IS NOT NULL');
+  // The rack (claude/radio-album-rack-plan.md): albums a player has put away that are not on its release shelf (the
+  // albums every player comes loaded with, and the albums in its numbered wallets). Still the player's: shown again on request.
+  await run(env, 'CREATE TABLE IF NOT EXISTS radio_rack_archive(player TEXT NOT NULL, album TEXT NOT NULL, archived_at INTEGER NOT NULL, PRIMARY KEY(player, album))');
   if (db) ensured.add(db);
 }
 
@@ -237,15 +240,27 @@ export function hiroHeld(env: ReleaseEnv): Held {
 }
 
 // ---------------------------------------------------------------- a player's shelf
-export interface ShelfItem extends ReleaseView { hidden: boolean; addedAt: number }
+/** `copy`: the number of this player's copy, for an edition it bought (or claimed free). */
+export interface ShelfItem extends ReleaseView { hidden: boolean; addedAt: number; copy?: number }
+export const ARCHIVE_MAX = 2000;
 
 async function shelfOf(env: ReleaseEnv, player: string): Promise<ShelfItem[]> {
   const list = await rows<{ release: string; added_at: number; hidden: number; artist: string; created_at: number; price: number }>(env,
     `SELECT s.release, s.added_at, s.hidden, r.artist, r.created_at, r.price FROM radio_release_shelf s JOIN radio_releases r ON r.id=s.release
       WHERE s.player=? AND s.removed_at IS NULL ORDER BY s.added_at DESC LIMIT ?`, [player, SHELF_MAX]);
   const out: ShelfItem[] = [];
-  for (const s of list) { const v = await view(env, { id: s.release, artist: s.artist, created_at: s.created_at, price: s.price }); if (v) out.push({ ...v, hidden: !!s.hidden, addedAt: Number(s.added_at) }); }
+  const copies = new Map((await rows<{ release: string; number: number }>(env, "SELECT release, number FROM radio_release_orders WHERE player=? AND status='paid' AND number IS NOT NULL", [player]))
+    .map((o) => [o.release, Number(o.number)]));
+  for (const s of list) {
+    const v = await view(env, { id: s.release, artist: s.artist, created_at: s.created_at, price: s.price });
+    if (v) out.push({ ...v, hidden: !!s.hidden, addedAt: Number(s.added_at), ...(copies.has(s.release) ? { copy: copies.get(s.release) } : {}) });
+  }
   return out;
+}
+
+/** The albums this player has put away that are not on its release shelf (newest first). */
+async function archivedOf(env: ReleaseEnv, player: string): Promise<string[]> {
+  return (await rows<{ album: string }>(env, 'SELECT album FROM radio_rack_archive WHERE player=? ORDER BY archived_at DESC LIMIT ?', [player, ARCHIVE_MAX])).map((r) => r.album);
 }
 
 /**
@@ -253,7 +268,7 @@ async function shelfOf(env: ReleaseEnv, player: string): Promise<ShelfItem[]> {
  * as it now stands. Only the player's own key can ask (the signature names the player and the action), a request is
  * good for a few minutes, and an older one than the last accepted is refused.
  */
-export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; signature?: unknown }, now: number, chain?: Pick<GiftChain, 'ownerOf'>): Promise<{ albums: ShelfItem[]; pay?: OrderView }> {
+export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; signature?: unknown }, now: number, chain?: Pick<GiftChain, 'ownerOf'>): Promise<{ albums: ShelfItem[]; archived: string[]; pay?: OrderView }> {
   requireOn(env);
   let req: ShelfRequest;
   try { req = validateShelfRequest(body?.request as ShelfRequest, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
@@ -275,14 +290,14 @@ export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; 
       // A copy this player already has (paid, or claimed free) comes back for nothing. Otherwise it is a new copy of the run.
       if (order?.status !== 'paid' && !Number(onShelf?.n)) {
         const pay = await editionOrder(env, r, req.player, price, order, now, chain);
-        if (pay) return { albums: await shelfOf(env, req.player), pay };
+        if (pay) return { albums: await shelfOf(env, req.player), archived: await archivedOf(env, req.player), pay };
       }
     } else if (price > 0n) {
       const order = await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE release=? AND player=?', [req.release, req.player]);
       const onShelf = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_release_shelf WHERE player=? AND release=? AND removed_at IS NULL', [req.player, req.release]);
       if (order?.status !== 'paid' && !Number(onShelf?.n)) {
         if (!salesEnabled(env)) throw new GiftError('This album is for sale, and sales are paused right now. Nothing was taken.', 503);
-        return { albums: await shelfOf(env, req.player), pay: await openOrder(env, r, req.player, price, order, now) };
+        return { albums: await shelfOf(env, req.player), archived: await archivedOf(env, req.player), pay: await openOrder(env, r, req.player, price, order, now) };
       }
     }
     await run(env, `INSERT INTO radio_release_shelf(player, release, added_at, hidden, removed_at) VALUES(?, ?, ?, 0, NULL)
@@ -291,9 +306,22 @@ export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; 
     const sql = req.action === 'remove' ? 'UPDATE radio_release_shelf SET removed_at=? WHERE player=? AND release=? AND removed_at IS NULL'
       : `UPDATE radio_release_shelf SET hidden=${req.action === 'hide' ? 1 : 0} WHERE player=? AND release=? AND removed_at IS NULL`;
     const done = await run(env, sql, req.action === 'remove' ? [now, req.player, req.release] : [req.player, req.release]) as { meta?: { changes?: number }; changes?: number };
-    if (!(done?.meta?.changes ?? done?.changes)) throw new GiftError('That album is not in this player.', 404);
+    if (!(done?.meta?.changes ?? done?.changes)) {
+      // Not on its release shelf: an album it came loaded with, or one in its numbered wallets. Hide and show put it
+      // away and bring it back (the rack's archive); it cannot be removed, it was never added.
+      if (req.action === 'remove') throw new GiftError('That album is not in this player.', 404);
+      const known = await one<{ id: string }>(env, 'SELECT id FROM radio_gift_players WHERE id=?', [req.release]);
+      if (!known) throw new GiftError('That album was not found.', 404);
+      if (req.action === 'hide') {
+        const n = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_rack_archive WHERE player=? AND album<>?', [req.player, req.release]);
+        if (Number(n?.n) >= ARCHIVE_MAX) throw new GiftError(`A player can put away up to ${ARCHIVE_MAX.toLocaleString('en-GB')} albums.`, 409);
+        await run(env, 'INSERT INTO radio_rack_archive(player, album, archived_at) VALUES(?, ?, ?) ON CONFLICT(player, album) DO UPDATE SET archived_at=excluded.archived_at', [req.player, req.release, now]);
+      } else await run(env, 'DELETE FROM radio_rack_archive WHERE player=? AND album=?', [req.player, req.release]);
+    }
   }
-  return { albums: await shelfOf(env, req.player) };
+  // Added or shown: on the rack again, wherever it was put away.
+  if (req.action === 'add' || req.action === 'show') await run(env, 'DELETE FROM radio_rack_archive WHERE player=? AND album=?', [req.player, req.release]);
+  return { albums: await shelfOf(env, req.player), archived: await archivedOf(env, req.player) };
 }
 
 // ---------------------------------------------------------------- selling a release (stage 3)

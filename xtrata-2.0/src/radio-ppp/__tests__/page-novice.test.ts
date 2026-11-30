@@ -685,29 +685,39 @@ describe('albums every player comes loaded with', () => {
   const OPERA = { id: 'aaaaaaaaaaaaaaaa', title: 'Audionals — The Opera', subtitle: 'Audionals', cover: null, paidOnly: true, tracks: [{ id: 501, title: 'Silence', artist: 'Audionals' }, { id: 502, title: 'Sound', artist: 'Audionals' }] };
   const EP = { id: 'bbbbbbbbbbbbbbbb', title: '2007 EP: Reload', subtitle: 'melophonic', cover: null, paidOnly: true, tracks: [{ id: 315, title: 'Entertainment', artist: 'melophonic' }] };
   const serve = () => { h.route = (url) => (url.endsWith('/radio/gift/featured') ? new Response(JSON.stringify({ players: [OPERA, EP] })) : undefined); };
-  const rows = (root: Element) => [...root.querySelectorAll('.ppp-featured__a')] as HTMLButtonElement[];
+  const spines = (root: Element) => [...root.querySelectorAll('.ppp-featured .rk-sp')] as HTMLButtonElement[];
+  const press = (root: Element, text: string) => ([...root.querySelectorAll('.ppp-featured button')].find((b) => b.textContent!.startsWith(text)) as HTMLButtonElement).click();
 
-  it('are offered in the player; one tap plays one from the player’s own plays, another goes back to the radio', async () => {
+  it('stand on the rack; one comes out, plays from the player’s own plays, and goes back to the radio', async () => {
     serve();
     const root = await open({ entries: PLAYED });
-    await vi.waitFor(() => expect(rows(root)).toHaveLength(2));
-    expect(rows(root).map((b) => b.querySelector('b')!.textContent)).toEqual(['Audionals — The Opera', '2007 EP: Reload']);
+    await vi.waitFor(() => expect(spines(root)).toHaveLength(2));
+    expect(spines(root).map((b) => b.querySelector('.rk-sp-t')!.textContent)).toEqual(['Audionals — The Opera', '2007 EP: Reload']);
     expect(text(root.querySelector('.ppp-featured'))).not.toMatch(BANNED_WORDS);
-    rows(root)[0].click();
+    spines(root)[0].click();
+    press(root, '▶ Play album');
     expect(h.radio.setGiftPlayer).toHaveBeenLastCalledWith(expect.objectContaining({ id: OPERA.id, tracks: [501, 502] }));
     expect(h.radio.playToken).toHaveBeenCalledWith(501);
     expect(h.radio.setGiftLock).not.toHaveBeenCalledWith(true); // the rest of the radio stays open
-    expect(text(rows(root)[0])).toContain('Playing now');
-    rows(root)[0].click();
+    await vi.waitFor(() => expect(text(root.querySelector('.ppp-featured .rk-out'))).toContain('Playing'));
+    press(root, 'Back to the radio');
     expect(h.radio.setGiftPlayer).toHaveBeenLastCalledWith(null);
   });
 
-  it('never replace an album wallet’s own album, and are not offered to a player with no plays', async () => {
+  it('a song on the back plays that song', async () => {
     serve();
-    const album = await open({ entries: PLAYED, slot: 2, gift: { player: PLAYER, from: null, source: 'batch', amount: '108000' }, likeFunds: { address: ME, balance: 300_000n, low: false, album: true, pending: false } });
-    await vi.waitFor(() => expect((fetch as any).mock.calls.some((c: any[]) => String(c[0]).endsWith('/radio/gift/featured'))).toBe(true));
-    expect((album.querySelector('.ppp-featured') as HTMLElement).hidden).toBe(true);
+    const root = await open({ entries: PLAYED });
+    await vi.waitFor(() => expect(spines(root)).toHaveLength(2));
+    spines(root)[0].click();
+    (root.querySelector('.ppp-featured .rk-song[aria-label="Play Sound"]') as HTMLButtonElement).click();
+    expect(h.radio.setGiftPlayer).toHaveBeenLastCalledWith(expect.objectContaining({ id: OPERA.id }));
+    expect(h.radio.playToken).toHaveBeenLastCalledWith(502);
+  });
+
+  it('are not offered to a player with no plays', async () => {
+    serve();
     const empty = await open({ step: 'fund', balance: 3_100n, playsLeft: 0, session: null, entries: PLAYED, createdHere: false });
+    await vi.waitFor(() => expect((fetch as any).mock.calls.some((c: any[]) => String(c[0]).endsWith('/radio/gift/featured'))).toBe(true));
     expect((empty.querySelector('.ppp-featured') as HTMLElement).hidden).toBe(true);
   });
 });

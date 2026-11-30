@@ -20,7 +20,8 @@ import type { Audition } from './audition';
 export interface ReleaseView extends PlayerView { artist: string; added: number; /** microSTX; "0" or absent is free */ price?: string; sold?: number }
 /** An order being paid, as kept on this device until the album arrives. */
 type MyOrder = OrderView & { txid?: string };
-export interface ShelfItem extends ReleaseView { hidden: boolean }
+/** `copy`: this player's copy number, for an edition; `edition`: the edition's own details (format, size). */
+export interface ShelfItem extends ReleaseView { hidden: boolean; copy?: number; edition?: { content?: { format?: string; size?: number } } }
 export interface ReleasesDeps {
   json(url: string, init?: RequestInit): Promise<any>;
   /** The connected Stacks wallet, if any. */
@@ -78,6 +79,21 @@ export function createReleases(deps: ReleasesDeps) {
   // ---------------------------------------------------------------- the shelf
   const shelfKey = (player: string) => 'xtrata.radio.releases.shelf.v1:' + player;
   let shelf: { for: string; albums: ShelfItem[]; fresh: boolean } | null = null;
+  // The albums this player has put away that are not on its shelf (the rack's archive: albums it came loaded with, or
+  // holds in a numbered wallet). The server's list, with a copy on this device for showing before an unlock.
+  const archivedKey = (player: string) => 'xtrata.radio.rack.archived.v1:' + player;
+  let archived: { for: string; ids: Set<string> } | null = null;
+  const keepArchived = (player: string, ids: unknown, fresh: boolean) => {
+    const list = Array.isArray(ids) ? ids.filter(isPlayerId) : [];
+    archived = { for: player, ids: new Set(list) };
+    if (fresh) deps.store.set(archivedKey(player), list.length ? JSON.stringify(list) : null);
+  };
+  const archivedNow = (): Set<string> => {
+    const p = deps.player().address;
+    if (!p) return new Set();
+    if (archived?.for !== p) { try { keepArchived(p, JSON.parse(deps.store.get(archivedKey(p)) || '[]'), false); } catch { keepArchived(p, [], false); } }
+    return archived!.ids;
+  };
   let shelfBusy = false;
   let shelfTriedAt = -Infinity;
   const keep = (player: string, albums: unknown, fresh: boolean) => {
@@ -97,6 +113,7 @@ export function createReleases(deps: ReleasesDeps) {
       const signed = await deps.signShelf(action, release);
       const r = await deps.json('/radio/release/shelf', post(signed));
       keep(p.address, r?.albums, true);
+      if (Array.isArray(r?.archived)) keepArchived(p.address, r.archived, true);
       if (isOrder(r?.pay)) setOrder(p.address, r.pay); // a priced album: not added, an order to pay its artist instead
       else if (action === 'add') setOrder(p.address, null, release);
       return true;
@@ -453,5 +470,13 @@ export function createReleases(deps: ReleasesDeps) {
 
   /** True while a release card, or the artist's picker, is on screen: found artwork should be drawn. */
   const wantsArt = () => enabled === true && ((!!incoming?.view && !incoming.dismissed) || (!!mine?.songs && !!deps.main()));
-  return { sync, albums, banner, manage, fold, wantsArt, enabled: () => enabled === true };
+  // ---------------------------------------------------------------- the rack (rack.ts)
+  /** Every album on this player's shelf, put away or not. */
+  const all = (): ShelfItem[] => (enabled ? shelfNow() : []);
+  /** Put away: an album on the shelf (hidden), or any other the player holds (the archive). Nothing is deleted. */
+  const isArchived = (id: string) => archivedNow().has(id) || all().some((a) => a.id === id && a.hidden);
+  const putAway = (id: string, away: boolean) => act(away ? 'hide' : 'show', id);
+  const removeAlbum = (id: string) => act('remove', id);
+
+  return { sync, albums, banner, manage, fold, wantsArt, enabled: () => enabled === true, all, isArchived, putAway, removeAlbum, note: () => note, busy: () => shelfBusy };
 }

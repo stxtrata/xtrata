@@ -30,6 +30,7 @@ import type { PlayerView } from '../lib/listening-wallet/gift-players';
 import { copyButton, copyText } from './feedback';
 import { condenseName, playerIdAddress, shortAddress } from './player-id';
 import { createMasters } from './masters';
+import { createRack, type RackAlbum } from './rack';
 import { browserName, inAppBrowser, openInBrowserHref } from './in-app';
 import { musicWalletOptions } from './connect-choice';
 import { hasBannedWord, markPreviewed, newPreview, PLAIN_CHECKING, PLAIN_LABEL, PLAIN_NUDGE, plainLines, plainStop, previewedAlbums, previewLive, readNovice, stepPreview } from './novice';
@@ -257,7 +258,8 @@ function start(root: HTMLElement) {
       set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* best effort */ } }
     },
     now: Date.now,
-    changed: () => render(ppp.snapshot())
+    changed: () => render(ppp.snapshot()),
+    archived: (id) => releases.isArchived(id)
   });
 
   // Album First (src/radio-ppp/album.ts): a listener who was sent an album sees a player, not this panel.
@@ -306,7 +308,7 @@ function start(root: HTMLElement) {
     now: () => Date.now()
   });
   /** The albums a player shows: the ones every player comes loaded with, then the releases this player has added. */
-  const loadedAlbums = (): PlayerView[] => { const seen = new Set(featured.map((p) => p.id)); return [...featured, ...releases.albums().filter((p) => !seen.has(p.id))]; };
+  const loadedAlbums = (): PlayerView[] => { const seen = new Set(featured.map((p) => p.id)); return [...featured, ...releases.albums().filter((p) => !seen.has(p.id))].filter((p) => !releases.isArchived(p.id)); };
   // ---- the Music Hero award, one screen at a time (award-view.ts) ----
   const awardWalk = albumMount ? createAwardWalk(albumMount) : null;
   const AWARD_LATER = 'xtrata.radio.award.later.v1';
@@ -580,6 +582,78 @@ function start(root: HTMLElement) {
     const first = p && play ? listedTracks(p)[0] : null;
     if (first) (window as any).XtrataRadio?.playToken?.(first.id);
   };
+
+  // ---- the rack (rack.ts, claude/radio-album-rack-plan.md): every album in the player, like the shop's racks ----
+  const albumById = new Map<string, PlayerView>();
+  const rackAlbums = (): RackAlbum[] => {
+    const s = ppp.snapshot();
+    const out: RackAlbum[] = [];
+    const seen = new Set<string>();
+    const songs = (p: PlayerView) => listedTracks(p).map((t) => ({ id: t.id, title: t.title }));
+    albumById.clear();
+    const atHome = s.slot === 0 && !s.gift?.player;
+    for (const p of featured) {
+      seen.add(p.id); albumById.set(p.id, p);
+      out.push({ key: 'f:' + p.id, id: p.id, title: p.title, by: p.subtitle, format: 'cd', songs: songs(p), removable: false, archived: releases.isArchived(p.id), playing: atHome && featuredOpen?.id === p.id });
+    }
+    for (const a of releases.all()) {
+      if (seen.has(a.id)) continue;
+      seen.add(a.id); albumById.set(a.id, a);
+      const size = a.edition?.content?.size;
+      out.push({
+        key: 'r:' + a.id, id: a.id, title: a.title, by: a.subtitle || who(a.artist), format: a.edition?.content?.format === 'vinyl' ? 'vinyl' : 'cd', songs: songs(a),
+        ...(a.copy ? { copy: size ? `No. ${a.copy} of ${size.toLocaleString()}` : `No. ${a.copy}` } : {}),
+        removable: true, archived: releases.isArchived(a.id), playing: atHome && featuredOpen?.id === a.id
+      });
+    }
+    for (const w of shelf.all()) {
+      const p = w.player;
+      if (!p) continue;
+      albumById.set('s:' + w.slot, p);
+      out.push({ key: 's:' + w.slot, id: p.id, title: p.title, by: p.subtitle, format: 'cd', songs: songs(p), removable: false, archived: releases.isArchived(p.id), playing: s.slot === w.slot });
+    }
+    return out;
+  };
+  const toListen = () => window.dispatchEvent(new CustomEvent('xtrata:radio-listen'));
+  const playIn = (songId?: number) => { if (songId) (window as any).XtrataRadio?.playToken?.(songId); };
+  const rack = createRack({
+    albums: rackAlbums,
+    art: (a) => {
+      const p = albumById.get(a.key.startsWith('s:') ? a.key : a.id);
+      const first = p ? listedTracks(p)[0]?.id : undefined;
+      return (p?.cover != null && coverArt(p.cover)) || (p?.cover != null ? thumb(String(p.cover)) : '') || (first ? thumb(String(first)) : '');
+    },
+    play: (a, songId) => {
+      const s = ppp.snapshot();
+      if (a.key.startsWith('s:')) {
+        // An album in one of the player's numbered wallets: open that wallet (its own plays), then the song.
+        const slot = Number(a.key.slice(2));
+        if (s.slot === slot) { playIn(songId); toListen(); return; }
+        void Promise.resolve(ppp.openAlbum(slot)).then(() => {
+          const now = ppp.snapshot();
+          if (now.slot !== slot || now.error) { window.dispatchEvent(new CustomEvent('xtrata:radio-panel')); return; }
+          setTimeout(() => playIn(songId), 300);
+          toListen();
+        });
+        return;
+      }
+      const p = albumById.get(a.id);
+      if (!p) return;
+      const go = () => {
+        if (a.playing && !songId) { toListen(); return; }
+        openFeatured(p, !songId);
+        playIn(songId);
+        toListen();
+      };
+      if (s.slot > 0) void Promise.resolve(ppp.openAlbum(0)).then(() => { if (ppp.snapshot().slot === 0) go(); });
+      else go();
+    },
+    stop: (a) => { if (a.key.startsWith('s:')) void ppp.openAlbum(0); else openFeatured(null); },
+    archive: (a, away) => void releases.putAway(a.id, away),
+    remove: (a) => void releases.removeAlbum(a.id),
+    note: () => releases.note(),
+    busy: () => releases.busy()
+  });
 
   // ---- the free first song (only with `?novice=preview`) ----
   let preview = newPreview();
@@ -1608,24 +1682,12 @@ function start(root: HTMLElement) {
       fold.open = true;
       requestAnimationFrame(() => fold.scrollIntoView({ block: 'center', behavior: 'smooth' }));
     }
-    // The albums this player comes loaded with: one tap plays one, another tap goes back to the radio.
+    // The rack (rack.ts): every album in the player, CDs spine-out and records in a crate. Tap one to take it out.
     const feat = document.querySelector('#ppp .ppp-featured') as HTMLElement | null;
     if (feat) {
-      const loaded = loadedAlbums();
-      const manage = releases.manage();
-      const show = (loaded.length > 0 || !!manage) && s.slot === 0 && !s.gift?.player && s.step === 'ready';
-      feat.hidden = !show;
-      if (show) {
-        feat.replaceChildren(...(loaded.length ? [el('p', 'Albums in your player', 'ppp-featured__h')] : []), ...loaded.map((p) => {
-          const on = featuredOpen?.id === p.id;
-          const b = button('', () => openFeatured(on ? null : p, !on), 'ppp-featured__a' + (on ? ' is-on' : '')) as HTMLButtonElement;
-          const n = listedTracks(p).length;
-          b.append(el('b', p.title), el('span', on ? 'Playing now · tap to go back to the radio' : `${p.subtitle ? p.subtitle + ' · ' : ''}${n} ${n === 1 ? 'song' : 'songs'}`));
-          b.setAttribute('aria-pressed', String(on));
-          b.disabled = !!s.busy;
-          return b;
-        }), ...(manage ? [manage] : []));
-      }
+      const box = s.step === 'ready' ? rack.render() : null;
+      feat.hidden = !box;
+      if (box && feat.firstChild !== box) feat.replaceChildren(box);
     }
     // A release someone sent, and (for an artist) the section to release their own.
     const relIn = document.querySelector('#ppp .ppp-release-in-slot') as HTMLElement | null;

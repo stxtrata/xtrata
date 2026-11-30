@@ -164,8 +164,13 @@ describe('a player’s shelf', () => {
     expect((await me.ask('show', r.id)).albums[0].hidden).toBe(false);
     expect((await me.ask('remove', r.id)).albums).toEqual([]);
     expect((await releaseView(s.env, r.id)).added).toBe(0);
-    await expect(me.ask('hide', r.id)).rejects.toMatchObject({ status: 404 });
-    expect((await me.ask('add', r.id)).albums).toHaveLength(1);            // and it can be added again
+    // Off the shelf, hiding it only puts it away (as the rack does with an album a player holds some other way, such as
+    // a copy in one of its numbered wallets). Removing it again is refused: it is not on the shelf.
+    expect((await me.ask('hide', r.id)).archived).toEqual([r.id]);
+    await expect(me.ask('remove', r.id)).rejects.toMatchObject({ status: 404 });
+    const again = await me.ask('add', r.id);                               // and it can be added again, on the rack
+    expect(again.albums).toHaveLength(1);
+    expect(again.archived).toEqual([]);
   });
 
   it('the count of players is public; whose shelf an album is on is not, and only the player’s own key can read or change it', async () => {
@@ -448,5 +453,31 @@ describe('an artist funds copies of their own release (plays included)', () => {
     const r = await s.release();
     await expect(fund(s, { player: r.id, count: 5, amount: '200000' })).rejects.toThrow(/up to 1 STX/);
     await expect(fund(s, { player: r.id, count: 4, amount: '200000' })).resolves.toMatchObject({ count: 4 });
+  });
+});
+
+describe('the rack: putting albums away (claude/radio-album-rack-plan.md)', () => {
+  it('a player puts away an album it came loaded with, and brings it back; it can never be removed or put away by another player', async () => {
+    const s = await setup();
+    const me = s.listener(), other = s.listener();
+    const loaded = 'fe00000000000001';
+    s.db.sql.prepare("INSERT INTO radio_gift_players(id, hash, owner, title, subtitle, tracks, cover, status, created_at) VALUES(?, ?, ?, 'Ordinals', 'Audionals', '[315]', NULL, 'active', 0)").run(loaded, 'h1', s.artist);
+    expect((await me.ask('list')).archived).toEqual([]);
+    expect((await me.ask('hide', loaded)).archived).toEqual([loaded]);
+    expect((await me.ask('hide', loaded)).archived).toEqual([loaded]); // again: still once
+    expect((await other.ask('list')).archived).toEqual([]);
+    await expect(me.ask('remove', loaded)).rejects.toMatchObject({ status: 404 });
+    await expect(me.ask('hide', 'fe0000000000dead')).rejects.toMatchObject({ status: 404 });
+    expect((await me.ask('show', loaded)).archived).toEqual([]);
+  });
+
+  it('an added release is put away with its own hidden mark, not the archive', async () => {
+    const s = await setup();
+    const r = await s.release();
+    const me = s.listener();
+    await me.ask('add', r.id);
+    const put = await me.ask('hide', r.id);
+    expect(put.albums[0]).toMatchObject({ id: r.id, hidden: true });
+    expect(put.archived).toEqual([]);
   });
 });
