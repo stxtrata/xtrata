@@ -29,7 +29,9 @@ async def handler(route):
     else: await route.fulfill(status=200,headers=h,body=data)
 async def start(p,cfg='{}',fail=False):
     b=await p.chromium.launch(headless=True,**({'executable_path':os.environ['CHROME']} if os.environ.get('CHROME') else {'channel':'chrome'}),args=ARGS)
-    ctx=await b.new_context(viewport={'width':1280,'height':800}); page=await ctx.new_page(); errs=[]
+    # IPHONE=1: the same checks with an iPhone browser name, so the radio decodes its songs into Web Audio buffers
+    ua={'user_agent':'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'} if os.environ.get('IPHONE') else {}
+    ctx=await b.new_context(viewport={'width':1280,'height':800},**ua); page=await ctx.new_page(); errs=[]
     page.on('pageerror',lambda e: errs.append(str(e)))
     await page.add_init_script('window.XTRATA_SHOP_CONFIG='+cfg)
     if fail: await page.route('https://xtrata.xyz/**',lambda r: r.abort())
@@ -47,6 +49,7 @@ async def main():
         # shop radio: four positional speakers, artist-by-artist mix of openings, ducks under a listening station
         await page.wait_for_function("__QA.state().radio.state==='playing'&&__QA.state().radio.time>.5&&!__QA.state().radio.paused",timeout=60000); r1=(await E(S))['radio']; hud=await page.inner_text('#brand'); btn=await page.inner_text('#bRadio')
         gains=await E("(async()=>{const a=__QA.app,ctx=a.playback.ctx(),l=ctx.listener;__QA.setAuto(true);__QA.teleport(-7,-4.6,0,0);await new Promise(r=>setTimeout(r,400));const p1=[l.positionX.value,l.positionZ.value];__QA.teleport(7,4.6,0,0);await new Promise(r=>setTimeout(r,400));return {p1,p2:[l.positionX.value,l.positionZ.value],state:ctx.state}})()")
+        ok('radio decks: %s'%('decoded buffers on iPhone' if os.environ.get('IPHONE') else '<audio> elements elsewhere'),r1.get('decks')==('buffer' if os.environ.get('IPHONE') else 'element'),r1.get('decks'))
         ok('shop radio plays through 4 positional speakers; the listener moves with you',r1['speakers']==4 and r1['on'] and r1['now'] and 'Shop radio' in hud and 'On' in btn and gains['state']=='running' and abs(gains['p1'][0]+7)<.3 and abs(gains['p2'][0]-7)<.3,(r1,gains,hud))
         await page.wait_for_function("(id)=>__QA.state().radio.now.id!==id&&!__QA.state().radio.paused",arg=r1['now']['id'],timeout=90000); r2=(await E(S))['radio']
         ok('radio moves on through the mix, artist by artist',r2['now']['id']!=r1['now']['id'] and r2['artists'][0]==r2['artists'][1],(r1['now'],r2['now'],r2['artists']))
