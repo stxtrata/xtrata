@@ -618,6 +618,8 @@ function start(root: HTMLElement) {
   const playIn = (songId?: number) => { if (songId) (window as any).XtrataRadio?.playToken?.(songId); };
   const rack = createRack({
     albums: rackAlbums,
+    songArt: (id) => thumb(String(id)) || peek(String(id)) || '',
+    now: () => { const st = (window as any).XtrataRadio?.getState?.(); const id = Number(st?.nowPlaying?.tokenId); return { id: Number.isSafeInteger(id) ? id : null, playing: !!st?.playing }; },
     art: (a) => {
       const p = albumById.get(a.key.startsWith('s:') ? a.key : a.id);
       const first = p ? listedTracks(p)[0]?.id : undefined;
@@ -2070,12 +2072,16 @@ function start(root: HTMLElement) {
   // Song titles and artists from the radio itself, for history and messages.
   const titles = new Map<number, { title?: string; artist?: string }>();
   let previewSounding = false;
+  let rackMark = '';
   const watchRadio = () => {
     const api = (window as any).XtrataRadio;
     if (!api?.subscribe) return false;
     api.subscribe((st: any) => {
       const np = st?.nowPlaying;
       if (np && Number.isSafeInteger(Number(np.tokenId))) titles.set(Number(np.tokenId), { title: np.title || undefined, artist: np.artist || undefined });
+      // The rack marks the song playing and spins the disc: tell it when that changes.
+      const rackNow = `${np?.tokenId ?? ''}|${!!st?.playing}`;
+      if (rackNow !== rackMark) { rackMark = rackNow; rack.render(); }
       syncFind();
       if (introOn) { const mark = `${np?.tokenId ?? ''}|${!!st?.playing}`; if (mark !== introMark) { introMark = mark; render(ppp.snapshot()); } }
       if (previewLive(preview)) {

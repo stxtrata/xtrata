@@ -1,18 +1,20 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { albumHue, createRack, type RackAlbum } from '../rack';
+import { albumHue, barcode, bookletColumns, createRack, type RackAlbum } from '../rack';
 
 const album = (o: Partial<RackAlbum> & { key: string }): RackAlbum => ({
   id: o.key.replace(/\W/g, '').padEnd(16, '0').slice(0, 16), title: 'Ordinals', by: 'Audionals', format: 'cd',
   songs: [{ id: 315, title: 'Entertainment' }, { id: 319, title: 'Russian Rampage' }], removable: false, archived: false, playing: false, ...o
 });
 
-function setup(list: RackAlbum[]) {
+function setup(list: RackAlbum[], now = { id: null as number | null, playing: false }) {
   const calls: string[] = [];
   let albums = list;
   const rack = createRack({
     albums: () => albums,
     art: () => '',
+    songArt: (id) => (id === 319 ? 'data:image/png;base64,QQ==' : ''),
+    now: () => now,
     play: (a, id) => calls.push(`play ${a.key}${id ? ' ' + id : ''}`),
     stop: (a) => calls.push(`stop ${a.key}`),
     archive: (a, away) => { calls.push(`${away ? 'away' : 'back'} ${a.key}`); albums = albums.map((x) => (x.key === a.key ? { ...x, archived: away } : x)); },
@@ -37,26 +39,70 @@ describe('the rack', () => {
     expect([...t.root().querySelectorAll('.rk-lab')].map((l) => l.textContent)).toEqual(['CDs · 1', 'Vinyl · 1']);
   });
 
-  it('a tap takes an album out; turning it over shows its songs, a song plays that song, and Play album plays it all', () => {
+  it('a CD comes out closed; it opens to its booklet and disc, turns over to its rear insert, and every song plays', () => {
+    const mm = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: false, media: q })) as never; // a phone
     const t = setup([album({ key: 'f:a' })]);
     t.tap('.rk-sp');
-    expect(t.root().querySelector('.rk-out')).not.toBeNull();
+    const box = () => t.root().querySelector('.rk-out') as HTMLElement;
+    expect(box().dataset.view).toBe('front');
     expect(t.root().querySelector('.rk-sp')!.getAttribute('aria-expanded')).toBe('true');
+    (t.root().querySelector('.rk-lid-out') as HTMLElement).click(); // a tap on the cover opens the case
+    expect(box().dataset.view).toBe('open');
+    expect(box().dataset.part).toBe('book'); // a phone: the booklet first (the wide screen opens to both)
+    const tiles = [...t.root().querySelectorAll('.rk-tile')];
+    expect(tiles.map((x) => x.querySelector('.rk-tile-t')!.textContent)).toEqual(['01 · Entertainment', '02 · Russian Rampage']);
+    expect(tiles[0].querySelector('.rk-tile-no')!.textContent).toBe('01');        // no art of its own: its number over the cover
+    expect(tiles[1].querySelector('.rk-tile-no')).toBeNull();                       // its own artwork
+    (tiles[1] as HTMLElement).click();
+    t.tap('.rk-part', 'Disc');
+    expect(box().dataset.part).toBe('disc');
+    (t.root().querySelector('.rk-cdisc') as HTMLElement).click();                // the disc plays the album
+    t.tap('.rk-btn', 'Close case');
     t.tap('.rk-btn', 'Turn over');
-    expect(t.root().querySelector('.rk-card')!.classList.contains('is-back')).toBe(true);
-    expect([...t.root().querySelectorAll('.rk-song')].map((s) => s.textContent)).toEqual(['01Entertainment▶', '02Russian Rampage▶']);
-    t.tap('.rk-song', 'Play Russian Rampage');
+    expect(box().dataset.view).toBe('back');
+    expect([...t.root().querySelectorAll('.rk-cd-rear .rk-song')].map((x) => x.textContent)).toEqual(['01Entertainment#315', '02Russian Rampage#319']);
+    expect(t.root().querySelectorAll('.rk-bars i').length).toBe(34);
+    (t.root().querySelector('.rk-cd-rear .rk-song') as HTMLElement).click();
     t.tap('.rk-play');
-    expect(t.calls).toEqual(['play f:a 319', 'play f:a']);
+    expect(t.calls).toEqual(['play f:a 319', 'play f:a', 'play f:a 315', 'play f:a']);
     t.tap('.rk-sp'); // a second tap puts it back
     expect(t.root().querySelector('.rk-out')).toBeNull();
+    window.matchMedia = mm;
   });
 
-  it('an edition copy shows its number on the sleeve', () => {
+  it('marks the song playing and spins the disc while its album plays, without redrawing', () => {
+    const now = { id: 319 as number | null, playing: true };
+    const t = setup([album({ key: 'f:a', playing: true })], now);
+    t.tap('.rk-sp');
+    t.tap('.rk-btn', 'Open case');
+    const tile = t.root().querySelector('.rk-tile[data-song="319"]')!;
+    expect(tile.classList.contains('is-now')).toBe(true);
+    expect(t.root().querySelector('.rk-cdisc')!.classList.contains('is-spin')).toBe(true);
+    now.id = 315; now.playing = false;
+    t.root();
+    expect(t.root().querySelector('.rk-tile[data-song="319"]')).toBe(tile); // the same booklet, updated in place
+    expect(tile.classList.contains('is-now')).toBe(false);
+    expect(t.root().querySelector('.rk-tile[data-song="315"]')!.classList.contains('is-now')).toBe(true);
+    expect(t.root().querySelector('.rk-cdisc')!.classList.contains('is-spin')).toBe(false);
+    t.tap('.rk-btn', 'Back to the radio');
+    expect(t.calls).toEqual(['stop f:a']);
+  });
+
+  it('a record comes out of its sleeve, plays from the record, and the sleeve turns over to its songs', () => {
     const t = setup([album({ key: 'r:b', format: 'vinyl', copy: 'No. 2 of 50' })]);
     t.tap('.rk-lp');
+    const box = () => t.root().querySelector('.rk-out') as HTMLElement;
     expect(t.root().querySelector('.rk-sticker')!.textContent).toBe('No. 2 of 50 · Vinyl');
-    expect(t.root().querySelector('.rk-disc')).not.toBeNull();
+    t.tap('.rk-btn', 'Take record out');
+    expect(box().dataset.view).toBe('out');
+    (t.root().querySelector('.rk-rec') as HTMLElement).click();
+    t.tap('.rk-btn', 'Record back in');
+    expect(box().dataset.view).toBe('front');
+    t.tap('.rk-btn', 'Turn over');
+    expect(box().dataset.view).toBe('back');
+    expect(t.root().querySelector('.rk-jk-back .rk-rear-b')!.textContent).toBe('Audionals · 2 songs · No. 2 of 50');
+    expect(t.calls).toEqual(['play r:b']);
   });
 
   it('put away takes it off the rack into Archived, where it comes back; only an added album can be removed', () => {
@@ -77,12 +123,20 @@ describe('the rack', () => {
     expect(t.root().querySelectorAll('.rk-sp')).toHaveLength(1);
   });
 
-  it('redraws only when something shown changes, so an album being turned over is never reset', () => {
+  it('redraws only when something shown changes, so an album being opened or turned is never reset', () => {
     const t = setup([album({ key: 'f:a' })]);
     t.tap('.rk-sp');
-    const card = t.root().querySelector('.rk-card');
+    const kase = t.root().querySelector('.rk-case');
+    t.tap('.rk-btn', 'Open case');
     t.root(); t.root();
-    expect(t.root().querySelector('.rk-card')).toBe(card);
+    expect(t.root().querySelector('.rk-case')).toBe(kase);
+    expect(t.root().querySelector('.rk-out')!.classList.contains('is-enter')).toBe(true); // it slid in once
+  });
+
+  it('lays the booklet out like the shop, and a barcode is always the same for an album', () => {
+    expect([1, 2, 4, 5, 9, 10, 16].map(bookletColumns)).toEqual([1, 2, 2, 3, 3, 4, 4]);
+    expect(barcode('0123456789abcdef')).toEqual(barcode('0123456789abcdef'));
+    expect(barcode('0123456789abcdef')).not.toEqual(barcode('fedcba9876543210'));
   });
 
   it('an album with no artwork yet always gets the same colour', () => { expect(albumHue('0123456789abcdef')).toBe(albumHue('0123456789abcdef')); });
