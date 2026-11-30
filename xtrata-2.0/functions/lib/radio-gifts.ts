@@ -150,6 +150,16 @@ export interface GiftChain {
   inbound(address: string): Promise<(ChainTransfer & { txid: string })[]>;
   /** Who holds a song (an inscription of the radio's core contract); null when no one does. Throws when the chain cannot say. */
   ownerOf(tokenId: number): Promise<string | null>;
+  /** A contract-call payment (send-many) by txid: who paid and each leg; null when the chain does not know it (yet). */
+  splitPayment?(txid: string): Promise<SplitPayment | null>;
+  /** Contract-call payments involving an address (the mempool, then the newest page), for a payment whose txid was lost. */
+  splitPaymentsTo?(address: string): Promise<(SplitPayment & { txid: string })[]>;
+}
+/** One send-many contract call, as read from the chain (claude/album-onboarding-sales-plan.md). */
+export interface SplitPayment {
+  status: ChainTransfer['status'];
+  sender: string; contract: string; fn: string;
+  legs: { to: string; ustx: bigint; memo: string }[];
 }
 
 /** The core contract the radio's songs live on. */
@@ -159,6 +169,21 @@ const HIRO = 'https://api.mainnet.hiro.so';
 const memoText = (hex: unknown) => {
   if (typeof hex !== 'string') return '';
   try { return new TextDecoder().decode(hexToBytes(hex.replace(/^0x/, ''))).replace(/\0+$/, '').trim(); } catch { return ''; }
+};
+const txStatus = (tx: any): ChainTransfer['status'] => {
+  const s = String(tx.tx_status);
+  return s === 'success' && tx.canonical !== false && !tx.is_unanchored ? 'success' : s === 'pending' || s === 'success' ? 'pending' : s.startsWith('dropped') ? 'dropped' : 'aborted';
+};
+/** A contract call's legs, from its first argument: a list of { to, ustx, memo }. Anything else: no legs. */
+export const parseSplit = (tx: any): SplitPayment & { txid: string } => {
+  let legs: SplitPayment['legs'] = [];
+  try {
+    const list = cvToJSON(hexToCV(String(tx.contract_call.function_args?.[0]?.hex ?? '')));
+    legs = (Array.isArray(list?.value) ? list.value : []).map((leg: any) => ({
+      to: String(leg?.value?.to?.value ?? ''), ustx: BigInt(String(leg?.value?.ustx?.value ?? '0')), memo: memoText(leg?.value?.memo?.value)
+    }));
+  } catch { legs = []; }
+  return { txid: String(tx.tx_id), status: txStatus(tx), sender: String(tx.sender_address), contract: String(tx.contract_call?.contract_id ?? ''), fn: String(tx.contract_call?.function_name ?? ''), legs };
 };
 const parseTransfer = (tx: any): ChainTransfer & { txid: string } => {
   const s = String(tx.tx_status);
@@ -247,6 +272,22 @@ export function hiroGiftChain(env: GiftEnv): GiftChain {
       ]);
       if (pages.some((p) => !Array.isArray(p.results))) throw new GiftError('Could not read the treasury right now.', 503);
       return pages.flatMap((p) => p.results as any[]).filter((tx) => tx?.tx_type === 'token_transfer' && tx.token_transfer?.recipient_address === address).map(parseTransfer);
+    },
+    async splitPayment(txid) {
+      const r = await fetchHiro(`/extended/v1/tx/${txid}`);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new GiftError('Could not check the transaction right now.', 503);
+      const tx = await r.json() as any;
+      if (tx.tx_type !== 'contract_call' || !tx.contract_call) throw new GiftError('That transaction is not a contract call.', 400);
+      return parseSplit(tx);
+    },
+    async splitPaymentsTo(address) {
+      const pages = await Promise.all([
+        read<{ results?: unknown }>(`/extended/v1/address/${address}/mempool?limit=50`),
+        read<{ results?: unknown }>(`/extended/v1/address/${address}/transactions?limit=50`)
+      ]);
+      if (pages.some((p) => !Array.isArray(p.results))) throw new GiftError('Could not read that wallet right now.', 503);
+      return pages.flatMap((p) => p.results as any[]).filter((tx) => tx?.tx_type === 'contract_call' && tx.contract_call).map(parseSplit);
     },
     async ownerOf(tokenId) {
       const [address, name] = SONG_CONTRACT.split('.');

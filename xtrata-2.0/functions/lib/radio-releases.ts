@@ -14,7 +14,8 @@
  */
 import { queryAll, run } from './db';
 import { applyHiroApiKey, getHiroApiKeys, isTransientHiroStatus, shouldRetryWithNextHiroKey } from './hiro-keys';
-import { catalogueSongs, ensureGiftTables, GiftError, giftsConfig, playerView, storePlayer, type ChainTransfer, type GiftChain, type GiftDeps, type GiftEnv } from './radio-gifts';
+import { catalogueSongs, ensureGiftTables, GiftError, giftsConfig, playerView, storePlayer, type ChainTransfer, type GiftChain, type GiftDeps, type GiftEnv, type SplitPayment } from './radio-gifts';
+import { checkSlotBinding, ensureSlotTable, type SlotSubmission } from './radio-listening-wallet';
 import {
   contentHash, editionLabel, editionName, FORMAT_NAME, playsFor, titleKey, validateContent, validateDraft, validateTerms, verifyContentSignature, verifyTermsSignature,
   type EditionContent, type EditionDraft, type EditionStatus, type TermsRequest
@@ -23,7 +24,7 @@ import { kindOf } from '../../src/lib/music-releases/kind';
 import { isMainnetStandardAddress } from '../../src/lib/listening-wallet/link';
 import { isPlayerId, validatePlayer, type PlayerDefinition, type PlayerView } from '../../src/lib/listening-wallet/gift-players';
 import {
-  isOrderId, orderMemo, releaseDigest, SHELF_MAX, stxText, validatePriceRequest, validateReleaseRequest, validateShelfRequest, verifyPriceSignature, verifyReleaseSignature, verifyShelfSignature,
+  isOrderId, orderMemo, playsMemo, releaseDigest, SEND_MANY, SHELF_MAX, stxText, validatePriceRequest, validateReleaseRequest, validateShelfRequest, verifyPriceSignature, verifyReleaseSignature, verifyShelfSignature,
   type OrderView, type PriceRequest, type ReleaseRequest, type ShelfRequest
 } from '../../src/lib/music-releases/release';
 
@@ -99,6 +100,9 @@ export async function ensureReleaseTables(env: ReleaseEnv) {
   await run(env, 'CREATE UNIQUE INDEX IF NOT EXISTS radio_release_orders_number ON radio_release_orders(release, number) WHERE number IS NOT NULL');
   // Plays included (claude/album-onboarding-sales-plan.md): microSTX of each copy's price that funds the buyer's plays of it.
   await addColumn(env, 'radio_releases', 'plays_share INTEGER NOT NULL DEFAULT 0');
+  // An order for an edition with plays included: the plays share, and the buyer's album wallet it goes to (its address,
+  // its number, and the passkey's signed proof that it is theirs, kept to bind it once paid).
+  for (const column of ['plays INTEGER NOT NULL DEFAULT 0', 'plays_to TEXT', 'plays_slot INTEGER', 'plays_binding TEXT']) await addColumn(env, 'radio_release_orders', column);
   // The rack (claude/radio-album-rack-plan.md): albums a player has put away that are not on its release shelf (the
   // albums every player comes loaded with, and the albums in its numbered wallets). Still the player's: shown again on request.
   await run(env, 'CREATE TABLE IF NOT EXISTS radio_rack_archive(player TEXT NOT NULL, album TEXT NOT NULL, archived_at INTEGER NOT NULL, PRIMARY KEY(player, album))');
@@ -303,7 +307,7 @@ export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; 
       const onShelf = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_release_shelf WHERE player=? AND release=? AND removed_at IS NULL', [req.player, req.release]);
       // A copy this player already has (paid, or claimed free) comes back for nothing. Otherwise it is a new copy of the run.
       if (order?.status !== 'paid' && !Number(onShelf?.n)) {
-        const pay = await editionOrder(env, r, req.player, price, order, now, chain);
+        const pay = await editionOrder(env, r, req.player, price, order, now, chain, (body as { fund?: SlotSubmission }).fund);
         if (pay) return { albums: await shelfOf(env, req.player), archived: await archivedOf(env, req.player), pay };
       }
     } else if (price > 0n) {
@@ -339,11 +343,16 @@ export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; 
 }
 
 // ---------------------------------------------------------------- selling a release (stage 3)
-type OrderRow = { id: string; release: string; player: string; artist: string; price: number; status: 'pending' | 'paid' | 'flagged'; txid: string | null; created_at: number; paid_at: number | null; number?: number | null; reserved_until?: number | null; seen_at?: number | null };
+type OrderRow = { id: string; release: string; player: string; artist: string; price: number; status: 'pending' | 'paid' | 'flagged'; txid: string | null; created_at: number; paid_at: number | null; number?: number | null; reserved_until?: number | null; seen_at?: number | null;
+  plays?: number | null; plays_to?: string | null; plays_slot?: number | null; plays_binding?: string | null };
 const orderView = (o: OrderRow): OrderView => ({
   order: o.id, release: o.release, to: o.artist, amount: String(BigInt(o.price)), memo: orderMemo(o.id),
   status: o.status === 'paid' ? 'paid' : o.status === 'flagged' ? 'flagged' : o.txid ? 'confirming' : 'pending',
-  ...(o.number ? { number: Number(o.number) } : {}), ...(o.reserved_until ? { reservedUntil: Number(o.reserved_until) } : {})
+  ...(o.number ? { number: Number(o.number) } : {}), ...(o.reserved_until ? { reservedUntil: Number(o.reserved_until) } : {}),
+  ...(Number(o.plays) > 0 && o.plays_to ? { split: {
+    contract: SEND_MANY, artist: o.artist, artistAmount: String(BigInt(o.price) - BigInt(o.plays!)), playsTo: o.plays_to, plays: String(BigInt(o.plays!)),
+    playsMemo: playsMemo(o.id), slot: Number(o.plays_slot)
+  } } : {})
 });
 const newOrderId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -394,7 +403,7 @@ export async function orderStatus(env: ReleaseEnv, id: unknown): Promise<OrderVi
  * Only a CONFIRMED match puts the album in the player (in one transaction with marking the order paid). A paid order
  * stays paid whatever happens to the price or to sales afterwards.
  */
-export async function orderPaid(env: ReleaseEnv, body: { order?: unknown; txid?: unknown }, chain: Pick<GiftChain, 'transfer' | 'inbound'>, now: number): Promise<OrderView> {
+export async function orderPaid(env: ReleaseEnv, body: { order?: unknown; txid?: unknown }, chain: Pick<GiftChain, 'transfer' | 'inbound' | 'splitPayment' | 'splitPaymentsTo'>, now: number): Promise<OrderView> {
   requireOn(env);
   if (!isOrderId(body?.order)) throw new GiftError('Unknown order.', 404);
   let txid: string | null = null;
@@ -406,6 +415,7 @@ export async function orderPaid(env: ReleaseEnv, body: { order?: unknown; txid?:
   const o = await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [body.order]);
   if (!o) throw new GiftError('Unknown order.', 404);
   if (o.status === 'paid' || o.status === 'flagged') return orderView(o);
+  if (Number(o.plays) > 0 && o.plays_to) return splitPaid(env, o, txid, chain, now);
   const memo = orderMemo(o.id);
   const matches = (t: ChainTransfer) => t.recipient === o.artist && t.memo === memo && t.amount >= BigInt(o.price);
   let t: (ChainTransfer & { txid: string }) | null = null;
@@ -431,6 +441,66 @@ export async function orderPaid(env: ReleaseEnv, body: { order?: unknown; txid?:
       ON CONFLICT(player, release) DO UPDATE SET hidden=0, added_at=CASE WHEN removed_at IS NULL THEN added_at ELSE excluded.added_at END, removed_at=NULL`).bind(o.player, o.release, now)
   ]);
   return orderView({ ...o, status: 'paid', txid: t.txid });
+}
+
+/**
+ * A copy with plays included is paid by ONE send-many call (claude/album-onboarding-sales-plan.md): exactly two legs,
+ * the artist's share to the artist with the order's memo, and the plays share to the album wallet fixed on the order
+ * with its own memo. The contract makes both transfers or neither, so a successful call is the whole payment.
+ */
+export function splitMatches(o: Pick<OrderRow, 'id' | 'artist' | 'price' | 'plays' | 'plays_to'>, p: SplitPayment): boolean {
+  if (p.contract !== SEND_MANY || p.fn !== 'send-many' || p.legs.length !== 2) return false;
+  const [a, b] = p.legs, plays = BigInt(o.plays ?? 0);
+  return a.to === o.artist && a.ustx === BigInt(o.price) - plays && a.memo === orderMemo(o.id)
+    && b.to === o.plays_to && b.ustx === plays && b.memo === playsMemo(o.id);
+}
+
+async function splitPaid(env: ReleaseEnv, o: OrderRow, txid: string | null, chain: Pick<GiftChain, 'splitPayment' | 'splitPaymentsTo'>, now: number): Promise<OrderView> {
+  if (!chain.splitPayment || !chain.splitPaymentsTo) throw new GiftError('The payment could not be looked up right now. Nothing is lost: try again shortly.', 503);
+  let p: (SplitPayment & { txid: string }) | null = null;
+  const known = txid ?? o.txid;
+  try {
+    if (known) { const x = await chain.splitPayment(known); p = x ? { ...x, txid: known } : null; }
+    // A payment whose txid never reached us: the album wallet is brand new, so its own history is short.
+    else p = (await chain.splitPaymentsTo(o.plays_to!)).find((x) => splitMatches(o, x) && (x.status === 'success' || x.status === 'pending')) ?? null;
+  } catch (e) {
+    if (e instanceof GiftError && e.status === 400) throw new GiftError('That transaction does not pay this order.', 400);
+    throw new GiftError('The payment could not be looked up right now. Nothing is lost: try again shortly.', 503);
+  }
+  if (!p) return orderView(o);
+  if (!splitMatches(o, p)) throw new GiftError(`That transaction does not pay this order (it needs one payment of ${stxText(BigInt(o.price))} STX: ${stxText(BigInt(o.price) - BigInt(o.plays ?? 0))} to the artist and ${stxText(BigInt(o.plays ?? 0))} into your album wallet).`, 400);
+  if (p.status === 'aborted' || p.status === 'dropped') {
+    await run(env, "UPDATE radio_release_orders SET txid=NULL WHERE id=? AND status='pending' AND txid=?", [o.id, p.txid]);
+    throw new GiftError('That payment did not go through. Nothing was taken; try again.', 400);
+  }
+  if (o.txid !== p.txid) await run(env, "UPDATE radio_release_orders SET txid=?, seen_at=COALESCE(seen_at, ?) WHERE id=? AND status='pending'", [p.txid, now, o.id]);
+  if (p.status === 'pending') return orderView({ ...o, txid: p.txid });
+  const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE id=?', [o.release]);
+  if (!r?.edition) throw new GiftError('That edition was not found.', 404);
+  const done = await confirmEditionOrder(env, r, { ...o, txid: p.txid, seen_at: o.seen_at ?? now }, now);
+  // Paid and numbered: its album wallet now holds the album, in the buyer's player, like a copy sent with plays.
+  if (done.status === 'paid') await albumArrived(env, r, o, p, now);
+  return done;
+}
+
+/**
+ * The bought copy's album wallet joins the buyer's player: bound to their passkey (credit and returns follow it) and
+ * listed with their albums as a numbered wallet that plays only this album (radio_gifts, source 'sale'; the plays came
+ * from the buyer, so whatever is left over returns to whoever paid). Written once; repeating it changes nothing.
+ */
+async function albumArrived(env: ReleaseEnv, r: ReleaseRow, o: OrderRow, p: SplitPayment & { txid: string }, now: number) {
+  const b = JSON.parse(o.plays_binding ?? 'null') as (SlotSubmission & { root: string; slot: number; address: string }) | null;
+  if (!b) return;
+  await ensureSlotTable(env);
+  const content = JSON.parse(r.edition!) as EditionContent;
+  const db = (env as any).DB;
+  await db.batch([
+    db.prepare(`INSERT OR IGNORE INTO radio_listening_slots(address, root, slot, issued, root_signature, slot_signature, created_at) VALUES(?, ?, ?, ?, ?, ?, ?)`)
+      .bind(b.address, b.root, b.slot, b.issued, b.rootSignature, b.slotSignature, now),
+    db.prepare(`INSERT OR IGNORE INTO radio_gifts(id, code_hash, amount, source, gifter, label, status, created_at, expires_at, claimed_by, claim_txid, claimed_at, updated_at, player_id, root, slot)
+      VALUES(?, ?, ?, 'sale', ?, ?, 'claimed', ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(`sale-${o.id}`, `sale:${o.id}`, Number(o.plays), p.sender, editionLabel(content).slice(0, 80), now, now, b.address, p.txid, now, now, r.id, b.root, b.slot)
+  ]);
 }
 
 // ---------------------------------------------------------------- editions (claude/editions-design.md)
@@ -585,13 +655,36 @@ async function stillHeld(env: ReleaseEnv, r: ReleaseRow, chain: Pick<GiftChain, 
  * place for 30 minutes while it is paid. Refused when the edition is not on sale, its maker no longer holds the songs,
  * or every copy is sold or held by an order. Returns the order to pay, or null when the copy was claimed free.
  */
-async function editionOrder(env: ReleaseEnv, r: ReleaseRow, player: string, price: bigint, existing: OrderRow | null, now: number, chain?: Pick<GiftChain, 'ownerOf'>): Promise<OrderView | null> {
+/**
+ * The buyer's album wallet for a copy with plays included: a numbered wallet of their passkey (both keys signed the
+ * proof), not used by anything yet. Its number and address are fixed on the order, so the payment's second leg can only
+ * ever be checked against that wallet.
+ */
+async function albumWallet(env: ReleaseEnv, player: string, fund: SlotSubmission | undefined, now: number) {
+  if (!fund) throw new GiftError('This edition comes with plays: your player needs a wallet for it. Unlock your player and try again.', 400);
+  let b: ReturnType<typeof checkSlotBinding>;
+  try { b = checkSlotBinding(fund, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
+  if (b.root !== player) throw new GiftError('That wallet is not one of your player\'s.', 400);
+  await ensureSlotTable(env);
+  const gifted = await one<{ id: string }>(env, "SELECT id FROM radio_gifts WHERE claimed_by=? OR (root=? AND slot=?) LIMIT 1", [b.address, b.root, b.slot]);
+  const ordered = await one<{ id: string }>(env, "SELECT id FROM radio_release_orders WHERE plays_to=? OR (player=? AND plays_slot=?) LIMIT 1", [b.address, player, b.slot]);
+  if (gifted || ordered) throw new GiftError('That wallet number was just taken. Trying the next one…', 409);
+  return { slot: b.slot, address: b.address, binding: JSON.stringify({ ...b, rootSignature: fund.rootSignature, slotSignature: fund.slotSignature }) };
+}
+
+async function editionOrder(env: ReleaseEnv, r: ReleaseRow, player: string, price: bigint, existing: OrderRow | null, now: number, chain?: Pick<GiftChain, 'ownerOf'>, fund?: SlotSubmission): Promise<OrderView | null> {
   if (r.status === 'ended') throw new GiftError(r.ended_reason === 'sold-out' ? 'This edition is sold out.' : 'This edition has ended.', 409);
   if (r.status === 'paused') throw new GiftError('Sales of this edition are paused right now.', 409);
-  // Plays included is bought with one payment that also funds the buyer's player: until that is built, not this way.
-  if (Number(r.plays_share) > 0) throw new GiftError('This edition comes with plays included. Buying it opens soon.', 409);
+  // Plays included: bought with one payment that also funds a new album wallet in the buyer's player.
+  const plays = BigInt(r.plays_share ?? 0);
+  if (plays > 0n && !playsSalesEnabled(env)) throw new GiftError('This edition comes with plays included. Buying it opens soon.', 409);
+  // A copy with plays needs its album wallet on the order (an order made before it had one gets it now).
+  const wallet = plays > 0n && !(existing?.plays_to) ? await albumWallet(env, player, fund, now) : null;
   if (existing && (existing.txid || Number(existing.reserved_until) > now)) {
-    if (!existing.txid && BigInt(existing.price) !== price) await run(env, "UPDATE radio_release_orders SET price=? WHERE id=? AND status='pending' AND txid IS NULL", [Number(price), existing.id]);
+    // Not paid yet: it follows the price and plays share; an order with a payment on its way keeps what it was.
+    if (!existing.txid && (BigInt(existing.price) !== price || BigInt(existing.plays ?? 0) !== plays || wallet))
+      await run(env, "UPDATE radio_release_orders SET price=?, plays=?, plays_to=COALESCE(?, plays_to), plays_slot=COALESCE(?, plays_slot), plays_binding=COALESCE(?, plays_binding) WHERE id=? AND status='pending' AND txid IS NULL",
+        [Number(price), Number(plays), wallet?.address ?? null, wallet?.slot ?? null, wallet?.binding ?? null, existing.id]);
     return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [existing.id]))!);
   }
   if (price > 0n && !salesEnabled(env)) throw new GiftError('This edition is for sale, and sales are paused right now. Nothing was taken.', 503);
@@ -615,12 +708,13 @@ async function editionOrder(env: ReleaseEnv, r: ReleaseRow, player: string, pric
     return null;
   }
   if (existing) {
-    await run(env, "UPDATE radio_release_orders SET price=?, reserved_until=?, artist=? WHERE id=? AND status='pending' AND txid IS NULL", [Number(price), now + RESERVE_MS, r.artist, existing.id]);
+    await run(env, "UPDATE radio_release_orders SET price=?, reserved_until=?, artist=?, plays=?, plays_to=COALESCE(?, plays_to), plays_slot=COALESCE(?, plays_slot), plays_binding=COALESCE(?, plays_binding) WHERE id=? AND status='pending' AND txid IS NULL",
+      [Number(price), now + RESERVE_MS, r.artist, Number(plays), wallet?.address ?? null, wallet?.slot ?? null, wallet?.binding ?? null, existing.id]);
     return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [existing.id]))!);
   }
   const id = newOrderId();
-  await run(env, "INSERT OR IGNORE INTO radio_release_orders(id, release, player, artist, price, status, created_at, reserved_until) VALUES(?, ?, ?, ?, ?, 'pending', ?, ?)",
-    [id, r.id, player, r.artist, Number(price), now, now + RESERVE_MS]);
+  await run(env, "INSERT OR IGNORE INTO radio_release_orders(id, release, player, artist, price, status, created_at, reserved_until, plays, plays_to, plays_slot, plays_binding) VALUES(?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)",
+    [id, r.id, player, r.artist, Number(price), now, now + RESERVE_MS, Number(plays), wallet?.address ?? null, wallet?.slot ?? null, wallet?.binding ?? null]);
   return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE release=? AND player=?', [r.id, player]))!);
 }
 

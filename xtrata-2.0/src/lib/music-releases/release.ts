@@ -14,7 +14,7 @@
  */
 import {
   createMessageSignature, createStacksPrivateKey, encodeStructuredData, getAddressFromPublicKey, publicKeyFromSignatureRsv,
-  signMessageHashRsv, stringAsciiCV, TransactionVersion, tupleCV, uintCV
+  bufferCV, listCV, signMessageHashRsv, standardPrincipalCV, stringAsciiCV, TransactionVersion, tupleCV, uintCV, type ClarityValue
 } from '@stacks/transactions';
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex } from '@noble/hashes/utils';
@@ -125,6 +125,25 @@ export interface OrderView {
   order: string; release: string; to: string; amount: string; memo: string; status: 'pending' | 'confirming' | 'paid' | 'flagged';
   /** An edition's copy: its number once paid, and until when its place is held while it is paid for. */
   number?: number; reservedUntil?: number;
+  /**
+   * An edition sold with plays included (claude/album-onboarding-sales-plan.md): `amount` is paid in ONE approval to
+   * the public send-many contract, which pays the artist `artistAmount` (memo `memo`) and the buyer's new album wallet
+   * `plays` (memo `playsMemo`), both or neither. `slot` is the number of that album wallet in the buyer's player.
+   */
+  split?: SplitView;
+}
+export interface SplitView { contract: string; artist: string; artistAmount: string; playsTo: string; plays: string; playsMemo: string; slot: number }
+
+/**
+ * The public send-many contract (Stacks' bulk-transfer tool; source checked 30 Nov 2026): `send-many` takes a list of
+ * { to, ustx, memo (buff 34) } and makes every transfer or none (any failure returns an error, which undoes the lot).
+ */
+export const SEND_MANY = 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.send-many-memo';
+export const playsMemo = (id: string) => `plays ${id}`;
+/** The one argument of `send-many` for a split order: the artist's share, then the plays into the album wallet. */
+export function splitArgs(s: Pick<SplitView, 'artist' | 'artistAmount' | 'playsTo' | 'plays' | 'playsMemo'> & { memo: string }): ClarityValue[] {
+  const leg = (to: string, ustx: string, memo: string) => tupleCV({ to: standardPrincipalCV(to), ustx: uintCV(BigInt(ustx)), memo: bufferCV(new TextEncoder().encode(memo)) });
+  return [listCV([leg(s.artist, s.artistAmount, s.memo), leg(s.playsTo, s.plays, s.playsMemo)])];
 }
 /** "2", "0.5", "12.25": a price for people. */
 export const stxText = (micro: bigint | string) => { const m = BigInt(micro); const whole = m / 1_000_000n, frac = (m % 1_000_000n).toString().padStart(6, '0').replace(/0+$/, ''); return frac ? `${whole}.${frac}` : `${whole}`; };

@@ -6,7 +6,9 @@ import { StacksMainnet } from '@stacks/network';
 import { WalletBridgeClient } from '../lib/wallet/passkey/bridge/client';
 import { createWalletSessionStore } from '../lib/wallet/session';
 import { requestStructuredSignature } from '../lib/wallet/structured-sign';
-import { showStxTransfer } from '../lib/wallet/connect';
+import { showContractCall, showStxTransfer } from '../lib/wallet/connect';
+import { FungibleConditionCode, makeStandardSTXPostCondition, PostConditionMode } from '@stacks/transactions';
+import { splitArgs, type OrderView, type SplitView } from '../lib/music-releases/release';
 import { costPerPlay, HOLDER_PAYMENT, RESERVE, stx, TARGET } from '../lib/listening-wallet/policy';
 import { account, api, balance, broadcast, owner, transaction, validateSaved, verify } from '../radio-test-wallet/chain';
 import { ARRIVAL_GRACE_MS, createPppController, OUT_OF_LIKES, TOP_UP_PLAYS, type GateConfig, type Snapshot } from './controller';
@@ -177,6 +179,23 @@ function start(root: HTMLElement) {
     onFinish: (r) => resolve(r.txId || ''), onCancel: () => reject(new Error(cancelled)), onError: reject
   }));
   /**
+   * An edition with plays included (claude/album-onboarding-sales-plan.md): one approval in the connected wallet calls the
+   * public send-many contract, paying the artist their share and the buyer's new album wallet its plays, both or neither.
+   * The wallet may send exactly the order's total and nothing else (post-condition, deny mode).
+   */
+  const paySplit = (main: string, o: OrderView & { split: SplitView }) => new Promise<string>((resolve, reject) => {
+    const [contractAddress, contractName] = o.split.contract.split('.');
+    showContractCall({
+      contractAddress, contractName, functionName: 'send-many',
+      functionArgs: splitArgs({ ...o.split, memo: o.memo }),
+      postConditionMode: PostConditionMode.Deny,
+      postConditions: [makeStandardSTXPostCondition(main, FungibleConditionCode.Equal, BigInt(o.amount))],
+      network: new StacksMainnet(), stxAddress: main,
+      appDetails: { name: 'Xtrata Music · album', icon: '/favicon.svg' },
+      onFinish: (r) => resolve(r.txId || ''), onCancel: () => reject(new Error('Payment cancelled. Nothing was sent.')), onError: reject
+    });
+  });
+  /**
    * A free player waiting, on a device whose player was made BEFORE the giveaway (it was never a gift itself) and cannot
    * take this one: offer to claim it as a new, separate player. Not for a player that was a gift (one free player each),
    * not while a Stacks wallet is connected (that wallet's own player is the one shown), and only with a wallet box that
@@ -291,6 +310,9 @@ function start(root: HTMLElement) {
     sign: (main, data) => requestStructuredSignature({ ...data, network: 'mainnet', stxAddress: main }),
     signShelf: (action, release) => ppp.signShelf(action, release),
     pay: (main, recipient, amount, memo) => payStx('Xtrata Music · album', 'Payment cancelled. Nothing was sent.', main, recipient, amount, memo),
+    paySplit,
+    album: { next: async (root) => Number((await json('/radio/gift/slots?root=' + encodeURIComponent(root)))?.next), bind: (slot) => ppp.bindAlbum(slot) },
+    albumArrived: () => { shelf.invalidate(); render(ppp.snapshot()); },
     copies: (main, release) => gifts.copies(main, release, ppp.snapshot().gate?.radioUrl ?? null),
     player: () => { const s = ppp.snapshot(); const address = s.slot === 0 ? s.listening : s.root; return { address, unlocked: !!address && ['ready', 'fund', 'over', 'link'].includes(s.step) }; },
     open: (album) => openFeatured(album, true),
@@ -596,8 +618,11 @@ function start(root: HTMLElement) {
       seen.add(p.id); albumById.set(p.id, p);
       out.push({ key: 'f:' + p.id, id: p.id, title: p.title, by: p.subtitle, format: 'cd', songs: songs(p), removable: false, archived: releases.isArchived(p.id), playing: atHome && featuredOpen?.id === p.id });
     }
+    // A copy bought with plays included lives in its own album wallet (below): shown there once, with its number and format.
+    const inWallets = new Set(shelf.all().map((w) => w.player?.id).filter(Boolean));
+    const fromShelf = new Map(releases.all().map((a) => [a.id, a]));
     for (const a of releases.all()) {
-      if (seen.has(a.id)) continue;
+      if (seen.has(a.id) || inWallets.has(a.id)) continue;
       seen.add(a.id); albumById.set(a.id, a);
       const size = a.edition?.content?.size;
       out.push({
@@ -610,7 +635,12 @@ function start(root: HTMLElement) {
       const p = w.player;
       if (!p) continue;
       albumById.set('s:' + w.slot, p);
-      out.push({ key: 's:' + w.slot, id: p.id, title: p.title, by: p.subtitle, format: 'cd', songs: songs(p), removable: false, archived: releases.isArchived(p.id), playing: s.slot === w.slot });
+      const bought = fromShelf.get(p.id), size = bought?.edition?.content?.size;
+      out.push({
+        key: 's:' + w.slot, id: p.id, title: p.title, by: p.subtitle, format: bought?.edition?.content?.format === 'vinyl' ? 'vinyl' : 'cd', songs: songs(p),
+        ...(bought?.copy ? { copy: size ? `No. ${bought.copy} of ${size.toLocaleString()}` : `No. ${bought.copy}` } : {}),
+        removable: false, archived: releases.isArchived(p.id), playing: s.slot === w.slot
+      });
     }
     return out;
   };

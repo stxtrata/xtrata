@@ -84,9 +84,16 @@ Each has its own switch on the `xtrata` Pages project, and both need `RADIO_RELE
 
 - **Plays included, `RADIO_RELEASE_PLAYS_ENABLED=1`** (claude/album-onboarding-sales-plan.md; also needs sales on). An
   edition's signed sale terms may carry a plays share (`plays`, microSTX, at least 0.01 STX and less than the price): that
-  part of each copy's price goes into the buyer's player as plays of the album, the rest to the artist. Off by default:
-  until buying one in a single payment (artist share plus plays share) is built, no such terms can be signed, and an
-  edition carrying one cannot be ordered. An album wallet with no plays of its own left plays its songs from the player's
+  part of each copy's price goes into the buyer's player as plays of the album, the rest to the artist. Off by default
+  (no such terms can be signed). Buying one: the page makes a new numbered wallet of the buyer's player for the album
+  (`/radio/gift/slots` for the number, the wallet box's two-key proof `listening.bindSlot`) and sends it with the
+  shelf `add` as `fund`; the order then carries a `split` (artist, artist share, album wallet, plays share). The buyer
+  approves ONE call to the public send-many contract (`SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.send-many-memo`,
+  every transfer or none) with a post-condition of exactly the price. The server reads that call from the chain
+  (by txid, or from the album wallet's history) and accepts it only with exactly two legs: the artist's share with
+  `buy <order>` and the plays share to the order's album wallet with `plays <order>`. Once confirmed the copy is
+  numbered and the album wallet joins the buyer's player (bound to the passkey; listed with their albums as a
+  numbered wallet, `radio_gifts` source `sale`). Leftover plays return to whoever paid. An album wallet with no plays of its own left plays its songs from the player's
   main credits (wallet box `rootPlay`).
 
 Not built: paying from the player's own balance (needs a new wallet box payment action), plays bundled with a sale,
