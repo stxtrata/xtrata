@@ -16,6 +16,8 @@ export interface ShelfDeps {
   store: { get(key: string): string | null; set(key: string, value: string | null): void };
   now(): number;
   changed(): void;
+  /** Put away on the rack (rack.ts): left out of this list. */
+  archived?(albumId: string): boolean;
 }
 
 const PAGE = 12;
@@ -93,7 +95,7 @@ export function createShelf(deps: ShelfDeps) {
       return body;
     }
     const pinSet = pins(r), recent = recents(r);
-    const list = visibleAlbums(items, { query, sort, pinnedOnly, pins: pinSet, recents: recent });
+    const list = visibleAlbums(items.filter((a) => !deps.archived?.(a.player!.id)), { query, sort, pinnedOnly, pins: pinSet, recents: recent });
     if (search.value !== query) search.value = query;
     order.value = sort;
     pinOnly.textContent = pinnedOnly ? '★ Pinned only' : '☆ Pinned only';
@@ -153,5 +155,8 @@ export function createShelf(deps: ShelfDeps) {
     return best ? { slot: best.slot, title: best.player!.title } : null;
   };
 
-  return { render, invalidate, count, latest };
+  /** Every album in the listener's numbered wallets, for the rack. */
+  const all = () => items;
+
+  return { render, invalidate, count, latest, all };
 }
