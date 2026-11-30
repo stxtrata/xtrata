@@ -18,11 +18,11 @@ import {
 } from '../../lib/listening-wallet/policy';
 import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
-import { signShelfRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
+import { signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
 import { contentHash, editionLabel, playsFor, signDigest, termsDigest, validateContent, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
-  SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
+  SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
 } from '../../lib/listening-wallet/messages';
 import { LISTENING_FEATURES } from '../../lib/listening-wallet/messages';
 
@@ -60,7 +60,7 @@ export interface PasskeyPort {
 }
 
 export interface Panel {
-  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record' | 'edition';
+  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record' | 'give' | 'edition';
   title: string;
   /**
    * One or two plain lines shown above the button. When set, `lines` and `warnings` fold into a
@@ -898,10 +898,10 @@ export function createListeningEngine(deps: {
       if (balance < fee) throw new Error('Your player needs a little STX for the network fee. Add plays first.');
       await deps.ui.act({
         kind: 'send-record',
-        title: 'Send your record',
+        title: 'Send an inscription',
         lines: [
           `Send Xtrata inscription #${p!.inscription} to this address: ${recipient}`,
-          'Check every character. Once sent it belongs to that address and cannot be taken back. Your player goes back to plain.',
+          'Check every character. Once sent it belongs to that address and cannot be taken back.',
           `Network fee ${stx(fee)} STX from this player. Nothing else can move: only this one inscription.`
         ],
         confirmLabel: 'Send it'
@@ -970,6 +970,32 @@ export function createListeningEngine(deps: {
         ...(create ? { content, signature: signDigest(hash, me.privateKey) } : {}),
         terms, termsSignature: signDigest(termsDigest(terms), me.privateKey)
       };
+    }),
+
+    /**
+     * Give this player's copy of an edition to another player (claude/player-migration-plan.md). The box fills in the
+     * giving player (the passkey's own wallet) and the time, shows the FULL recipient, and signs only once the listener
+     * confirms. Structured data under the shelf domain, not a transaction: it moves no money, only who keeps the copy.
+     */
+    'listening.signGive': (params: unknown): Promise<SignGiveResult> => interact(async () => {
+      const open = requireUnlocked();
+      const me = root ?? open;
+      const p = params as SignGiveParams | undefined;
+      const request = validateGiveRequest({ release: p?.release as string, from: me.address, to: p?.to as string, issued: now() }, now());
+      const title = typeof p?.title === 'string' ? p.title.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+      const copy = Number.isSafeInteger(p?.copy) && (p!.copy as number) > 0 ? ` No. ${p!.copy}` : '';
+      await deps.ui.act({
+        kind: 'give',
+        title: 'Give your copy',
+        lines: [
+          `Give your copy${copy}${title ? ` of “${title}”` : ''} (album ${request.release}) to this player: ${request.to}`,
+          'Check every character. Once given it is that player’s copy, and it leaves this player. Only that player can give it back.',
+          'Nothing is paid and no STX moves: this only changes which player keeps the copy.'
+        ],
+        confirmLabel: 'Give it'
+      }, async () => undefined);
+      if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before it was signed. Nothing was given.');
+      return { request, signature: signGiveRequest(request, me.privateKey) };
     }),
 
     'listening.signShelf': async (params: unknown): Promise<SignShelfResult> => {

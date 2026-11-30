@@ -51,6 +51,8 @@ export type WalletMethod =
   | 'listening.signSendRecord'
   /** Sign a request about the albums this player keeps (structured data; no panel; moves nothing). */
   | 'listening.signShelf'
+  /** Give this player's copy of an edition to another player: the FULL recipient is confirmed inside the frame; moves no money. */
+  | 'listening.signGive'
   /** Sign an edition (its fixed content and first sale terms) or new sale terms, shown and confirmed inside the frame; moves nothing. */
   | 'listening.signEdition'
   /** Show the listener their backup words inside the frame; the page learns only that it was done. */
@@ -110,6 +112,7 @@ export const WALLET_METHODS: readonly WalletMethod[] = [
   'listening.signAward',
   'listening.signSendRecord',
   'listening.signShelf',
+  'listening.signGive',
   'listening.signEdition',
   'listening.approveSession',
   'listening.signPlay',

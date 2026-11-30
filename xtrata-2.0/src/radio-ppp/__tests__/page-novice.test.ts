@@ -857,3 +857,20 @@ describe('the Music Hero award walk-through', () => {
     expect(document.querySelector('#ppp .ppp-award__send')).toBeNull();
   });
 });
+
+describe('over 1 STX: back up first', () => {
+  it('a player with backup words is asked to back up (that lifts the limit), returning the extra second', async () => {
+    const root = await open({ step: 'over', balance: 1_032_100n, phrase: true, backedUp: false, giftStop: { reason: 'over', text: 'OVER 1 STX — RETURN THE EXCESS' } }, null);
+    const key = text(root.querySelector('.ppp-key'));
+    expect(key).toContain('Over 1 STX · back up your player to keep playing');
+    const first = root.querySelector('.ppp-actions button') as HTMLButtonElement;
+    expect(first.textContent).toBe('Back up my player · 24 words');
+    expect(first.className).toContain('primary');
+  });
+
+  it('an older player without backup words says why it cannot hold more', async () => {
+    const root = await open({ step: 'over', balance: 1_032_100n, phrase: false, giftStop: { reason: 'over', text: 'OVER 1 STX — RETURN THE EXCESS' } }, null);
+    expect(text(root.querySelector('.ppp-key'))).toContain('made before backup words existed');
+    expect(buttons(root)).not.toContain('Back up my player · 24 words');
+  });
+});

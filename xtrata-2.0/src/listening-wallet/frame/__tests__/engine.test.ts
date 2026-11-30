@@ -14,7 +14,7 @@ import { verifySlotSignature } from '../../../lib/listening-wallet/slots';
 import { MIN_LIKE_INTERVAL_MS, MIN_PLAY_INTERVAL_MS, TARGET } from '../../../lib/listening-wallet/policy';
 import { AWARDS_CONTRACT, LIKES_CONTRACT } from '../../../lib/listening-wallet/tx';
 import { buildRecord } from '../../../lib/music-awards/record';
-import { verifyShelfSignature } from '../../../lib/music-releases/release';
+import { verifyGiveSignature, verifyShelfSignature } from '../../../lib/music-releases/release';
 import { contentHash, termsDigest, verifyContentSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
 import { assertNoSecrets } from '../../../lib/wallet/passkey/bridge/protocol';
 import { validateSaved } from '../../../radio-test-wallet/chain';
@@ -66,7 +66,7 @@ const play = (balance = '500000', nonce = '0') => ({ core: 3, song: 1234, receip
 describe('listening wallet engine (wallet origin)', () => {
   it('creates a wallet only after two matching PRF results and stores no secrets', async () => {
     const s = setup();
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give'] });
     const r = await s.h['listening.unlock']({ mode: 'create' });
     expect(r.address).toBe(ADDRESS);
     expect(s.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
@@ -89,7 +89,7 @@ describe('listening wallet engine (wallet origin)', () => {
     const other = Uint8Array.from(PRF); other[5] ^= 0xff;
     const s = setup({ outputs: [PRF, other] });
     await expect(s.h['listening.unlock']({ mode: 'create' })).rejects.toThrow(/stable/);
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give'] });
     // No wallet, and no half-made passkey kept either: an unstable passkey is dropped, not picked up again.
     const kept = JSON.parse(s.map.get('xtrata.listening-wallet.v1') ?? '{"wallets":[]}');
     expect(kept.wallets).toEqual([]);
@@ -1178,6 +1178,33 @@ describe('the albums a player keeps (signShelf)', () => {
     const s = setup();
     await s.h['listening.unlock']({ mode: 'create' });
     for (const bad of [{ action: 'transfer', release: '0123456789abcdef' }, { action: 'add', release: 'x' }, { action: 'add' }, {}, undefined]) await expect(s.h['listening.signShelf'](bad as never)).rejects.toThrow();
+  });
+});
+
+describe('giving a copy on (signGive)', () => {
+  const TO = 'SP16538G41XMAGHYB0JZAP29R7YBSKDR569QP1SMF';
+  const opened = async (opts: Parameters<typeof setup>[0] = {}) => { const s = setup(opts); await s.h['listening.unlock']({ mode: 'create' }); return s; };
+
+  it('shows the full recipient in a panel, then signs as the player itself, naming itself and the time', async () => {
+    const s = await opened();
+    await s.h['listening.openSlot']({ slot: 1 }); // an album is open: the copy is still the player's own
+    const r = await s.h['listening.signGive']({ release: '0123456789abcdef', to: TO, title: 'Test   Pressing', copy: 1, from: 'SP2CDR1G2FSWB09PC5E258JPJ8HSQ0BZW8DQVMAA' } as never);
+    expect(r.request).toEqual({ release: '0123456789abcdef', from: ADDRESS, to: TO, issued: s.now() });
+    expect(verifyGiveSignature(r.request, r.signature)).toBe(true);
+    assertNoSecrets(r);
+    const panel = s.panels.at(-1)!;
+    expect(panel.kind).toBe('give');
+    expect(panel.lines[0]).toBe(`Give your copy No. 1 of “Test Pressing” (album 0123456789abcdef) to this player: ${TO}`);
+    expect(panel.lines.join(' ')).toContain('no STX moves');
+  });
+  it('refuses a bad album or recipient before asking, and signs nothing when cancelled or locked', async () => {
+    const s = await opened();
+    for (const bad of [{ release: 'x', to: TO }, { release: '0123456789abcdef', to: 'nope' }, { release: '0123456789abcdef', to: ADDRESS }, { release: '0123456789abcdef' }, undefined])
+      await expect(s.h['listening.signGive'](bad as never)).rejects.toThrow();
+    expect(s.panels.some((p) => p.kind === 'give')).toBe(false);
+    const closed = await opened({ cancel: ['give'] });
+    await expect(closed.h['listening.signGive']({ release: '0123456789abcdef', to: TO })).rejects.toBeInstanceOf(CancelledError);
+    await expect(setup().h['listening.signGive']({ release: '0123456789abcdef', to: TO })).rejects.toThrow(/Unlock/);
   });
 });
 

@@ -16,7 +16,7 @@ import {
   type BalanceState, type ReturnMode
 } from '../lib/listening-wallet/policy';
 import { AWARDS_CONTRACT, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
-import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignShelfResult } from '../lib/listening-wallet/messages';
+import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
 import type { BindSlotResult, MoveResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
 import type { Entry } from '../radio-test-wallet/model';
 
@@ -478,6 +478,16 @@ export function createPppController(deps: PppDeps) {
   const sendKey = (player: string) => key('award-send', player);
   const sendNow = (player: string): { txid: string; at: number } | null => {
     try { const v = JSON.parse(deps.store.get(sendKey(player)) || 'null'); return v && typeof v.txid === 'string' && deps.now() - v.at < 2 * 3600_000 ? v : null; } catch { return null; }
+  };
+  // Inscriptions this player sent on (moving to another player): number -> the send, kept a day so the list says so.
+  const sentKey = (player: string) => key('sent', player);
+  type Sent = { txid: string; at: number; to: string };
+  const sentNow = (player: string): Record<string, Sent> => {
+    try {
+      const v = JSON.parse(deps.store.get(sentKey(player)) || '{}');
+      return Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([id, x]: [string, any]) =>
+        /^\d+$/.test(id) && x && typeof x.txid === 'string' && typeof x.to === 'string' && deps.now() - Number(x.at) < 24 * 3600_000)) as Record<string, Sent>;
+    } catch { return {}; }
   };
   const claimNow = (player: string): { txid: string; at: number } | null => {
     try { const v = JSON.parse(deps.store.get(claimKey(player)) || 'null'); return v && typeof v.txid === 'string' && deps.now() - v.at < 2 * 3600_000 ? v : null; } catch { return null; }
@@ -1474,6 +1484,64 @@ export function createPppController(deps: PppDeps) {
       if (awardRes) awardRes = { ...awardRes, at: -Infinity };
       say('Record sent ✓ It arrives in a minute or two.');
     }),
+
+    /**
+     * Send one inscription this player holds (a song, a cover, its record) to another address, as when moving to a new
+     * player (claude/player-migration-plan.md). The wallet box shows the number and the FULL address and the listener
+     * confirms there; the transaction can move that one inscription and nothing else, and the network refuses it if the
+     * player does not hold it. Signed as the passkey's own wallet.
+     */
+    sendInscription: (inscription: number, to: string) => task('Confirm in the listening wallet…', async () => {
+      const player = playerAddr();
+      if (status?.state !== 'unlocked' || !player) throw new Error('Unlock your player first.');
+      if (!Number.isSafeInteger(inscription) || inscription < 0) throw new Error('That cannot be sent.');
+      if (sentNow(player)[String(inscription)]) throw new Error('That is already on its way.');
+      const recipient = String(to ?? '').trim();
+      if (!isMainnetStandardAddress(recipient)) throw new Error('Enter a Stacks address starting SP. A .btc name will not work here.');
+      if (recipient === player) throw new Error('That is your player itself. Enter the address to send it to.');
+      if (walletLacks('sendRecord')) throw new Error('The listening wallet box needs an update before it can send this. Try again shortly.');
+      if (paying || liking || checkingLike || unresolvedAll().length) throw new Error('A payment is still confirming. Send as soon as it has.');
+      await holdTab();
+      const { balance: bal, nonce } = await deps.chain.account(player);
+      if (bal < AWARD_FEE) throw new Error('Your player needs a little STX for the network fee.');
+      const b = await ensureBridge();
+      const r = await b.request<SendRecordResult>('listening.signSendRecord', { inscription, recipient, fee: AWARD_FEE.toString(), nonce: nonce.toString(), balance: bal.toString() });
+      const tx = deserializeTransaction(r.raw) as any;
+      if (r.from !== player || r.recipient !== recipient || r.inscription !== inscription || tx.payload?.functionName?.content !== 'transfer'
+        || cvToJSON(tx.payload.functionArgs?.[0]).value !== String(inscription) || cvToJSON(tx.payload.functionArgs?.[2]).value !== recipient)
+        throw new Error('The signed send does not match what was asked. Nothing was sent.');
+      await deps.chain.broadcast(r.raw, r.txid);
+      deps.store.set(sentKey(player), JSON.stringify({ ...sentNow(player), [String(inscription)]: { txid: r.txid, at: deps.now(), to: recipient } }));
+      // The player's own record: the award view says it is on its way too.
+      const a = awardNow();
+      if (a?.state === 'claimed' && a.inscription === inscription) { deps.store.set(sendKey(player), JSON.stringify({ txid: r.txid, at: deps.now() })); if (awardRes) awardRes = { ...awardRes, at: -Infinity }; }
+      balanceAt = -Infinity;
+      say(`#${inscription} sent ✓ It arrives in a minute or two.`);
+    }),
+
+    /** What this player sent on in the last day (by inscription number): where, and its transaction. */
+    sentInscriptions: (): Record<string, { txid: string; at: number; to: string }> => { const p = playerAddr(); return p ? sentNow(p) : {}; },
+
+    /**
+     * The open player signs a gift of its copy of an edition to another player (the server moves the copy). The wallet
+     * box shows the FULL recipient and the listener confirms there. A signature, never a transaction: no money moves.
+     */
+    signGive: async (release: string, to: string, shown: { title?: string; copy?: number } = {}): Promise<SignGiveResult> => {
+      const player = playerAddr();
+      if (status?.state !== 'unlocked' || !player) throw new Error('Unlock your player first.');
+      if (walletLacks('give')) throw new Error('The listening wallet box needs an update before it can give a copy. Try again shortly.');
+      const recipient = String(to ?? '').trim();
+      if (!isMainnetStandardAddress(recipient)) throw new Error('Enter a Stacks address starting SP. A .btc name will not work here.');
+      if (recipient === player) throw new Error('That is your player itself. Enter the player to give it to.');
+      if (busy) throw new Error('Your player is busy. Try again in a moment.');
+      busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
+      try {
+        const b = await ensureBridge();
+        const r = await b.request<SignGiveResult>('listening.signGive', { release, to: recipient, ...shown } satisfies SignGiveParams);
+        if (r?.request?.release !== release || r.request.to !== recipient || r.request.from !== player) throw new Error('The signed gift does not match what was asked. Nothing was given.');
+        return r;
+      } finally { busy = null; deps.changed(); }
+    },
 
     lock: () => task('Locking…', async () => {
       forgetQueue();

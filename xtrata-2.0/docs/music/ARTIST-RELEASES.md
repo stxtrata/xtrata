@@ -99,6 +99,32 @@ Each has its own switch on the `xtrata` Pages project, and both need `RADIO_RELE
 Not built: paying from the player's own balance (needs a new wallet box payment action), plays bundled with a sale,
 refunds through Xtrata, editing or deleting a release.
 
+## Moving to another player (30 Nov 2026, claude/player-migration-plan.md)
+
+A player can hand on what it holds to another player, for example an old player made before backup words moving to a new one that has them. It's under You → "⇄ Move to another player" (`src/radio-ppp/move.ts`), and each item is its own tap, confirmed in the wallet box:
+
+1. **Copies of editions are given, not sent.**
+   - The box signs `listening.signGive`: an SIP-018 message under the shelf domain with {release, from, to, issued}. The box fills in `from` and the time itself, and shows the full recipient address before signing.
+   - `POST /radio/release/give` (`giveCopy`) then moves the order to the recipient with the same copy number, and moves the shelf row with it. It records the change in `radio_release_transfers`.
+   - The order and both shelf changes happen in one transaction. They only take effect if the copy really is the recipient's afterwards.
+   - It's refused when:
+     - the recipient already has a copy;
+     - the recipient's payment for a copy is on its way;
+     - the copy's plays sit in an album wallet of the giver.
+   - The recipient's unpaid reservation (no payment sent) makes way for the given copy.
+   - A copy of an ended edition can still be given.
+   - No money moves and there's no fee. The box feature flag is `give`.
+2. **Songs, covers and the Music Hero record are sent on chain** with the existing `listening.signSendRecord`. That's one Xtrata core `transfer` in Deny mode, which can move only that one inscription. The box panel title now reads "Send an inscription".
+   - Sending a song ends its editions (`master-moved`) the next time anyone tries to buy, so the panel says to end editions first.
+   - Each send costs a small network fee from the old player, so the STX goes last.
+3. **STX:** the panel points returns at the other player, then the normal Return all runs. A gifted player's unused gift still goes back to whoever gave it, as the ledger rule says.
+
+**What stays with the old player:**
+- likes and play history (these are on chain from its address);
+- its giveaway wall number;
+- its record's plaque, which names its address for good;
+- editions it signed (they're made again from the new player).
+
 ## Open questions
 
 - Whether passkey-only listeners should be able to buy from their player's balance (a wallet box change).

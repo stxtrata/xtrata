@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { getAddressFromPrivateKey, makeRandomPrivKey, privateKeyToString, TransactionVersion } from '@stacks/transactions';
-import { createEdition, imagesHeld, orderPaid, prepareEdition, releaseView, RESERVE_MS, setTerms, shelfAct, shopEditions, type ReleaseEnv } from '../radio-releases';
+import { createEdition, giveCopy, imagesHeld, orderPaid, prepareEdition, releaseView, RESERVE_MS, setTerms, shelfAct, shopEditions, type ReleaseEnv } from '../radio-releases';
 import { ensureGiftTables, shelfFor, type ChainTransfer, type GiftChain, type GiftDeps, type SplitPayment } from '../radio-gifts';
 import { contentHash, signDigest, termsDigest, type EditionContent, type EditionDraft, type TermsRequest } from '../../../src/lib/music-releases/edition';
-import { orderMemo, playsMemo, SEND_MANY, signShelfRequest, type ShelfAction } from '../../../src/lib/music-releases/release';
+import { orderMemo, playsMemo, SEND_MANY, signGiveRequest, signShelfRequest, type ShelfAction } from '../../../src/lib/music-releases/release';
 import { slotHash } from '../../../src/lib/listening-wallet/slots';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 
@@ -116,7 +116,13 @@ async function setup(over: Partial<ReleaseEnv> = {}) {
       const b = { root: player, slot, address: addr(slotKey), issued: now };
       return { ...b, rootSignature: signDigest(slotHash(b), k), slotSignature: signDigest(slotHash(b), slotKey) };
     };
-    return { player, ask, wallet };
+    /** Give this player's copy of an album to another player, signed with this player's key (as the box does). */
+    const give = (rel: string, to: string, signWith = k) => {
+      now += 1000;
+      const request = { release: rel, from: player, to, issued: now };
+      return giveCopy(env, { request, signature: signGiveRequest(request, signWith) }, now);
+    };
+    return { player, ask, wallet, give };
   };
   return { env, db, artist, artistKey, owners, world, make, terms, listener, pay, paySplit, splits, chain, deps, draft, tick: (ms: number) => { now += ms; }, now: () => now };
 }
@@ -390,5 +396,91 @@ describe('the split payment, page to chain to server', () => {
     expect(parseSplit({ ...tx, tx_status: 'pending' }).status).toBe('pending');
     expect(parseSplit({ ...tx, tx_status: 'abort_by_response' }).status).toBe('aborted');
     expect(parseSplit({ ...tx, contract_call: { ...tx.contract_call, function_args: [{ hex: '0x00' }] } }).legs).toEqual([]);
+  });
+});
+
+describe('giving a copy to another player (claude/player-migration-plan.md)', () => {
+  it('moves the copy with its number to the new player, off the old one, and keeps a record of it', async () => {
+    const s = await setup();
+    const v = await s.make({ size: 3 }, { price: '0' });
+    const old = s.listener(), next = s.listener();
+    await old.ask('add', v.id);
+    const r = await old.give(v.id, next.player);
+    expect(r.given).toEqual({ release: v.id, number: 1, to: next.player });
+    expect(r.albums).toEqual([]);
+    const theirs = (await next.ask('list')).albums;
+    expect(theirs.map((x) => [x.id, x.copy])).toEqual([[v.id, 1]]);
+    expect((await releaseView(s.env, v.id)).edition).toMatchObject({ sold: 1, remaining: 2 }); // still one copy, not two
+    expect(s.db.sql.prepare('SELECT release, number, from_player, to_player FROM radio_release_transfers').all())
+      .toEqual([{ release: v.id, number: 1, from_player: old.player, to_player: next.player }]);
+    // The old player no longer has it: adding it again is a new copy (No. 2), not the one it gave away.
+    await old.ask('add', v.id);
+    expect((await old.ask('list')).albums[0].copy).toBe(2);
+    // And the new player can give it on again.
+    const third = s.listener();
+    expect((await next.give(v.id, third.player)).given.number).toBe(1);
+  });
+
+  it('works for a paid copy, and after the edition has ended (a copy made is still a copy)', async () => {
+    const s = await setup();
+    const v = await s.make();
+    const { l } = await buy(s, v.id);
+    await s.terms(v, { status: 'ended' });
+    const next = s.listener();
+    expect((await l.give(v.id, next.player)).given.number).toBe(1);
+    expect((await next.ask('list')).albums.map((x) => x.copy)).toEqual([1]);
+  });
+
+  it('only the copy’s own player can give it, once per signature, and only a copy it has', async () => {
+    const s = await setup();
+    const v = await s.make({}, { price: '0' });
+    const old = s.listener(), next = s.listener();
+    await old.ask('add', v.id);
+    await expect(old.give(v.id, next.player, key())).rejects.toMatchObject({ status: 403 });
+    await expect(next.give(v.id, old.player)).rejects.toThrow('This player has no copy of that album to give.');
+    await expect(old.give('0123456789abcdef', next.player)).rejects.toThrow('Only a copy of an edition can be given.');
+    await expect(old.give(v.id, old.player)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('a signed give works once', async () => {
+    const s = await setup();
+    const v = await s.make({}, { price: '0' });
+    const k = key(), from = addr(k);
+    const other = s.listener();
+    // A player whose key the test holds, so the very same signed request can be sent twice.
+    s.tick(1000);
+    const add = { action: 'add' as const, release: v.id, player: from, issued: s.now() };
+    await shelfAct(s.env, { request: add, signature: signShelfRequest(add, k) }, s.now(), s.chain);
+    s.tick(1000);
+    const request = { release: v.id, from, to: other.player, issued: s.now() };
+    const body = { request, signature: signGiveRequest(request, k) };
+    await giveCopy(s.env, body, s.now());
+    await expect(giveCopy(s.env, body, s.now())).rejects.toThrow(/already used|no copy/);
+  });
+
+  it('refuses when the recipient already has a copy or is paying for one; an unpaid reservation makes way', async () => {
+    const s = await setup();
+    const v = await s.make({ size: 5 });
+    const a = await buy(s, v.id), b = await buy(s, v.id);
+    await expect(a.l.give(v.id, b.l.player)).rejects.toThrow('That player already has a copy of this album.');
+    // Paying right now (a payment is on its way): refused, so the payment is never left without its order.
+    const paying = s.listener();
+    const { pay } = await paying.ask('add', v.id);
+    s.db.sql.prepare('UPDATE radio_release_orders SET txid=? WHERE id=?').run('0x' + 'c'.repeat(64), pay!.order);
+    await expect(a.l.give(v.id, paying.player)).rejects.toThrow('is paying for a copy');
+    // Only holding a place (nothing paid): the reservation goes, the copy arrives.
+    const holding = s.listener();
+    await holding.ask('add', v.id);
+    expect((await a.l.give(v.id, holding.player)).given.number).toBe(1);
+    expect((await holding.ask('list')).albums.map((x) => x.copy)).toEqual([1]);
+  });
+
+  it('keeps a copy whose plays sit in an album wallet of the giver', async () => {
+    const s = await setup();
+    const v = await s.make({}, { price: '0' });
+    const old = s.listener();
+    await old.ask('add', v.id);
+    s.db.sql.prepare('UPDATE radio_release_orders SET plays=1000, plays_to=? WHERE player=?').run(addr(key()), old.player);
+    await expect(old.give(v.id, s.listener().player)).rejects.toThrow('album wallet');
   });
 });
