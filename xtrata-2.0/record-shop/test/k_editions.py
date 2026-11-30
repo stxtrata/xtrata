@@ -53,13 +53,15 @@ async def start(p,editions,w=1280,h=800,touch=False):
     b=await p.chromium.launch(headless=True,**({'executable_path':os.environ['CHROME']} if os.environ.get('CHROME') else {'channel':'chrome'}),args=ARGS)
     page=await (await b.new_context(viewport={'width':w,'height':h},has_touch=touch)).new_page(); errs=[]
     page.on('pageerror',lambda e: errs.append(str(e)))
-    await page.add_init_script('window.XTRATA_SHOP_CONFIG={cdPreviewSeconds:5,radio:false};window.open=(u)=>{(window.__opened=window.__opened||[]).push(u);return {};}')
+    await page.add_init_script('window.XTRATA_SHOP_CONFIG={cdPreviewSeconds:5,radio:false};window.open=(u,t,f)=>{(window.__opened=window.__opened||[]).push(u);window.__openArgs=[t,f||null];return {};}')
     await page.route('https://xtrata.xyz/**',chain)
     async def catr(route): await route.fulfill(status=200,headers={'content-type':'application/json'},body=json.dumps(cat))
     await page.route('**/shop/catalogue',catr); await page.route('**/shop/lengths',lambda r: r.fulfill(status=200,headers={'content-type':'application/json'},body='{}'))
     await page.goto(PAGE+'?qa=1&nolock=1&sky=rain'); await page.wait_for_function('window.__QA && !document.getElementById("intro").hidden',timeout=90000)
     await page.click('#enterBtn'); return b,page,errs
 S='__QA.state()'
+# stand in front of a point on the editions wall with the centre dot on it, exactly as a visitor aims
+AIM='''((x,y,z)=>{__QA.teleport(x-1.05,z,-Math.PI/2,0);__QA.step(.05);const c=__QA.app.camera.position;__QA.teleport(x-1.05,z,-Math.PI/2,Math.atan2(y-c.y,x-c.x));__QA.step(.05);const h=__QA.state().hover;return h?h.id:null;})'''
 async def art_done(page):
     await page.wait_for_function("(()=>{const c=__QA.state().chain;return c.artDone+c.artFail>=c.artTotal})()",timeout=120000)
 async def main():
@@ -83,17 +85,26 @@ async def main():
            and not any(w in txt.lower() for w in ['on-chain','blockchain','crypto','wallet','passkey']),txt[:300])
         await page.screenshot(path=SHOTS+'/shot_editions_explainer.png')
         await page.click('#modalBox button[data-m="close"]')
-        # inspect the sleeve
-        await E("(()=>{const it=__QA.app.vinyl.primary['ed_2c9463a0cb64411f'];__QA.teleport(6.0,it.piv.position.z,-Math.PI/2,-0.25);__QA.app.vinyl.inspect(it)})()")
-        await page.wait_for_function("__QA.state().inspect&&__QA.state().inspect.open>=0",timeout=30000); await page.wait_for_timeout(1500)
+        await page.mouse.move(640,400); await page.wait_for_timeout(200)
+        # a real click with the centre dot on the sleeve opens it (this is what failed live: a blocking box sat on top)
+        hov=await E("(()=>{const it=__QA.app.vinyl.primary['ed_2c9463a0cb64411f'],p=it.piv.position;return (%s)(7.32,p.y+.1,p.z)})()"%AIM)
+        await page.mouse.click(640,400)
+        await page.wait_for_function("__QA.state().inspect&&__QA.state().inspect.rel==='ed_2c9463a0cb64411f'",timeout=30000); await page.wait_for_timeout(1500)
+        ok('5 clicking the sleeve on the wall (centre dot) opens it',hov and hov.startswith('vin:edlane'),hov)
         panel=await page.inner_text('#insp'); short=SELLER[:5]+'…'+SELLER[-4:]
         ok('3 the sleeve shows title, edition name and format, kind, price, sold / left and who released it',all(k in panel for k in ['Test Pressing · First Edition · Vinyl','Single','Free','0 of 3 sold','3 left','edition of 3','Released by '+short]),panel[:500])
         ok('3 no crate button on an edition; a Buy button instead',('Add to Crate' not in panel) and ('Buy · Free' in panel))
         await page.screenshot(path=SHOTS+'/shot_editions_test_pressing.png')
         await page.click('#insp button[data-a="buy"]'); op=await E("window.__opened||[]")
-        ok('5 Buy opens the radio order page for that release (the shop takes no payment)',op==['https://radio.xtrata.xyz/radio?release=2c9463a0cb64411f&buy=1&return=shop'],op)
-        # play it: pick up, put it on the turntable, drop the stylus
+        args=await E("window.__openArgs"); href=await E("location.href")
+        ok('5 Buy opens the radio order page for that release in a new tab, and the shop stays open',op==['https://radio.xtrata.xyz/radio?release=2c9463a0cb64411f&buy=1&return=shop'] and args==['_blank',None] and href.startswith(PAGE),(op,args,href))
+        # the shelf tag is a Buy button too
         await E("__QA.app.inspector.close()"); await page.wait_for_function("__QA.state().mode==='room'&&!__QA.state().inspect",timeout=30000)
+        await E("window.__opened=[]")
+        hov=await E("(()=>{const it=__QA.app.vinyl.primary['ed_2c9463a0cb64411f'],p=it.piv.position;return (%s)(7.3,p.y-.07,p.z)})()"%AIM)
+        await page.mouse.click(640,400); await page.wait_for_timeout(400); op=await E("window.__opened||[]")
+        ok('5 clicking the price tag under it opens the order page straight away',hov=='edtag:ed_2c9463a0cb64411f' and op==['https://radio.xtrata.xyz/radio?release=2c9463a0cb64411f&buy=1&return=shop'],(hov,op))
+        # play it: pick up, put it on the turntable, drop the stylus
         await E("(()=>{const V=__QA.app.vinyl,it=V.primary['ed_2c9463a0cb64411f'];__QA.teleport(4.3,-3.45,0,-.35);V.pickUp(it);V.focus()})()")
         await page.wait_for_function("__QA.state().vinyl.phase==='ready'&&__QA.app.focus.t>=1",timeout=30000)
         for c,ph in [("V.placeSleeve()","sleeved"),("V.extract()","loose"),("V.placeOnSpindle()","parked")]:
@@ -117,6 +128,7 @@ async def main():
         # ---------------- 3. more editions: CD, priced, paused, sold out; a primary name ----------------
         HIRO_NAME[0]=True
         b,page,errs=await start(p,[TEST_PRESSING]+MORE); E=page.evaluate
+        await page.mouse.move(640,400); await page.wait_for_timeout(200)
         st=(await E(S))['editions']
         ok('CD cases and vinyl sleeves share the edition shelves',st['cd']==2 and st['vinyl']==2 and st['unshelved']==0,st)
         await page.wait_for_function("Object.keys(__QA.state().editions.names).length>0",timeout=30000); names=(await E(S))['editions']['names']
@@ -133,6 +145,15 @@ async def main():
         await E("__QA.app.inspector.playTile(0)"); await page.wait_for_function("__QA.state().chain.cur===2830&&__QA.state().chain.ready",timeout=60000)
         ok('6 a CD edition auditions its first track (content order) like any CD',(await E(S))['chain']['cur']==2830)
         await E("__QA.app.playback.stop();__QA.app.inspector.close()"); await page.wait_for_function("__QA.state().mode==='room'&&!__QA.state().extract&&!__QA.state().inspect",timeout=60000)
+        hov=await E("(()=>{const s=__QA.app.stock.primary['ed_0000000000abc002'];return (%s)(7.32,s.pos.y-.135,s.pos.z)})()"%AIM)
+        await E("window.__opened=[]"); await page.mouse.click(640,400)
+        await page.wait_for_function("__QA.state().inspect&&__QA.state().inspect.rel==='ed_0000000000abc002'",timeout=30000); op=await E("window.__opened")
+        ok('4 the tag of a paused edition opens the case instead of buying',hov=='edtag:ed_0000000000abc002' and op==[],(hov,op))
+        await E("__QA.app.inspector.close()"); await page.wait_for_function("__QA.state().mode==='room'&&!__QA.state().extract&&!__QA.state().inspect",timeout=60000)
+        hov=await E("(()=>{const s=__QA.app.stock.primary['ed_0000000000abc002'];return (%s)(7.32,s.pos.y,s.pos.z)})()"%AIM)
+        await page.mouse.click(640,400); await page.wait_for_function("__QA.state().inspect&&__QA.state().inspect.rel==='ed_0000000000abc002'",timeout=30000)
+        ok('clicking a CD edition case on the wall (centre dot) pulls it out',hov and hov.startswith('cd:edition'),hov)
+        await E("__QA.app.inspector.close()"); await page.wait_for_function("__QA.state().mode==='room'&&!__QA.state().extract&&!__QA.state().inspect",timeout=60000)
         paused=await panel_of('ed_0000000000abc002')
         ok('4 paused: "Not on sale right now", no Buy',('Not on sale right now' in paused) and ('Buy' not in paused),paused[:500])
         await E("__QA.app.inspector.close()"); await page.wait_for_function("__QA.state().mode==='room'&&!__QA.state().extract&&!__QA.state().inspect",timeout=60000)
