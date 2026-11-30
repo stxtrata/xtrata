@@ -21,7 +21,7 @@ export function initInspector(app){
   I.open=({kind,slot,model,opts={},from})=>{
     app.camera.updateMatrixWorld(true);app.camera.matrixWorldInverse.copy(app.camera.matrixWorld).invert();
     toCamSpace(model.group);if(model.group.parent)model.group.parent.remove(model.group);fg.add(model.group);model.group.position.copy(I.from.p);model.group.quaternion.copy(I.from.q);
-    I.item={kind,slot,model,rel:model.rel,opts,pending:opts.playIdx};I.phase='enter';I.t=0;I.view='both';I.peekT=0;I.yaw=I.pitch=I.yawT=I.pitchT=0;I.flip=0;I.flipA=0;I.openT=opts.autoOpen||opts.playIdx!=null?1:0;I.peek=0;
+    I.item={kind,slot,model,rel:model.rel,opts,pending:opts.playIdx};if(app.chain&&app.chain.sharpen)app.chain.sharpen(model.rel);I.phase='enter';I.t=0;I.view='both';I.peekT=0;I.yaw=I.pitch=I.yawT=I.pitchT=0;I.flip=0;I.flipA=0;I.openT=opts.autoOpen||opts.playIdx!=null?1:0;I.peek=0;
     I.item.fit=(kind==='cd'?model.H:model.dim.s)/(.6*stage().h*2*Math.tan(THREE.MathUtils.degToRad(cam.fov/2))/innerHeight);I.dist=I.distT=I.item.fit;
     if(kind==='cd'){model.setDisc(!(app.cd.state!=='none'&&app.cd.slot===slot));syncBooklet();}
     app.setMode('inspect');render();app.emit('inspect');

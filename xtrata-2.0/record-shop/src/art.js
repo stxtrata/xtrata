@@ -67,7 +67,7 @@ export function initArt(app){
   }
   A.cover=rel=>entry(images[rel.cover]?'img:'+rel.cover:'cover:'+rel.id,512,{title:rel.title,artist:rel.artist,tag:typeName(rel.type)+' · '+rel.tracks.length+' trk',key:rel.cover},rel.cover,true);
   A.track=(rel,t)=>images[t.img]&&t.img===rel.cover?A.cover(rel):entry(images[t.img]?'img:'+t.img:'track:'+t.id,256,{title:t.title,artist:rel.artist,tag:'#'+t.id,key:t.img},t.img,false);
-  A.preload=()=>{for(const r of app.catalog.releases){A.cover(r);for(const t of r.tracks)A.track(r,t);}return Promise.race([Promise.all(pending),new Promise(r=>setTimeout(r,9000))]);};
+  A.preload=()=>{for(const r of app.catalog.all||app.catalog.releases){A.cover(r);for(const t of r.tracks)A.track(r,t);}return Promise.race([Promise.all(pending),new Promise(r=>setTimeout(r,9000))]);};
 
   A.thumb=e=>{if(!e.thumbURL){const c=mkCanvas(96);c.getContext('2d').drawImage(e.canvas,0,0,96,96);e.thumbURL=c.toDataURL('image/jpeg',.82);}return e.thumbURL;};
   const memo=new Map();const once=(k,f)=>{let v=memo.get(k);if(!v){v=f();memo.set(k,v);}return v;};

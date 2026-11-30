@@ -85,6 +85,11 @@ Numbered, limited runs an artist signed in the radio's Masters tab and put "in t
 
 - `/music/shop/catalogue` (GET) and `/music/shop/lengths` (POST, a song's running length) — see above.
 - `https://xtrata.xyz/i/<inscription id>` — each track's on-chain player, for its artwork and audio.
+- `/index/page?primary=…&ids=…` (batches of 60) and `/thumb/<contract>/<id>?v=…` — the small stored thumbnails the
+  Explorer grid uses (256 px WebP, about 10 KB, cached for a year). Covers load from these first: the artist-editions
+  wall, then every cover, then the rest. A song with no thumbnail falls back to the first ~400 KB of its player page, and
+  a cover shown from a thumbnail is fetched at full size when someone opens that case or sleeve. Resting the centre
+  dot on an artist edition starts loading its first song (the cue for a CD, the whole song for vinyl).
 - `https://xtrata.xyz/index/<contract>` — to pick random image inscriptions for the poster frames.
 - `https://xtrata.xyz/hiro/mainnet` — one read-only `get-primary` call on the BNS-V2 contract per poster inscriber, so a
   primary BNS name (for example `dyle.btc`) is shown instead of a raw address. A failed lookup leaves the address.
