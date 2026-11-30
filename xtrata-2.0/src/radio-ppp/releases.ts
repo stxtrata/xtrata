@@ -14,14 +14,19 @@
 import { copyButton } from './feedback';
 import { connectStacksWallet } from './connect-stacks';
 import { isPlayerId, listedTracks, playerHash, validatePlayer, type PlayerView } from '../lib/listening-wallet/gift-players';
-import { parseStx, priceData, releaseData, stxText, validPrice, type OrderView, type PriceRequest, type ShelfAction } from '../lib/music-releases/release';
+import { parseStx, priceData, releaseData, stxText, validPrice, type OrderView, type PriceRequest, type ShelfAction, type SplitView } from '../lib/music-releases/release';
+import type { BindSlotResult } from '../lib/listening-wallet/messages';
 import type { Audition } from './audition';
 
-export interface ReleaseView extends PlayerView { artist: string; added: number; /** microSTX; "0" or absent is free */ price?: string; sold?: number }
+export interface ReleaseView extends PlayerView {
+  artist: string; added: number; /** microSTX; "0" or absent is free */ price?: string; sold?: number;
+  /** An edition: its sale terms (a plays share: part of the price goes into the buyer's player as plays of it). */
+  edition?: { terms?: { plays?: string; playsApprox?: number }; content?: { format?: string; size?: number } };
+}
 /** An order being paid, as kept on this device until the album arrives. */
 type MyOrder = OrderView & { txid?: string };
 /** `copy`: this player's copy number, for an edition; `edition`: the edition's own details (format, size). */
-export interface ShelfItem extends ReleaseView { hidden: boolean; copy?: number; edition?: { content?: { format?: string; size?: number } } }
+export interface ShelfItem extends ReleaseView { hidden: boolean; copy?: number }
 export interface ReleasesDeps {
   json(url: string, init?: RequestInit): Promise<any>;
   /** The connected Stacks wallet, if any. */
@@ -30,6 +35,15 @@ export interface ReleasesDeps {
   sign(main: string, data: ReturnType<typeof releaseData> | ReturnType<typeof priceData>): Promise<string>;
   /** STX transfer from the connected wallet (one popup); resolves with the txid. Used to pay an artist for an album. */
   pay(main: string, recipient: string, amount: bigint, memo: string): Promise<string>;
+  /**
+   * An edition with plays included (claude/album-onboarding-sales-plan.md): ONE approval in the connected wallet that pays
+   * the artist and the buyer's new album wallet together (the send-many contract). Resolves with the txid.
+   */
+  paySplit?(main: string, order: OrderView & { split: SplitView }): Promise<string>;
+  /** A new numbered wallet of this player for an album: the next free number, and both keys' proof that it is theirs. */
+  album?: { next(root: string): Promise<number>; bind(slot: number): Promise<BindSlotResult> };
+  /** A copy with plays has arrived in its album wallet: read the player's albums again. */
+  albumArrived?(): void;
   /** The form for funding copies of a release with plays included (gifts.ts), when that is open. */
   copies?(main: string, release: { id: string; title: string }): HTMLElement[];
   /** The open player signs a shelf request in the wallet box (no panel). Rejects when the player is locked. */
@@ -104,14 +118,14 @@ export function createReleases(deps: ReleasesDeps) {
   const kept = (player: string) => { try { keep(player, JSON.parse(deps.store.get(shelfKey(player)) || '[]'), false); } catch { keep(player, [], false); } };
   const shelfNow = (): ShelfItem[] => { const p = deps.player().address; return p && shelf?.for === p ? shelf.albums : []; };
 
-  async function act(action: ShelfAction, release = '') {
+  async function act(action: ShelfAction, release = '', fund?: BindSlotResult) {
     const p = deps.player();
     if (!p.address || !p.unlocked) { note = 'Unlock your player first.'; deps.changed(); return false; }
     if (shelfBusy) return false;
     shelfBusy = true; note = ''; deps.changed();
     try {
       const signed = await deps.signShelf(action, release);
-      const r = await deps.json('/radio/release/shelf', post(signed));
+      const r = await deps.json('/radio/release/shelf', post(fund ? { ...signed, fund } : signed));
       keep(p.address, r?.albums, true);
       if (Array.isArray(r?.archived)) keepArchived(p.address, r.archived, true);
       if (isOrder(r?.pay)) setOrder(p.address, r.pay); // a priced album: not added, an order to pay its artist instead
@@ -149,6 +163,7 @@ export function createReleases(deps: ReleasesDeps) {
       const r = await deps.json('/radio/release/paid', post({ order: o.order, ...(o.txid ? { txid: o.txid } : {}) }));
       if (r?.status === 'paid') {
         setOrder(player, null, o.release);
+        if (o.split) deps.albumArrived?.();
         if (incoming?.view?.id === o.release) incoming.view = { ...incoming.view, added: incoming.view.added + 1 };
         note = '';
         checking.delete(o.order);
@@ -168,7 +183,9 @@ export function createReleases(deps: ReleasesDeps) {
     if (working) return;
     working = 'Approve the payment in your wallet…'; note = ''; deps.changed();
     try {
-      const txid = await deps.pay(main, o.to, BigInt(o.amount), o.memo);
+      if (o.split && !deps.paySplit) throw new Error('Paying for this album is not available here.');
+      // Plays included: one approval pays the artist and puts the plays into the album wallet, both or neither.
+      const txid = o.split ? await deps.paySplit!(main, o as OrderView & { split: SplitView }) : await deps.pay(main, o.to, BigInt(o.amount), o.memo);
       const sent: MyOrder = { ...o, txid: txid || undefined, status: 'confirming' };
       setOrder(player, sent);
       working = '';
@@ -178,9 +195,31 @@ export function createReleases(deps: ReleasesDeps) {
   }
   async function buy(v: ReleaseView) {
     const p = deps.player();
-    if (!(await act('add', v.id)) || !p.address) return;
+    if (playsOf(v) > 0n) { if (!(await addWithWallet(v)) || !p.address) return; }
+    else if (!(await act('add', v.id)) || !p.address) return;
     const o = orders(p.address)[v.id], main = deps.main();
     if (o && main) await payOrder(main, p.address, o);
+  }
+
+  /** The plays share of an edition: part of its price that goes into the buyer's player as plays of it. */
+  const playsOf = (v: ReleaseView) => { const p = v.edition?.terms?.plays; return p && /^\d{1,12}$/.test(p) ? BigInt(p) : 0n; };
+  /**
+   * An edition with plays included goes into a new numbered wallet of this player (one per album). The next free
+   * number, proven theirs by both keys in the wallet box; if someone else's album took it a moment ago, the next.
+   */
+  async function addWithWallet(v: ReleaseView): Promise<boolean> {
+    const p = deps.player();
+    if (!p.address || !deps.album) { note = 'Your player needs an update before it can take this album. Try again shortly.'; deps.changed(); return false; }
+    let slot: number;
+    try { slot = await deps.album.next(p.address); } catch { note = 'Could not pick a wallet for this album right now. Try again.'; deps.changed(); return false; }
+    if (!Number.isSafeInteger(slot) || slot < 1) { note = 'Could not pick a wallet for this album right now. Try again.'; deps.changed(); return false; }
+    for (let tries = 0; tries < 5; tries++, slot++) {
+      let fund: BindSlotResult;
+      try { fund = await deps.album.bind(slot); } catch (e) { note = (e as Error).message || 'Your player could not make a wallet for this album.'; deps.changed(); return false; }
+      if (await act('add', v.id, fund)) return true;
+      if (!/just taken/.test(note)) return false;
+    }
+    return false;
   }
 
   /** Called on every render: learns whether releases are open, reads the release in the link, and the player's shelf. */
@@ -255,16 +294,23 @@ export function createReleases(deps: ReleasesDeps) {
         const again = button('Check now', () => void check(p.address!, o, true)); again.disabled = checking.has(o.order);
         row.append(again);
       } else {
-        box.append(el('p', `This album costs ${cost}. You pay ${deps.who(v.artist)} directly: Xtrata takes nothing, never holds the money and cannot refund it. Once paid it is in your player for good, and it plays with your own plays.`, 'ppp-mute'));
+        const plays = playsOf(v);
+        if (plays > 0n) {
+          const total = BigInt(o?.amount ?? price);
+          box.append(el('p', `This album costs ${cost}, paid in one go: ${stxText(total - plays)} STX goes straight to ${deps.who(v.artist)}, and ${stxText(plays)} STX goes into a new album wallet in your player, as about ${(v.edition?.terms?.playsApprox ?? 0).toLocaleString()} plays of this album. Xtrata takes nothing and never holds the money. When those plays run out it plays from your own.`, 'ppp-mute'));
+        } else box.append(el('p', `This album costs ${cost}. You pay ${deps.who(v.artist)} directly: Xtrata takes nothing, never holds the money and cannot refund it. Once paid it is in your player for good, and it plays with your own plays.`, 'ppp-mute'));
         if (!ways.sales && !o) box.append(el('p', 'Buying is paused right now.', 'ppp-warn'));
         else if (!o) { const b = button(`Buy · ${cost}`, () => void buy(v), 'primary'); b.disabled = shelfBusy || !!working; row.append(b); }
         else {
           if (main) { const b = button(`Pay ${cost} from my wallet`, () => void payOrder(main, p.address!, o), 'primary'); b.disabled = !!working; row.append(b); }
+          else if (o.split) { box.append(el('p', 'Connect a Stacks wallet (Xverse or Leather) to pay: one approval pays the artist and your album wallet together.', 'ppp-mute')); row.append(button('Connect Stacks wallet', connectStacksWallet, 'primary')); }
           else { box.append(el('p', 'Connect a Stacks wallet to pay here. Or pay from any wallet, exactly like this:', 'ppp-mute')); row.append(button('Connect Stacks wallet', connectStacksWallet, 'primary')); }
+          if (!o.split) {
           const how = el('div', '', 'ppp-rel-pay');
           const line = (label: string, value: string, key: string) => { const l = el('p'); l.append(el('span', label), el('code', value), copyButton(`order-${key}:${o.order}`, 'Copy', () => value, 'tiny', deps.changed)); return l; };
           how.append(line('Send', stxText(o.amount) + ' STX', 'amount'), line('To', o.to, 'to'), line('Memo', o.memo, 'memo'));
           box.append(how, el('p', 'The memo is what ties the payment to your player. Without it the album cannot be added.', 'ppp-mute'));
+          }
           const paid = button('I have paid: check', () => void check(p.address!, o, true)); paid.disabled = checking.has(o.order);
           row.append(paid);
         }

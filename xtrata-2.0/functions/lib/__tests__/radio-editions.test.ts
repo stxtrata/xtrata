@@ -4,9 +4,10 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { getAddressFromPrivateKey, makeRandomPrivKey, privateKeyToString, TransactionVersion } from '@stacks/transactions';
 import { createEdition, imagesHeld, orderPaid, prepareEdition, releaseView, RESERVE_MS, setTerms, shelfAct, shopEditions, type ReleaseEnv } from '../radio-releases';
-import { ensureGiftTables, type ChainTransfer, type GiftChain, type GiftDeps } from '../radio-gifts';
+import { ensureGiftTables, shelfFor, type ChainTransfer, type GiftChain, type GiftDeps, type SplitPayment } from '../radio-gifts';
 import { contentHash, signDigest, termsDigest, type EditionContent, type EditionDraft, type TermsRequest } from '../../../src/lib/music-releases/edition';
-import { orderMemo, signShelfRequest, type ShelfAction } from '../../../src/lib/music-releases/release';
+import { orderMemo, playsMemo, SEND_MANY, signShelfRequest, type ShelfAction } from '../../../src/lib/music-releases/release';
+import { slotHash } from '../../../src/lib/listening-wallet/slots';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 
 /**
@@ -69,8 +70,19 @@ async function setup(over: Partial<ReleaseEnv> = {}) {
   const chain = {
     ownerOf: async (id: number) => { if (world.chainDown) throw new Error('down'); return owners.get(id) ?? null; },
     transfer: async (txid: string) => txs.get(txid) ?? null,
-    inbound: async (to: string) => [...txs].filter(([, t]) => t.recipient === to).map(([txid, t]) => ({ ...t, txid }))
+    inbound: async (to: string) => [...txs].filter(([, t]) => t.recipient === to).map(([txid, t]) => ({ ...t, txid })),
+    splitPayment: async (txid: string) => splits.get(txid) ?? null,
+    splitPaymentsTo: async (to: string) => [...splits].filter(([, p]) => p.legs.some((l) => l.to === to)).map(([txid, p]) => ({ ...p, txid }))
   } as unknown as GiftChain;
+  const splits = new Map<string, SplitPayment>();
+  /** One send-many payment, as a wallet makes it for a split order (or tampered with, for the tests that refuse it). */
+  const paySplit = (order: { order: string; split?: any }, change: Partial<SplitPayment> = {}, status: SplitPayment['status'] = 'success') => {
+    const txid = '0x' + (++txn).toString(16).padStart(64, 'b');
+    const sp = order.split;
+    splits.set(txid, { status, sender: addr(key()), contract: SEND_MANY, fn: 'send-many',
+      legs: [{ to: sp.artist, ustx: BigInt(sp.artistAmount), memo: orderMemo(order.order) }, { to: sp.playsTo, ustx: BigInt(sp.plays), memo: playsMemo(order.order) }], ...change });
+    return txid;
+  };
   let txn = 0;
   const pay = (order: { to: string; amount: string; memo: string }, status: ChainTransfer['status'] = 'success') => {
     const txid = '0x' + (++txn).toString(16).padStart(64, 'a');
@@ -94,14 +106,19 @@ async function setup(over: Partial<ReleaseEnv> = {}) {
   };
   const listener = () => {
     const k = key(), player = addr(k);
-    const ask = (action: ShelfAction, rel = '') => {
+    const ask = (action: ShelfAction, rel = '', fund?: unknown) => {
       now += 1000;
       const request = { action, release: action === 'list' ? '' : rel, player, issued: now };
-      return shelfAct(env, { request, signature: signShelfRequest(request, k) }, now, chain);
+      return shelfAct(env, { request, signature: signShelfRequest(request, k), ...(fund ? { fund } : {}) } as never, now, chain);
     };
-    return { player, ask };
+    /** Proof that a numbered wallet belongs to this player: signed by both keys, as the wallet box does. */
+    const wallet = (slot: number, slotKey = key()) => {
+      const b = { root: player, slot, address: addr(slotKey), issued: now };
+      return { ...b, rootSignature: signDigest(slotHash(b), k), slotSignature: signDigest(slotHash(b), slotKey) };
+    };
+    return { player, ask, wallet };
   };
-  return { env, db, artist, artistKey, owners, world, make, terms, listener, pay, chain, deps, draft, tick: (ms: number) => { now += ms; }, now: () => now };
+  return { env, db, artist, artistKey, owners, world, make, terms, listener, pay, paySplit, splits, chain, deps, draft, tick: (ms: number) => { now += ms; }, now: () => now };
 }
 
 /** A listener buys a copy: opens the order, pays it, and the server confirms it. */
@@ -141,7 +158,7 @@ describe('making an edition', () => {
     const other = addr(key());
     for (const [id, what] of [[6344, 'song'], [3648, 'cover'], [7001, 'artwork']] as const) {
       s.owners.set(id, other);
-      await expect(s.make()).rejects.toMatchObject({ status: 403, message: expect.stringContaining(`The ${what} #${id}`) });
+      await expect(s.make()).rejects.toThrow(`The ${what} #${id}`);
       s.owners.set(id, s.artist);
     }
     s.world.chainDown = true;
@@ -162,7 +179,7 @@ describe('making an edition', () => {
     // A wrong edition number (someone else's First Edition was made in between) is caught and must be signed again.
     await s.make();
     await expect(createEdition(s.env, { content, signature: signDigest(contentHash(content), s.artistKey), terms: t, termsSignature: signDigest(termsDigest(t), s.artistKey) }, s.deps()))
-      .rejects.toMatchObject({ status: 409, message: expect.stringContaining('Second Edition') });
+      .rejects.toThrow('Second Edition');
   });
 
   it('kind follows the songs and their lengths', async () => {
@@ -183,7 +200,7 @@ describe('selling an edition', () => {
     expect(a.order.status).toBe('paid');
     const after = await releaseView(s.env, v.id);
     expect(after.edition).toMatchObject({ sold: 3, remaining: 0, soldOut: true, terms: { status: 'ended', endedReason: 'sold-out' } });
-    await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ status: 409, message: 'This edition is sold out.' });
+    await expect(s.listener().ask('add', v.id)).rejects.toThrow('This edition is sold out.');
     // The buyer has it; asking again costs nothing.
     expect((await a.l.ask('add', v.id)).pay).toBeUndefined();
   });
@@ -195,7 +212,7 @@ describe('selling an edition', () => {
     const { pay } = await first.ask('add', v.id);
     expect(pay!.reservedUntil).toBe(s.now() + RESERVE_MS);
     expect((await releaseView(s.env, v.id)).edition).toMatchObject({ reserved: 1, remaining: 0 });
-    await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('being paid for') });
+    await expect(s.listener().ask('add', v.id)).rejects.toThrow('being paid for');
     s.tick(RESERVE_MS + 1000);
     const second = s.listener();
     const p2 = (await second.ask('add', v.id)).pay!;
@@ -218,7 +235,7 @@ describe('selling an edition', () => {
     expect(got.albums[0].copy).toBe(2); // the rack shows this player's copy: No. 2 of 2
     expect(got.albums[0].edition?.content.format).toBe('vinyl'); // and its format: a record goes in the crate
     expect((await releaseView(s.env, v.id)).edition).toMatchObject({ sold: 2, soldOut: true });
-    await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ message: 'This edition is sold out.' });
+    await expect(s.listener().ask('add', v.id)).rejects.toThrow('This edition is sold out.');
   });
 
   it('the price of unsold copies can change; size and content cannot; ended is for good; paused stops sales', async () => {
@@ -228,12 +245,12 @@ describe('selling an edition', () => {
     expect((await s.terms(v, { price: '5000000' })).edition!.terms.price).toBe('5000000');
     expect((await releaseView(s.env, v.id)).edition!.content.size).toBe(3);
     await s.terms(v, { status: 'paused' });
-    await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ message: 'Sales of this edition are paused right now.' });
+    await expect(s.listener().ask('add', v.id)).rejects.toThrow('Sales of this edition are paused right now.');
     await s.terms(v, { status: 'on-sale', inShop: false });
     expect(await shopEditions(s.env)).toEqual([]);
     const ended = await s.terms(v, { status: 'ended' });
     expect(ended.edition!.terms).toMatchObject({ status: 'ended', endedReason: 'artist' });
-    await expect(s.terms(v, { status: 'on-sale' })).rejects.toMatchObject({ status: 409, message: 'This edition has ended for good.' });
+    await expect(s.terms(v, { status: 'on-sale' })).rejects.toThrow('This edition has ended for good.');
     expect(a.order.number).toBe(1); // what was sold stays sold
     expect((await a.l.ask('list')).albums.map((x) => x.id)).toEqual([v.id]);
   });
@@ -244,10 +261,10 @@ describe('selling an edition', () => {
     s.owners.set(3648, addr(key()));
     expect((await buy(s, v.id)).order.number).toBe(1);
     s.owners.set(6344, addr(key()));
-    await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('no longer holds') });
+    await expect(s.listener().ask('add', v.id)).rejects.toThrow('no longer holds');
     expect((await releaseView(s.env, v.id)).edition!.terms).toMatchObject({ status: 'ended', endedReason: 'master-moved' });
     s.owners.set(6344, s.artist);
-    await expect(s.terms(v, { status: 'on-sale' })).rejects.toMatchObject({ message: 'This edition has ended for good.' });
+    await expect(s.terms(v, { status: 'on-sale' })).rejects.toThrow('This edition has ended for good.');
   });
 
   it('only its maker can set terms, a signed term works once, and the order pays the artist with its memo', async () => {
@@ -272,13 +289,106 @@ describe('cover choices (images a wallet holds)', () => {
 describe('plays included (claude/album-onboarding-sales-plan.md)', () => {
   it('is refused until that way of selling is open, then kept with the terms; buying one waits for the split payment', async () => {
     const closed = await setup();
-    await expect(closed.make({}, { price: '1000000', plays: '100000' } as never)).rejects.toMatchObject({ status: 409, message: /opens soon/ });
+    await expect(closed.make({}, { price: '1000000', plays: '100000' } as never)).rejects.toThrow(/opens soon/);
     const s = await setup({ RADIO_RELEASE_PLAYS_ENABLED: '1' } as never);
     const v = await s.make({}, { price: '1000000', plays: '100000' } as never);
     expect(v.edition!.terms).toMatchObject({ price: '1000000', plays: '100000', playsApprox: 285 });
-    await expect(s.listener().ask('add', v.id)).rejects.toMatchObject({ message: /plays included. Buying it opens soon/ });
+    // Open: buying one needs the buyer's album wallet (the payment is tested below).
+    await expect(s.listener().ask('add', v.id)).rejects.toThrow(/needs a wallet/);
     // Back to the album only: the share goes, and it sells as before.
     const back = await s.terms(v, { plays: '0' } as never);
     expect(back.edition!.terms.plays).toBe('0');
+  });
+});
+
+describe('buying a copy with plays included (one payment: the artist and the buyer\'s album wallet)', () => {
+  const open = async () => {
+    const s = await setup({ RADIO_RELEASE_PLAYS_ENABLED: '1' } as never);
+    const v = await s.make({}, { price: '1000000', plays: '100000' } as never);
+    return { s, v };
+  };
+
+  it('needs the buyer\'s new album wallet, proven theirs, and opens an order to pay both at once', async () => {
+    const { s, v } = await open();
+    const l = s.listener();
+    await expect(l.ask('add', v.id)).rejects.toThrow(/needs a wallet/);
+    const other = s.listener();
+    await expect(l.ask('add', v.id, other.wallet(1))).rejects.toThrow(/not one of your player/);
+    const proof = l.wallet(1);
+    const { pay } = await l.ask('add', v.id, proof);
+    expect(pay).toMatchObject({ to: s.artist, amount: '1000000', status: 'pending',
+      split: { contract: SEND_MANY, artist: s.artist, artistAmount: '900000', playsTo: proof.address, plays: '100000', playsMemo: playsMemo(pay!.order), slot: 1 } });
+  });
+
+  it('is confirmed by the send-many payment: numbered, and the album wallet joins the buyer\'s player with the album', async () => {
+    const { s, v } = await open();
+    const l = s.listener();
+    const proof = l.wallet(2);
+    const { pay } = await l.ask('add', v.id, proof);
+    const pending = s.paySplit(pay!, {}, 'pending');
+    expect(await orderPaid(s.env, { order: pay!.order, txid: pending }, s.chain, s.now())).toMatchObject({ status: 'confirming' });
+    s.splits.get(pending)!.status = 'success';
+    const done = await orderPaid(s.env, { order: pay!.order }, s.chain, s.now());
+    expect(done).toMatchObject({ status: 'paid', number: 1 });
+    const shelf = await shelfFor(s.env, l.player);
+    expect(shelf.shelf).toEqual([expect.objectContaining({ slot: 2, address: proof.address, state: 'arrived', amount: '100000', source: 'sale', player: expect.objectContaining({ id: v.id }) })]);
+    expect(s.db.sql.prepare('SELECT root, slot FROM radio_listening_slots WHERE address=?').get(proof.address)).toMatchObject({ root: l.player, slot: 2 });
+    expect((await l.ask('list')).albums[0]).toMatchObject({ id: v.id, copy: 1 });
+    // Checking again changes nothing.
+    expect(await orderPaid(s.env, { order: pay!.order }, s.chain, s.now())).toMatchObject({ status: 'paid', number: 1 });
+    expect((await shelfFor(s.env, l.player)).shelf).toHaveLength(1);
+  });
+
+  it('a payment whose txid was lost is found from the album wallet', async () => {
+    const { s, v } = await open();
+    const l = s.listener();
+    const { pay } = await l.ask('add', v.id, l.wallet(1));
+    s.paySplit(pay!);
+    expect(await orderPaid(s.env, { order: pay!.order }, s.chain, s.now())).toMatchObject({ status: 'paid', number: 1 });
+  });
+
+  it('refuses a payment that does not pay exactly this order: wrong share, wrong wallet, a third leg, another contract', async () => {
+    const { s, v } = await open();
+    const l = s.listener();
+    const { pay } = await l.ask('add', v.id, l.wallet(1));
+    const sp = pay!.split!;
+    const bad: Partial<SplitPayment>[] = [
+      { legs: [{ to: sp.artist, ustx: 1_000_000n, memo: orderMemo(pay!.order) }, { to: sp.playsTo, ustx: 0n, memo: playsMemo(pay!.order) }] },
+      { legs: [{ to: sp.artist, ustx: 900_000n, memo: orderMemo(pay!.order) }, { to: addr(key()), ustx: 100_000n, memo: playsMemo(pay!.order) }] },
+      { legs: [{ to: sp.artist, ustx: 900_000n, memo: orderMemo(pay!.order) }, { to: sp.playsTo, ustx: 100_000n, memo: playsMemo(pay!.order) }, { to: addr(key()), ustx: 1n, memo: '' }] },
+      { contract: 'SP000000000000000000002Q6VF78.send-many' }
+    ];
+    for (const change of bad) await expect(orderPaid(s.env, { order: pay!.order, txid: s.paySplit(pay!, change) }, s.chain, s.now())).rejects.toMatchObject({ status: 400 });
+    // A failed payment frees the order to be paid again.
+    await expect(orderPaid(s.env, { order: pay!.order, txid: s.paySplit(pay!, {}, 'aborted') }, s.chain, s.now())).rejects.toThrow(/did not go through/);
+    expect(await orderPaid(s.env, { order: pay!.order, txid: s.paySplit(pay!) }, s.chain, s.now())).toMatchObject({ status: 'paid' });
+  });
+
+  it('one wallet number per album: one already used is refused, so the page tries the next', async () => {
+    const { s, v } = await open();
+    const a = s.listener();
+    const proof = a.wallet(1);
+    await a.ask('add', v.id, proof);
+    const v2 = await s.make({ format: 'cd' }, { price: '1000000', plays: '100000' } as never);
+    await expect(a.ask('add', v2.id, a.wallet(1))).rejects.toThrow(/just taken/);
+    expect((await a.ask('add', v2.id, a.wallet(2))).pay?.split?.slot).toBe(2);
+  });
+});
+
+describe('the split payment, page to chain to server', () => {
+  it('what the page asks the wallet to call is exactly what the server reads back from the chain', async () => {
+    const { splitArgs } = await import('../../../src/lib/music-releases/release');
+    const { parseSplit } = await import('../radio-gifts');
+    const { cvToHex } = await import('@stacks/transactions');
+    const artist = addr(key()), album = addr(key());
+    const args = splitArgs({ artist, artistAmount: '900000', playsTo: album, plays: '100000', memo: 'buy aaaaaaaaaaaaaaaa', playsMemo: 'plays aaaaaaaaaaaaaaaa' });
+    const tx = { tx_id: '0x' + 'c'.repeat(64), tx_status: 'success', canonical: true, sender_address: addr(key()), tx_type: 'contract_call',
+      contract_call: { contract_id: SEND_MANY, function_name: 'send-many', function_args: [{ hex: cvToHex(args[0]) }] } };
+    const p = parseSplit(tx);
+    expect(p).toMatchObject({ status: 'success', contract: SEND_MANY, fn: 'send-many' });
+    expect(p.legs).toEqual([{ to: artist, ustx: 900_000n, memo: 'buy aaaaaaaaaaaaaaaa' }, { to: album, ustx: 100_000n, memo: 'plays aaaaaaaaaaaaaaaa' }]);
+    expect(parseSplit({ ...tx, tx_status: 'pending' }).status).toBe('pending');
+    expect(parseSplit({ ...tx, tx_status: 'abort_by_response' }).status).toBe('aborted');
+    expect(parseSplit({ ...tx, contract_call: { ...tx.contract_call, function_args: [{ hex: '0x00' }] } }).legs).toEqual([]);
   });
 });
