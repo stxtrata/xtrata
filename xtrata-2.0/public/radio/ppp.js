@@ -12157,7 +12157,7 @@ function tC(t) {
     return w;
   };
   for (const u of i) {
-    const g = d(o.filter((w) => w.to === u.recipient), u.amount);
+    const g = d(o.filter((w) => w.to === u.recipient || !!t.chosen && u.recipient === t.chosen && w.kind === "deposit"), u.amount);
     g > 0n && d(o, g);
   }
   if (d(o, a) > 0n) return { ok: !1, reason: "more has left the wallet than was deposited" };
@@ -12384,9 +12384,9 @@ function sC(t) {
   async function Lr() {
     const x = s.address, $ = _e(), { balance: W, nonce: at } = await t.chain.account(x), zt = await t.history(x, !0);
     if (!zt.ok) return null;
-    const it = tC({ self: x, balance: W, inbound: zt.inbound, outgoing: zt.outgoing, gift: { sender: $.treasury, payer: $.returnTo } });
-    if (!it.ok) return null;
-    const S = Xt(), L = it.parts.filter((ie) => ie.kind === "deposit"), z = S && L.length ? [...it.parts.filter((ie) => ie.kind !== "deposit"), { to: S, kind: "deposit", amount: L.reduce((ie, le) => ie + le.amount, 0n), newest: Math.max(...L.map((ie) => ie.newest)) }].sort((ie, le) => ie.newest - le.newest) : it.parts, lt = eC(z, dc);
+    const it = Xt(), S = tC({ self: x, balance: W, inbound: zt.inbound, outgoing: zt.outgoing, gift: { sender: $.treasury, payer: $.returnTo }, ...it ? { chosen: it } : {} });
+    if (!S.ok) return null;
+    const L = S.parts.filter((ie) => ie.kind === "deposit"), z = it && L.length ? [...S.parts.filter((ie) => ie.kind !== "deposit"), { to: it, kind: "deposit", amount: L.reduce((ie, le) => ie + le.amount, 0n), newest: Math.max(...L.map((ie) => ie.newest)) }].sort((ie, le) => ie.newest - le.newest) : S.parts, lt = eC(z, dc);
     return { balance: W, nonce: at, parts: z, steps: lt.steps, tooSmall: lt.tooSmall.length };
   }
   const ii = () => St ? { state: "unavailable" } : !ft || t.now() - ft.at > gn || i !== void 0 && i !== ft.balance ? { state: "none" } : ft.plan;

@@ -137,6 +137,12 @@ export interface LedgerInput {
   outgoing: Outgoing[];
   /** Transfers from `sender` (the gift treasury) are the gift; it goes back to `payer` (the gifter, or the treasury for a campaign). */
   gift?: { sender: string; payer: string };
+  /**
+   * An address the listener chose for their own top-ups (moving to another player, say). A return already sent there
+   * came out of their top-ups, not out of the gift: without this it would be counted against the oldest money first
+   * (the gift), and what is left of the gift would then look like a top-up.
+   */
+  chosen?: string;
 }
 
 export type Ledger =
@@ -182,7 +188,7 @@ export function buildLedger(input: LedgerInput): Ledger {
 
   // A return reduces what the address it went to had put in; anything beyond that was someone else's money.
   for (const r of returns) {
-    const rest = take(entries.filter((e) => e.to === r.recipient), r.amount);
+    const rest = take(entries.filter((e) => e.to === r.recipient || (!!input.chosen && r.recipient === input.chosen && e.kind === 'deposit')), r.amount);
     if (rest > 0n) take(entries, rest);
   }
   if (take(entries, spent) > 0n) return { ok: false, reason: 'more has left the wallet than was deposited' };
