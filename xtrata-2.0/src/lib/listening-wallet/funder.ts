@@ -29,6 +29,11 @@ export interface InboundTransfer {
   blockHeight: number;
   /** Position inside the block, to order transfers that share one. */
   txIndex: number;
+  /**
+   * Hiro's `transfer_type` (stx-transfer, stx-transfer-memo…). Hiro lists one plain transfer TWICE, once as each
+   * (seen 30 Nov 2026): the history counts rows by it, and counts the money once.
+   */
+  transferType?: string;
 }
 
 export type FunderResult =
@@ -68,7 +73,7 @@ export function parseInbound(body: unknown): { total: number; transfers: Inbound
     if (typeof r?.sender !== 'string' || typeof r.amount !== 'string' || typeof r.tx_id !== 'string') return null;
     const blockHeight = Number(r.block_height), txIndex = Number(r.tx_index ?? 0);
     if (!Number.isSafeInteger(blockHeight) || !Number.isSafeInteger(txIndex)) return null;
-    transfers.push({ sender: r.sender, amount: r.amount, txId: r.tx_id, blockHeight, txIndex });
+    transfers.push({ sender: r.sender, amount: r.amount, txId: r.tx_id, blockHeight, txIndex, ...(typeof r.transfer_type === 'string' ? { transferType: r.transfer_type } : {}) });
   }
   return { total: b.total, transfers };
 }

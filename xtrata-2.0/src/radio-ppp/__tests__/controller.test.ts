@@ -1629,6 +1629,17 @@ describe('gifted wallets and gift players', () => {
       expect(s.ppp.snapshot().payingOn).toBe(false);
     });
 
+    it('an address the listener chose (moving to another player) takes their top-ups; the unused gift still goes to the gifter', async () => {
+      const s = await gifted(500_000n);
+      const NEXT = 'SP2CDR1G2FSWB09PC5E258JPJ8HSQ0BZW8DQVMAA';
+      s.gift.inbound = [inb(TREASURY, 300_000n, 10), inb(DEPOSITOR, 200_000n, 20)];
+      s.ppp.setReturnAddress(NEXT);
+      await s.ppp.returnFunds('all');
+      expect(s.ppp.snapshot().returnPlan).toMatchObject({ state: 'ready', steps: [{ to: NEXT, kind: 'deposit', send: '197000' }, { to: GIFTER, kind: 'gift', send: '297000' }] });
+      await s.ppp.returnFunds('all');
+      expect(lastSent(s)).toEqual({ to: NEXT, amount: '197000' });
+    });
+
     it('the same balance with no top-up goes entirely back to the gifter, in one part', async () => {
       const s = await gifted(120_000n);
       s.gift.inbound = [inb(TREASURY, 300_000n, 10)];

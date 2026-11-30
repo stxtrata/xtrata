@@ -78,17 +78,24 @@ export async function readHistory(
 ): Promise<History> {
   if (!isMainnetStandardAddress(address)) return { ok: false };
   try {
+    // Hiro lists one plain transfer as two rows (stx-transfer and stx-transfer-memo: same transaction, sender and
+    // amount). Rows are counted by their type, to know the list was read in full; the money is counted once.
     const inbound = new Map<string, InboundTransfer>();
+    const rows = new Set<string>();
+    const take = (t: InboundTransfer) => {
+      rows.add(`${t.txId}:${t.txIndex}:${t.transferType ?? ''}`);
+      inbound.set(`${t.txId}:${t.txIndex}:${t.sender}:${t.amount}`, t);
+    };
     const first = parseInbound(await get(`/extended/v1/address/${address}/stx_inbound?limit=${PAGE}&offset=0`));
     if (!first || first.total > MAX_INBOUND_PAGES * PAGE) return { ok: false };
-    for (const t of first.transfers) inbound.set(t.txId + ':' + t.txIndex, t);
+    first.transfers.forEach(take);
     for (let offset = PAGE; offset < first.total; offset += PAGE) {
       const page = parseInbound(await get(`/extended/v1/address/${address}/stx_inbound?limit=${PAGE}&offset=${offset}`));
       if (!page || !page.transfers.length) return { ok: false };
-      for (const t of page.transfers) inbound.set(t.txId + ':' + t.txIndex, t);
+      page.transfers.forEach(take);
     }
     // A transfer landing while paging shifts the offsets and repeats or hides a row: not complete, so not an answer.
-    if (inbound.size !== first.total) return { ok: false };
+    if (rows.size !== first.total) return { ok: false };
 
     const outgoing = new Map<string, Outgoing>();
     if (withOutgoing) {
