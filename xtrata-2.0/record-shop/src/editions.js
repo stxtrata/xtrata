@@ -30,7 +30,7 @@ export function initEditions(app){
   box(g,.66,.06,LEN+.06,M.walnut,BX-.3,2.35,ZC);box(g,.62,.5,LEN-.06,M.dark,BX-.295,.25,ZC);
   box(g,.03,.012,LEN-.06,trim,FRONT-.004,.505,ZC,{cast:false});
   for(const y of CD_ROWS){box(g,.6,.04,LEN-.06,M.walnut,BX-.305,y,ZC);box(g,.012,.016,LEN-.06,trim,FRONT-.004,y+.026,ZC,{cast:false});}
-  app.addCollider(FRONT-.02,8,Z0-.05,Z1+.05);app.addOccluder(.62,2.35,LEN,BX-.3,1.175,ZC);
+  app.addCollider(FRONT-.02,8,Z0-.05,Z1+.05);app.addOccluder(.3,2.35,LEN,BX-.17,1.175,ZC); // behind the items only: it stops clicks reaching through the unit, never the items' own targets
 
   const strip=new THREE.MeshBasicMaterial({color:0xcff6ff});box(g,.03,.012,LEN-.2,strip,FRONT-.03,2.06,ZC,{cast:false});
   const lamp=new THREE.PointLight(0xe6f7ff,6,4.2,1.7);lamp.position.set(FRONT-.45,2.15,ZC);scene.add(lamp);
@@ -74,7 +74,7 @@ export function initEditions(app){
         const m=new THREE.Mesh(ST.geo(rel),ST.caseMats(rel));m.castShadow=true;g.add(m);
         const s=ST.addSlot({fixture:'edition',kind:'face',own:true,rel,row:row.R,mesh:m,pos:new THREE.Vector3(FRONT+.035+CD.TA/2,y+.02+CD.H/2,zc),rotY:RY,normal:new THREE.Vector3(-1,0,0),z0:zc-w/2,z1:zc+w/2});
         row.R.slots.push(s);ST.primary[rel.id]=s;ED.cd.push(s);ST.place(s,0,false);
-        const pm=new THREE.Mesh(new THREE.PlaneGeometry(CD.W+.02,CD.H+.02),M.pick);pm.position.set(FRONT-.005,s.pos.y,zc);pm.rotation.y=RY;g.add(pm);
+        const pm=new THREE.Mesh(new THREE.PlaneGeometry(CD.W+.02,CD.H+.02),M.pick);pm.position.set(FRONT-.03,s.pos.y,zc);pm.rotation.y=RY;g.add(pm);
         app.addPick(pm,{reach:3.3,resolve:()=>ST.slotTarget(s)});
       }else{
         const size=rel.vinyl===7?7:12,j=JK[size];
@@ -82,10 +82,12 @@ export function initEditions(app){
         const m=V.makeJacketMesh(rel,size);m.position.y=j.s/2;piv.add(m);
         const it={id:'edlane-'+lane.items.length,rel,lane,idx:lane.items.length,pos:lane.items.length,pg:0,out:false,piv,mesh:m,ang:-.14,lift:0,edition:true};
         lane.items.push(it);V.items.push(it);if(!V.primary[rel.id])V.primary[rel.id]=it;ED.vinyl.push(it);
-        const pm=new THREE.Mesh(new THREE.PlaneGeometry(j.s+.02,j.s+.02),M.pick);pm.position.set(FRONT-.005,y+.02+j.s/2,zc);pm.rotation.y=RY;g.add(pm);
+        const pm=new THREE.Mesh(new THREE.PlaneGeometry(j.s+.02,j.s+.02),M.pick);pm.position.set(FRONT-.03,y+.02+j.s/2,zc);pm.rotation.y=RY;g.add(pm);
         app.addPick(pm,{reach:3.3,resolve:()=>it.out?null:V.itemTarget(it)});
       }
-      const t=tagFor(rel);tags.set(rel,t);plane(g,.24,.072,basic(t),FRONT-.006,y-.05,zc,RY);}
+      const t=tagFor(rel);tags.set(rel,t);const tp=plane(g,.24,.072,basic(t),FRONT-.03,y-.05,zc,RY);
+      app.addPick(tp,{id:'edtag:'+rel.id,get title(){return rel.title+' · '+rel.edition.name;},get sub(){const s=editionState(rel.edition);return s.can?priceText(rel.edition.price)+' · '+s.text:s.text;},
+        get hint(){return editionState(rel.edition).can?'Click to buy — opens the order page':'Click to look at it';},reach:3.6,click:()=>{if(!ED.buy(rel,true))app.shop.openRelease(rel);}});}
     row.R.slots.sort((a,b)=>a.z0-b.z0);}
 
   // ---------- nothing to show: say why, never an empty shelf that looks like "none" by mistake ----------
@@ -99,8 +101,8 @@ export function initEditions(app){
   if(app.chain&&app.chain.enabled)for(const a of new Set(ED.list.map(r=>r.edition.seller)))primaryName(a,bases).then(n=>{if(n){ED.names[a]=n;app.emit('editions');}}).catch(()=>{});
 
   ED.buyUrl=rel=>buyUrl(rel,cfg);
-  ED.buy=rel=>{const e=rel&&rel.edition,s=editionState(e);if(!s.can){app.toast(s.text);return false;}
-    const url=ED.buyUrl(rel);ED.lastBuy=url;const w=window.open(url,'_blank','noopener');if(!w)location.href=url;
+  ED.buy=(rel,quiet)=>{const e=rel&&rel.edition,s=editionState(e);if(!s.can){if(!quiet)app.toast(s.text);return false;}
+    const url=ED.buyUrl(rel);ED.lastBuy=url;const w=window.open(url,'_blank');if(w){try{w.opener=null;}catch(err){}}else location.href=url; // a blocked pop-up: go there in this tab
     app.toast('Opening the order page for “'+rel.title+'” — your copy is numbered there once it is paid for.');return true;};
   ED.describe=rel=>{const e=rel.edition;return {label:e.label||[rel.title,e.name,formatName(e.format)].join(' · '),kind:typeName(rel.type),price:priceText(e.price),sold:e.sold+' of '+e.size+' sold',left:e.soldOut?'Sold out':e.remaining+' left',state:editionState(e),by:ED.seller(rel)};};
   ED.qa=()=>({state:ED.state,count:ED.list.length,cd:ED.cd.length,vinyl:ED.vinyl.length,unshelved:ED.unshelved.length,notice:ED.notice?ED.notice.userData.msg:null,names:{...ED.names},lastBuy:ED.lastBuy||null});
