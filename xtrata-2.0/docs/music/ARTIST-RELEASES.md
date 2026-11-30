@@ -82,6 +82,13 @@ Each has its own switch on the `xtrata` Pages project, and both need `RADIO_RELE
   the price, an order with a payment on its way keeps its price. With sales paused a priced album is neither sold nor
   given away, and a payment already made still counts. A chain that cannot be read is an error, never "unpaid".
 
+- **Plays included, `RADIO_RELEASE_PLAYS_ENABLED=1`** (claude/album-onboarding-sales-plan.md; also needs sales on). An
+  edition's signed sale terms may carry a plays share (`plays`, microSTX, at least 0.01 STX and less than the price): that
+  part of each copy's price goes into the buyer's player as plays of the album, the rest to the artist. Off by default:
+  until buying one in a single payment (artist share plus plays share) is built, no such terms can be signed, and an
+  edition carrying one cannot be ordered. An album wallet with no plays of its own left plays its songs from the player's
+  main credits (wallet box `rootPlay`).
+
 Not built: paying from the player's own balance (needs a new wallet box payment action), plays bundled with a sale,
 refunds through Xtrata, editing or deleting a release.
 

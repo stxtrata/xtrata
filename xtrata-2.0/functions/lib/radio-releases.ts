@@ -16,7 +16,7 @@ import { queryAll, run } from './db';
 import { applyHiroApiKey, getHiroApiKeys, isTransientHiroStatus, shouldRetryWithNextHiroKey } from './hiro-keys';
 import { catalogueSongs, ensureGiftTables, GiftError, giftsConfig, playerView, storePlayer, type ChainTransfer, type GiftChain, type GiftDeps, type GiftEnv } from './radio-gifts';
 import {
-  contentHash, editionLabel, editionName, FORMAT_NAME, titleKey, validateContent, validateDraft, validateTerms, verifyContentSignature, verifyTermsSignature,
+  contentHash, editionLabel, editionName, FORMAT_NAME, playsFor, titleKey, validateContent, validateDraft, validateTerms, verifyContentSignature, verifyTermsSignature,
   type EditionContent, type EditionDraft, type EditionStatus, type TermsRequest
 } from '../../src/lib/music-releases/edition';
 import { kindOf } from '../../src/lib/music-releases/kind';
@@ -31,15 +31,23 @@ export type ReleaseEnv = GiftEnv & {
   RADIO_RELEASES_ENABLED?: string;
   /** Stage 3: artists may put a price on a release; buyers pay the artist directly. Off unless "1". */
   RADIO_RELEASE_SALES_ENABLED?: string;
+  /** Editions sold with plays included (the artist's share and the buyer's plays in one payment). Off unless "1". */
+  RADIO_RELEASE_PLAYS_ENABLED?: string;
 };
 export const releasesEnabled = (env: ReleaseEnv) => env.RADIO_RELEASES_ENABLED === '1';
 export const salesEnabled = (env: ReleaseEnv) => releasesEnabled(env) && env.RADIO_RELEASE_SALES_ENABLED === '1';
 /** What the page needs to know: releases on or off, and which ways of distributing one are open. */
+/**
+ * Editions sold with plays included (claude/album-onboarding-sales-plan.md). Off until buying one (the artist's share and
+ * the plays share in one payment) is built: until then no terms with plays can be signed, so nothing is sold that way.
+ */
+export const playsSalesEnabled = (env: ReleaseEnv) => salesEnabled(env) && env.RADIO_RELEASE_PLAYS_ENABLED === '1';
+
 export function releasesConfig(env: ReleaseEnv, request?: Request) {
   const enabled = releasesEnabled(env);
   let gifts = false;
   try { gifts = giftsConfig(env, null, request).enabled; } catch { /* gifts not set up here */ }
-  return { enabled, copies: enabled && env.RADIO_RELEASE_COPIES_ENABLED === '1' && gifts, sales: salesEnabled(env) };
+  return { enabled, copies: enabled && env.RADIO_RELEASE_COPIES_ENABLED === '1' && gifts, sales: salesEnabled(env), playsIncluded: playsSalesEnabled(env) };
 }
 /** Releases one wallet may make in a day. */
 export const RELEASES_PER_DAY = 20;
@@ -89,6 +97,8 @@ export async function ensureReleaseTables(env: ReleaseEnv) {
   // (never recomputed), and may belong to a basket (checkout). seen_at: when its payment was first seen.
   for (const column of ['number INTEGER', 'reserved_until INTEGER', 'checkout TEXT', 'seen_at INTEGER']) await addColumn(env, 'radio_release_orders', column);
   await run(env, 'CREATE UNIQUE INDEX IF NOT EXISTS radio_release_orders_number ON radio_release_orders(release, number) WHERE number IS NOT NULL');
+  // Plays included (claude/album-onboarding-sales-plan.md): microSTX of each copy's price that funds the buyer's plays of it.
+  await addColumn(env, 'radio_releases', 'plays_share INTEGER NOT NULL DEFAULT 0');
   // The rack (claude/radio-album-rack-plan.md): albums a player has put away that are not on its release shelf (the
   // albums every player comes loaded with, and the albums in its numbered wallets). Still the player's: shown again on request.
   await run(env, 'CREATE TABLE IF NOT EXISTS radio_rack_archive(player TEXT NOT NULL, album TEXT NOT NULL, archived_at INTEGER NOT NULL, PRIMARY KEY(player, album))');
@@ -120,13 +130,14 @@ export interface ReleaseView extends PlayerView {
 }
 export interface EditionView {
   content: EditionContent; contentHash: string; contentSignature: string; name: string; label: string;
-  terms: { price: string; status: EditionStatus; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; termsIssued: number; termsSignature: string };
+  /** `plays`: microSTX of the price that funds the buyer's plays of this album ("0": the album only); `playsApprox`: about how many plays. */
+  terms: { price: string; status: EditionStatus; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; termsIssued: number; termsSignature: string; plays: string; playsApprox: number };
   sold: number; reserved: number; remaining: number; soldOut: boolean;
 }
 type ReleaseRow = {
   id: string; artist: string; created_at: number; price?: number | null; price_issued?: number | null;
   edition?: string | null; content_hash?: string | null; content_sig?: string | null; terms_sig?: string | null; size?: number | null;
-  status?: string | null; ended_reason?: string | null; in_shop?: number | null; edition_no?: number | null;
+  status?: string | null; ended_reason?: string | null; in_shop?: number | null; edition_no?: number | null; plays_share?: number | null;
 };
 
 async function view(env: ReleaseEnv, r: ReleaseRow): Promise<ReleaseView | null> {
@@ -148,7 +159,8 @@ async function editionView(env: ReleaseEnv, r: ReleaseRow, sold: number): Promis
   return {
     content, contentHash: r.content_hash!, contentSignature: r.content_sig!, name: editionName(content.editionNo), label: editionLabel(content),
     terms: { price: String(BigInt(r.price ?? 0)), status: (r.status ?? 'on-sale') as EditionStatus, endedReason: (r.ended_reason ?? null) as EditionView['terms']['endedReason'],
-      inShop: !!r.in_shop, termsIssued: Number(r.price_issued) || 0, termsSignature: r.terms_sig ?? '' },
+      inShop: !!r.in_shop, termsIssued: Number(r.price_issued) || 0, termsSignature: r.terms_sig ?? '',
+      plays: String(BigInt(r.plays_share ?? 0)), playsApprox: playsFor(BigInt(r.plays_share ?? 0)) },
     sold, reserved, remaining: Math.max(0, size - sold - reserved), soldOut: sold >= size
   };
 }
@@ -245,15 +257,17 @@ export interface ShelfItem extends ReleaseView { hidden: boolean; addedAt: numbe
 export const ARCHIVE_MAX = 2000;
 
 async function shelfOf(env: ReleaseEnv, player: string): Promise<ShelfItem[]> {
-  const list = await rows<{ release: string; added_at: number; hidden: number; artist: string; created_at: number; price: number }>(env,
-    `SELECT s.release, s.added_at, s.hidden, r.artist, r.created_at, r.price FROM radio_release_shelf s JOIN radio_releases r ON r.id=s.release
+  // The whole release row, so an edition comes with its edition details (its format: the rack shows vinyl as vinyl).
+  const list = await rows<ReleaseRow & { added_at: number; hidden: number }>(env,
+    `SELECT r.*, s.added_at, s.hidden FROM radio_release_shelf s JOIN radio_releases r ON r.id=s.release
       WHERE s.player=? AND s.removed_at IS NULL ORDER BY s.added_at DESC LIMIT ?`, [player, SHELF_MAX]);
   const out: ShelfItem[] = [];
   const copies = new Map((await rows<{ release: string; number: number }>(env, "SELECT release, number FROM radio_release_orders WHERE player=? AND status='paid' AND number IS NOT NULL", [player]))
     .map((o) => [o.release, Number(o.number)]));
   for (const s of list) {
-    const v = await view(env, { id: s.release, artist: s.artist, created_at: s.created_at, price: s.price });
-    if (v) out.push({ ...v, hidden: !!s.hidden, addedAt: Number(s.added_at), ...(copies.has(s.release) ? { copy: copies.get(s.release) } : {}) });
+    const { added_at, hidden, ...row } = s;
+    const v = await view(env, row);
+    if (v) out.push({ ...v, hidden: !!hidden, addedAt: Number(added_at), ...(copies.has(row.id) ? { copy: copies.get(row.id) } : {}) });
   }
   return out;
 }
@@ -502,6 +516,7 @@ export async function createEdition(env: ReleaseEnv, body: { content?: EditionCo
   if (t.artist !== c.artist || t.edition !== hash) throw new GiftError('Those sale terms are for a different edition.', 400);
   if (t.status === 'ended') throw new GiftError('A new edition starts on sale or paused.', 400);
   if (!verifyTermsSignature(t, body.termsSignature)) throw new GiftError('Those sale terms were not signed by this player.', 403);
+  playsAllowed(env, t);
   await ensureReleaseTables(env);
   const recent = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_releases WHERE artist=? AND created_at>?', [c.artist, deps.now - 86_400_000]);
   if (Number(recent?.n) >= RELEASES_PER_DAY) throw new GiftError('That is a lot of releases for one day. Try again tomorrow.', 429);
@@ -513,14 +528,19 @@ export async function createEdition(env: ReleaseEnv, body: { content?: EditionCo
   const stored = await one<{ owner: string }>(env, 'SELECT owner FROM radio_gift_players WHERE id=?', [made.id]);
   if (made.existing || stored?.owner !== c.artist) throw new GiftError('That edition already exists.', 409);
   try {
-    await run(env, `INSERT INTO radio_releases(id, artist, created_at, price, price_issued, edition, content_hash, content_sig, terms_sig, size, status, in_shop, title_key, format, edition_no)
-      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [made.id, c.artist, deps.now, Number(t.price), t.issued, JSON.stringify(c), hash, body.signature, body.termsSignature, c.size, t.status, t.inShop ? 1 : 0, titleKey(c.title), c.format, c.editionNo]);
+    await run(env, `INSERT INTO radio_releases(id, artist, created_at, price, price_issued, edition, content_hash, content_sig, terms_sig, size, status, in_shop, title_key, format, edition_no, plays_share)
+      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [made.id, c.artist, deps.now, Number(t.price), t.issued, JSON.stringify(c), hash, body.signature, body.termsSignature, c.size, t.status, t.inShop ? 1 : 0, titleKey(c.title), c.format, c.editionNo, Number(t.plays ?? 0)]);
   } catch (e) {
     if (/UNIQUE|constraint/i.test(String((e as Error)?.message ?? e))) throw new GiftError('Another edition of this title and format was made a moment ago. Check it and sign again.', 409);
     throw e;
   }
   return releaseView(env, made.id);
+}
+
+/** Terms with plays included only while that way of selling is open (it needs the split payment to buy). */
+function playsAllowed(env: ReleaseEnv, t: TermsRequest) {
+  if (t.plays && t.plays !== '0' && !playsSalesEnabled(env)) throw new GiftError('Selling with plays included opens soon. Sign it as the album only for now.', 409);
 }
 
 /** New sale terms for an edition: price, on sale / paused / ended, in the shop. Ended is for good. */
@@ -529,6 +549,7 @@ export async function setTerms(env: ReleaseEnv, body: { request?: TermsRequest; 
   let t: TermsRequest;
   try { t = validateTerms(body?.request as TermsRequest, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
   if (!verifyTermsSignature(t, body.signature)) throw new GiftError('Those sale terms were not signed by this player.', 403);
+  playsAllowed(env, t);
   await ensureReleaseTables(env);
   const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE content_hash=?', [t.edition]);
   if (!r) throw new GiftError('That edition was not found.', 404);
@@ -538,8 +559,8 @@ export async function setTerms(env: ReleaseEnv, body: { request?: TermsRequest; 
   const sold = await one<{ n: number }>(env, "SELECT COUNT(*) AS n FROM radio_release_orders WHERE release=? AND status='paid'", [r.id]);
   const status: EditionStatus = Number(sold?.n) >= Number(r.size) ? 'ended' : t.status;
   const reason = status !== 'ended' ? null : t.status === 'ended' ? 'artist' : 'sold-out';
-  const done = await run(env, `UPDATE radio_releases SET price=?, price_issued=?, status=?, ended_reason=?, in_shop=?, terms_sig=? WHERE id=? AND artist=? AND price_issued<? AND status<>'ended'`,
-    [Number(t.price), t.issued, status, reason, t.inShop ? 1 : 0, body.signature, r.id, r.artist, t.issued]) as { meta?: { changes?: number }; changes?: number };
+  const done = await run(env, `UPDATE radio_releases SET price=?, price_issued=?, status=?, ended_reason=?, in_shop=?, terms_sig=?, plays_share=? WHERE id=? AND artist=? AND price_issued<? AND status<>'ended'`,
+    [Number(t.price), t.issued, status, reason, t.inShop ? 1 : 0, body.signature, Number(t.plays ?? 0), r.id, r.artist, t.issued]) as { meta?: { changes?: number }; changes?: number };
   if (!(done?.meta?.changes ?? done?.changes)) throw new GiftError('Those terms were already used, or newer ones were signed. Sign again.', 409);
   return releaseView(env, r.id);
 }
@@ -567,6 +588,8 @@ async function stillHeld(env: ReleaseEnv, r: ReleaseRow, chain: Pick<GiftChain, 
 async function editionOrder(env: ReleaseEnv, r: ReleaseRow, player: string, price: bigint, existing: OrderRow | null, now: number, chain?: Pick<GiftChain, 'ownerOf'>): Promise<OrderView | null> {
   if (r.status === 'ended') throw new GiftError(r.ended_reason === 'sold-out' ? 'This edition is sold out.' : 'This edition has ended.', 409);
   if (r.status === 'paused') throw new GiftError('Sales of this edition are paused right now.', 409);
+  // Plays included is bought with one payment that also funds the buyer's player: until that is built, not this way.
+  if (Number(r.plays_share) > 0) throw new GiftError('This edition comes with plays included. Buying it opens soon.', 409);
   if (existing && (existing.txid || Number(existing.reserved_until) > now)) {
     if (!existing.txid && BigInt(existing.price) !== price) await run(env, "UPDATE radio_release_orders SET price=? WHERE id=? AND status='pending' AND txid IS NULL", [Number(price), existing.id]);
     return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [existing.id]))!);

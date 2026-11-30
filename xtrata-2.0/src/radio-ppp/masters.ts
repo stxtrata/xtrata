@@ -13,13 +13,13 @@
  * A read that fails says so: never an empty list or a zero.
  */
 import { onArt, thumb } from './art';
-import { FORMAT_NAME, NOTE_LIMITS, SIZE_MAX, type EditionContent, type Format } from '../lib/music-releases/edition';
+import { FORMAT_NAME, NOTE_LIMITS, PLAYS_MIN, SIZE_MAX, playsFor, type EditionContent, type Format } from '../lib/music-releases/edition';
 import { PRICE_MAX, PRICE_MIN } from '../lib/music-releases/release';
 
 export interface MasterSong { id: number; title: string; artist: string }
 export interface EditionInfo {
   content: EditionContent; contentHash: string; name: string; label: string;
-  terms: { price: string; status: 'on-sale' | 'paused' | 'ended'; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean };
+  terms: { price: string; status: 'on-sale' | 'paused' | 'ended'; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; plays?: string };
   sold: number; reserved: number; remaining: number; soldOut: boolean;
 }
 export interface MasterRelease {
@@ -27,7 +27,8 @@ export interface MasterRelease {
   added: number; price: string; sold: number; edition?: EditionInfo;
 }
 export interface SongCounts { plays: number | null; likes: number | null }
-export interface EditionTerms { price: string; status: 'on-sale' | 'paused' | 'ended'; inShop: boolean }
+/** `plays`: microSTX of the price that funds the buyer's plays of the album (claude/album-onboarding-sales-plan.md). */
+export interface EditionTerms { price: string; status: 'on-sale' | 'paused' | 'ended'; inShop: boolean; plays?: string }
 
 export interface MastersDeps {
   json(url: string, init?: RequestInit): Promise<any>;
@@ -71,6 +72,14 @@ export const toMicro = (stx: string): string | null => {
   return micro === 0n || (micro >= PRICE_MIN && micro <= PRICE_MAX) ? micro.toString() : null;
 };
 const toStx = (micro: string) => (micro === '0' ? '' : priceText(micro).replace(/ STX$/, ''));
+/** A plays share typed in STX, as microSTX: at least 0.01 STX. Null when it is not one. */
+export const toPlays = (stx: string): string | null => {
+  const t = stx.trim().replace(/,/g, '');
+  const m = /^(\d{0,4})(?:\.(\d{1,6}))?$/.exec(t);
+  if (!m || (!m[1] && !m[2])) return null;
+  const micro = BigInt(m[1] || '0') * 1_000_000n + BigInt((m[2] ?? '').padEnd(6, '0') || '0');
+  return micro >= PLAYS_MIN ? micro.toString() : null;
+};
 
 const count = (n: number, one: string, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const ENDED = { artist: 'Ended by you', 'sold-out': 'Sold out', 'master-moved': 'Ended: a song or the cover left this player' } as const;
@@ -78,8 +87,12 @@ const ENDED = { artist: 'Ended by you', 'sold-out': 'Sold out', 'master-moved': 
 interface Draft {
   tracks: number[]; title: string; format: Format; cover: number | null; size: string;
   free: boolean; price: string; genre: string; description: string; credits: string; inShop: boolean; start: 'on-sale' | 'paused';
+  /** Plays included: part of each copy's price goes into the buyer's player as plays of this album. */
+  withPlays: boolean; plays: string;
 }
-const blank = (): Draft => ({ tracks: [], title: '', format: 'vinyl', cover: null, size: '100', free: false, price: '1', genre: '', description: '', credits: '', inShop: true, start: 'on-sale' });
+const blank = (): Draft => ({ tracks: [], title: '', format: 'vinyl', cover: null, size: '100', free: false, price: '1', genre: '', description: '', credits: '', inShop: true, start: 'on-sale', withPlays: false, plays: '0.1' });
+/** "about 285 plays" for a plays share. */
+const playsLine = (micro: string) => `about ${playsFor(BigInt(micro)).toLocaleString()} plays`;
 
 export function createMasters(mount: HTMLElement, deps: MastersDeps) {
   let address: string | undefined;
@@ -95,7 +108,9 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
   let working = '';            // what is happening now ("Checking…", "Waiting for your player…")
   let note = '', problem = ''; // the last outcome, and the last error
   // Changing an edition: which one, and which step (a new price, or "end it for good?").
-  let changing: { id: string; step: 'price' | 'end'; price: string } | null = null;
+  let changing: { id: string; step: 'price' | 'end'; price: string; plays: string } | null = null;
+  // Whether editions can be sold with plays included yet (GET /radio/release/config, `playsIncluded`).
+  let playsOpen = false, configAsked = false;
   let version = 0, painted = '';
   onArt(() => { if (songs?.length) { version++; paint(); } });
 
@@ -111,6 +126,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
   async function load(a: string) {
     if (loading) return;
     loading = true;
+    if (!configAsked) { configAsked = true; void deps.json('/radio/release/config').then((c) => { playsOpen = c?.playsIncluded === true; version++; deps.changed(); }, () => { configAsked = false; }); }
     const [s, r, c, i] = await Promise.allSettled([
       deps.json(`/radio/release/songs?wallet=${encodeURIComponent(a)}`),
       deps.json(`/radio/release/by?artist=${encodeURIComponent(a)}`),
@@ -167,10 +183,12 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (d.cover === null) return fail('Choose a cover.');
     if (!Number.isSafeInteger(size) || size < 1 || size > SIZE_MAX) return fail(`Copies: 1 to ${SIZE_MAX.toLocaleString()}.`);
     if (price === null) return fail('A price is free, or 0.1 to 1,000 STX.');
+    const plays = playsOpen && d.withPlays && price !== '0' ? toPlays(d.plays) : '0';
+    if (plays === null || (plays !== '0' && BigInt(plays) >= BigInt(price))) return fail('Plays included: at least 0.01 STX, and less than the price.');
     const notes = Object.fromEntries((['genre', 'description', 'credits'] as const).map((k) => [k, d[k].trim()]).filter(([, v]) => v));
     return {
       draft: { artist: address!, title: d.title.trim(), format: d.format, tracks: d.tracks, cover: d.cover, explicit: [], size, notes },
-      terms: { price, status: d.start, inShop: d.inShop } as EditionTerms
+      terms: { price, status: d.start, inShop: d.inShop, ...(plays !== '0' ? { plays } : {}) } as EditionTerms
     };
   }
 
@@ -203,7 +221,8 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
 
   async function change(r: MasterRelease, next: Partial<EditionTerms>) {
     const e = r.edition!;
-    const terms: EditionTerms = { price: e.terms.price, status: e.terms.status, inShop: e.terms.inShop, ...next };
+    const terms: EditionTerms = { price: e.terms.price, status: e.terms.status, inShop: e.terms.inShop, ...(e.terms.plays && e.terms.plays !== '0' ? { plays: e.terms.plays } : {}), ...next };
+    if (terms.plays === '0') delete terms.plays;
     const done = await signed('Waiting for your player…', async () => {
       deps.show?.('you');
       const s = await deps.signEdition!('terms', e.content, terms);
@@ -267,6 +286,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     const facts = el('span', 'mst-facts');
     facts.append(el('span', 'mst-price', priceText(t.price)), el('span', '', `${e.sold.toLocaleString()} of ${c.size.toLocaleString()} sold`));
     const state = t.status === 'ended' ? ENDED[t.endedReason ?? 'artist'] : t.status === 'on-sale' ? (t.inShop ? 'On sale · in the shop' : 'On sale') : 'Paused';
+    if (t.plays && t.plays !== '0') facts.append(el('span', '', `+ ${playsLine(t.plays)}`));
     facts.append(el('span', `mst-state mst-${t.status}`, state));
     head.append(art(c.cover), txt, facts);
     li.append(head);
@@ -280,21 +300,34 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       input.setAttribute('aria-label', 'New price in STX (0 for free)');
       input.oninput = () => { if (changing) changing.price = input.value; };
       box.append(input, el('span', 'mst-unit', 'STX'));
-      row.append(box, btn('mst-go', 'Sign new price', () => {
+      const extra: HTMLElement[] = [];
+      if (playsOpen || (t.plays && t.plays !== '0')) {
+        const pbox = el('label', 'mst-inline');
+        const pin = el('input', 'mst-in') as HTMLInputElement;
+        pin.inputMode = 'decimal'; pin.value = changing.plays; pin.dataset.k = `plays-${r.id}`; pin.placeholder = '0 = album only';
+        pin.setAttribute('aria-label', 'Plays included in STX (0 for the album only)');
+        pin.oninput = () => { if (changing) changing.plays = pin.value; };
+        pbox.append(el('span', 'mst-unit', 'of it as plays'), pin, el('span', 'mst-unit', 'STX'));
+        extra.push(pbox);
+      }
+      row.append(box, ...extra, btn('mst-go', 'Sign new price', () => {
         const v = changing?.price.trim() ?? '';
         const micro = v === '' || v === '0' ? '0' : toMicro(v);
         if (micro === null) { problem = 'A price is free (0), or 0.1 to 1,000 STX.'; bump(); return; }
-        void change(r, { price: micro });
+        const pv = changing?.plays.trim() ?? '';
+        const plays = !extra.length || pv === '' || pv === '0' || micro === '0' ? '0' : toPlays(pv);
+        if (plays === null || (plays !== '0' && BigInt(plays) >= BigInt(micro))) { problem = 'Plays included: at least 0.01 STX, and less than the price.'; bump(); return; }
+        void change(r, { price: micro, plays });
       }, `save-${r.id}`), btn('mst-ghost', 'Keep it', () => { changing = null; bump(); }));
     } else if (changing?.id === r.id && changing.step === 'end') {
       row.append(el('span', 'mst-warn', `End it for good? The ${e.remaining.toLocaleString()} unsold ${e.remaining === 1 ? 'copy' : 'copies'} can never be sold.`),
         btn('mst-danger', 'End for good', () => void change(r, { status: 'ended' })), btn('mst-ghost', 'Keep it', () => { changing = null; bump(); }));
     } else {
       row.append(
-        btn('mst-ghost', 'Change price', () => { changing = { id: r.id, step: 'price', price: toStx(t.price) || '0' }; problem = ''; bump(); }, `price-open-${r.id}`),
+        btn('mst-ghost', 'Change price', () => { changing = { id: r.id, step: 'price', price: toStx(t.price) || '0', plays: t.plays && t.plays !== '0' ? toStx(t.plays) : '0' }; problem = ''; bump(); }, `price-open-${r.id}`),
         btn('mst-ghost', t.status === 'on-sale' ? 'Pause' : 'Put on sale', () => void change(r, { status: t.status === 'on-sale' ? 'paused' : 'on-sale' })),
         btn('mst-ghost', t.inShop ? 'Take out of shop' : 'Put in shop', () => void change(r, { inShop: !t.inShop })),
-        btn('mst-ghost mst-end', 'End…', () => { changing = { id: r.id, step: 'end', price: '' }; problem = ''; bump(); })
+        btn('mst-ghost mst-end', 'End…', () => { changing = { id: r.id, step: 'end', price: '', plays: '' }; problem = ''; bump(); })
       );
     }
     for (const b of row.querySelectorAll('button')) (b as HTMLButtonElement).disabled = busy;
@@ -342,7 +375,11 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       const facts = el('ul', 'mst-sum');
       for (const line of [
         `${c.size.toLocaleString()} ${c.size === 1 ? 'copy' : 'copies'}, numbered 1 to ${c.size.toLocaleString()}. One per player.`,
-        `${price}${price === 'Free' ? '' : ' each, paid straight to this player'}. ${d.start === 'on-sale' ? 'On sale as soon as it is made' : 'Paused until you put it on sale'}${d.inShop ? ', in the Xtrata record shop' : ''}.`,
+        (() => {
+          const plays = playsOpen && d.withPlays && !d.free ? toPlays(d.plays) : null;
+          const pay = price === 'Free' ? 'Free' : plays ? `${price} each: ${priceText((BigInt(toMicro(d.price) ?? '0') - BigInt(plays)).toString())} paid straight to this player, and ${priceText(plays)} into the buyer's player as ${playsLine(plays)} of this album` : `${price} each, paid straight to this player`;
+          return `${pay}. ${d.start === 'on-sale' ? 'On sale as soon as it is made' : 'Paused until you put it on sale'}${d.inShop ? ', in the Xtrata record shop' : ''}.`;
+        })(),
         c.art.length ? `Includes ${count(c.art.length, 'piece')} of artwork this player holds.` : '',
         'Once signed, the songs, cover, format, size and notes are fixed for good, like a pressing. Only the price, pausing and ending can change.'
       ].filter(Boolean)) facts.append(el('li', '', line));
@@ -395,6 +432,21 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (!draft.free) { const p = textInput('price', 12, '1'); p.inputMode = 'decimal'; priceRow.append(p, el('span', 'mst-unit', 'STX')); }
     priceRow.append(free);
     box.append(field('Price each', 'Free, or 0.1 to 1,000 STX, paid straight to this player. You can change it later.', priceRow));
+    if (playsOpen && !draft.free) {
+      const wrap = el('div', 'mst-f');
+      const on = el('label', 'mst-check');
+      const wc = el('input') as HTMLInputElement; wc.type = 'checkbox'; wc.checked = draft.withPlays; wc.dataset.k = 'd-withPlays';
+      wc.onchange = () => { draft.withPlays = wc.checked; bump(); };
+      on.append(wc, document.createTextNode(' Include plays with each copy'));
+      wrap.append(on);
+      if (draft.withPlays) {
+        const row = el('div', 'mst-inline');
+        const pin = textInput('plays', 12, '0.1'); pin.inputMode = 'decimal';
+        row.append(pin, el('span', 'mst-unit', 'STX of each price'));
+        wrap.append(row, el('small', 'mst-hint', `Goes into the buyer's player for this album only (0.1 STX is ${playsLine('100000')}); the rest of the price is yours. A buyer with no player gets one. When these plays run out, the album plays from their own credits.`));
+      } else wrap.append(el('small', 'mst-hint', 'Off: the album only, played with the buyer\'s own plays.'));
+      box.append(wrap);
+    }
     const more = el('details', 'mst-more') as HTMLDetailsElement;
     more.dataset.k = 'd-more';
     more.append(el('summary', '', 'Notes (optional)'),

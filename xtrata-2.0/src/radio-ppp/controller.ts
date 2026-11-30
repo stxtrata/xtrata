@@ -249,6 +249,8 @@ export interface Snapshot {
   gift: { player: PlayerView | null; from: string | null; source: string; amount: string; drop?: 'players' | null } | null;
   /** Paid plays this gifted wallet still buys, counting payments in flight and songs waiting to be paid. */
   giftPlays: number;
+  /** An album wallet with no plays of its own left, playing its songs from the player's main credits. */
+  albumFromMain: boolean;
   /** What one play costs right now (microSTX): turns plays into STX for top-ups, never shown to the listener. */
   playCost: bigint;
   /**
@@ -535,12 +537,27 @@ export function createPppController(deps: PppDeps) {
     finally { giftLooking = false; }
   }
 
-  const inFlight = () => entries().reduce((sum, e) => (UNRESOLVED.includes(e.status) ? sum + BigInt(e.amount || '0') + BigInt(e.fee || '0') : sum), 0n);
+  const inFlightOf = (list: Entry[]) => list.reduce((sum, e) => (UNRESOLVED.includes(e.status) ? sum + BigInt(e.amount || '0') + BigInt(e.fee || '0') : sum), 0n);
+  const inFlight = () => inFlightOf(entries());
   /** Paid plays this wallet can still buy: the balance less what is already on its way out and songs waiting to be paid. */
   function playsLeftNow(): number {
     if (balance === undefined) return 0;
+    if (fromMain()) {
+      // The album's own plays are used up: what the main credits can still pay.
+      const main = likeBalance()! - inFlightOf(entries(likeAddr())) - BigInt(queue.length) * costPerPlay(fee());
+      return main > 0n ? playsCovered(main, fee()) : 0;
+    }
     const spendable = balance - inFlight() - BigInt(queue.length) * costPerPlay(fee());
     return spendable > 0n ? playsCovered(spendable, fee()) : 0;
+  }
+  /**
+   * claude/album-onboarding-sales-plan.md: an album wallet pays its own plays first; once it cannot pay one more, its
+   * songs are paid from the player's main credits (the box's `rootPlay`), never by moving money into the album wallet.
+   */
+  function fromMain(): boolean {
+    if (!albumOpen() || walletLacks('rootPlay') || balance === undefined || balance >= RESERVE + costPerPlay(fee())) return false;
+    const main = likeBalance();
+    return main !== undefined && main - inFlightOf(entries(likeAddr())) >= RESERVE + costPerPlay(fee());
   }
   const OUT_TEXT = 'OUT OF PLAYS — ADD MORE TO KEEP LISTENING';
   const WALLET_EMPTY_TEXT = 'EMPTY — ADD STX TO PLAY';
@@ -616,7 +633,8 @@ export function createPppController(deps: PppDeps) {
     if (balance === undefined) return 'loading';
     // More than 1 STX stops paying until the excess is returned, unless the player's backup words are written down.
     if (balance > TARGET && !status.backedUp) return 'over';
-    if (balance < RESERVE + costPerPlay(fee())) return 'fund';
+    // An album with no plays of its own left keeps playing (its own songs) from the main credits.
+    if (balance < RESERVE + costPerPlay(fee())) return fromMain() ? 'ready' : 'fund';
     return 'ready';
   }
 
@@ -651,6 +669,7 @@ export function createPppController(deps: PppDeps) {
     brandNew: !!status?.address && balance === 0n && unusedRes?.for === status.address && unusedRes.unused,
     gift: (() => { const g = giftNow(); return g ? { player: g.player, from: g.from, source: g.source, amount: g.amount, ...(g.drop !== undefined ? { drop: g.drop } : {}) } : null; })(),
     giftPlays: giftNow() ? playsLeftNow() : 0,
+    albumFromMain: fromMain(),
     playCost: costPerPlay(fee()),
     giftStop: giftStop(),
     albumLock: albumLock(),
@@ -1382,6 +1401,7 @@ export function createPppController(deps: PppDeps) {
     signEdition: async (mode: SignEditionParams['mode'], content: unknown, terms: SignEditionParams['terms']): Promise<SignEditionResult> => {
       if (status?.state !== 'unlocked') throw new Error('Unlock your player first (under You), then try again.');
       if (walletLacks('edition')) throw new Error('The listening wallet box needs an update before it can sign editions. Try again shortly.');
+      if (terms.plays && terms.plays !== '0' && walletLacks('playsIncluded')) throw new Error('The listening wallet box needs an update before it can include plays. Try again shortly.');
       if (busy) throw new Error('Your player is busy. Try again in a moment.');
       busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
       try {
@@ -1552,15 +1572,17 @@ export function createPppController(deps: PppDeps) {
       const s = step();
       if (s === 'loading' || holdingFirstPlay(s)) return 'wait';
       if (s !== 'ready' || !payingOn() || !status?.session || status.session.playsLeft < 1 || !lockHeld) return 'done';
-      if (unresolved().length) return 'wait'; // one transaction in flight per wallet
+      // The album's own plays are used up: its songs are paid from the main credits (the player's own wallet).
+      const main = fromMain();
+      if (main ? entries(likeAddr()).some((e) => UNRESOLVED.includes(e.status)) : unresolved().length) return 'wait'; // one transaction in flight per wallet
       if (!verified) { await deps.chain.verify(); verified = true; }
-      const listening = status.address!;
+      const listening = main ? likeAddr()! : status.address!;
       const { balance: b, nonce } = await deps.chain.account(listening);
-      balance = b; balanceAt = deps.now();
+      if (main) rootBalance = { for: listening, value: b, at: deps.now() }; else { balance = b; balanceAt = deps.now(); }
       const recipient = await deps.chain.owner(RADIO_CORE_INDEX, detail.song);
-      if (recipient === listening || recipient === creditMain()) return 'done'; // you hold this song: plays free
+      if (recipient === listening || recipient === status.address || recipient === creditMain()) return 'done'; // you hold this song: plays free
       const signed = await bridge!.request<SignedResult>('listening.signPlay', {
-        core: RADIO_CORE_INDEX, song: detail.song, receipt: detail.id, fee: fee().toString(), nonce: nonce.toString(), balance: b.toString()
+        core: RADIO_CORE_INDEX, song: detail.song, receipt: detail.id, fee: fee().toString(), nonce: nonce.toString(), balance: b.toString(), ...(main ? { from: 'root' } : {})
       });
       const entry: Entry = {
         id: detail.id, address: listening, kind: 'play', core: RADIO_CORE_INDEX, song: detail.song, recipient, amount: '50',
@@ -1572,7 +1594,7 @@ export function createPppController(deps: PppDeps) {
       deps.validate(entry);
       saveEntry(entry);
       const label = detail.title ? `“${detail.title}”${detail.artist ? ` by ${detail.artist}` : ''}` : `song #${detail.song}`;
-      try { await deps.chain.broadcast(signed.raw, signed.txid); saveEntry({ ...entry, status: 'pending' }); message = `♪ Paid ${label}`; error = ''; }
+      try { await deps.chain.broadcast(signed.raw, signed.txid); saveEntry({ ...entry, status: 'pending' }); message = `♪ Paid ${label}${main ? ' from your main credits' : ''}`; error = ''; }
       catch (e) {
         saveEntry({ ...entry, status: definitelyRejected(e) ? 'failed' : 'unknown', note: (e as Error).message, ...(definitelyRejected(e) ? { raw: undefined } : {}) });
         error = (e as Error).message;

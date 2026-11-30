@@ -19,6 +19,7 @@ import { isMainnetStandardAddress } from '../listening-wallet/link';
 import { PLAYER_MAX_TRACKS, validText } from '../listening-wallet/gift-players';
 import { RELEASE_DOMAIN, RELEASE_MAX_AGE_MS, validPrice, verifySignature } from './release';
 import { KINDS, type Kind } from './kind';
+import { costPerPlay, DEFAULT_PLAY_FEE } from '../listening-wallet/policy';
 
 export const EDITION_PURPOSE = 'Create a fixed edition of my music on Xtrata Music; no spending permission';
 export const TERMS_PURPOSE = 'Set the sale terms of my edition on Xtrata Music; no spending permission';
@@ -39,8 +40,17 @@ export interface EditionDraft {
 export interface EditionContent extends EditionDraft {
   editionNo: number; kind: Kind; art: number[]; explicit: number[]; notes: EditionNotes; issued: number;
 }
-/** Sale terms. `edition` is the content hash, so terms signed for one edition can never apply to another. */
-export interface TermsRequest { artist: string; edition: string; price: string; status: EditionStatus; inShop: boolean; issued: number }
+/**
+ * Sale terms. `edition` is the content hash, so terms signed for one edition can never apply to another.
+ * `plays` (claude/album-onboarding-sales-plan.md): microSTX of each copy's price that goes into the buyer's player as
+ * plays of this album ("plays included"); "0" or absent: the album only, played with the buyer's own plays. Less than
+ * the price: the rest is the artist's.
+ */
+export interface TermsRequest { artist: string; edition: string; price: string; status: EditionStatus; inShop: boolean; issued: number; plays?: string }
+/** The smallest plays share: about 28 plays. */
+export const PLAYS_MIN = 10_000n;
+/** About how many plays a plays share buys at the usual play fee. */
+export const playsFor = (micro: bigint) => Number(micro / costPerPlay(DEFAULT_PLAY_FEE));
 
 const ORDINALS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
 /** "First Edition", "Second Edition" … "11th Edition". */
@@ -127,14 +137,19 @@ export function validateTerms(t: TermsRequest, now = Date.now()): TermsRequest {
   if (typeof t.price !== 'string' || !/^(0|[1-9]\d{0,11})$/.test(t.price) || !validPrice(BigInt(t.price))) throw new Error('A price is free, or 0.1 to 1,000 STX.');
   if (!STATUSES.includes(t.status)) throw new Error('Status: on sale, paused or ended.');
   if (typeof t.inShop !== 'boolean') throw new Error('In the shop: yes or no.');
+  const plays = t.plays === undefined ? '0' : t.plays;
+  if (typeof plays !== 'string' || !/^(0|[1-9]\d{0,11})$/.test(plays)) throw new Error('Plays included: an amount in STX.');
+  if (plays !== '0' && (BigInt(plays) < PLAYS_MIN || BigInt(plays) >= BigInt(t.price))) throw new Error('Plays included: at least 0.01 STX, and less than the price.');
   if (!Number.isSafeInteger(t.issued) || t.issued > now + 60_000 || now - t.issued > RELEASE_MAX_AGE_MS) throw new Error('Request expired. Sign again.');
-  return { artist: t.artist, edition: t.edition, price: t.price, status: t.status, inShop: t.inShop, issued: t.issued };
+  return { artist: t.artist, edition: t.edition, price: t.price, status: t.status, inShop: t.inShop, issued: t.issued, ...(plays !== '0' ? { plays } : {}) };
 }
 export const termsData = (t: TermsRequest) => ({
   domain: domain(),
   message: tupleCV({
     purpose: stringAsciiCV(TERMS_PURPOSE), artist: stringAsciiCV(t.artist), edition: stringAsciiCV(t.edition),
-    price: uintCV(BigInt(t.price)), status: stringAsciiCV(t.status), 'in-shop': boolCV(t.inShop), issued: uintCV(t.issued)
+    price: uintCV(BigInt(t.price)), status: stringAsciiCV(t.status), 'in-shop': boolCV(t.inShop), issued: uintCV(t.issued),
+    // Only terms with plays included carry the field, so terms signed before it existed still verify.
+    ...(t.plays && t.plays !== '0' ? { plays: uintCV(BigInt(t.plays)) } : {})
   })
 });
 export const termsDigest = (t: TermsRequest) => bytesToHex(sha256(encodeStructuredData(termsData(t))));
