@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMasters, priceText, releaseKind } from '../masters';
+import { createMasters, priceText, releaseKind, toMicro } from '../masters';
 
 const ME = 'SP3FZPXJQEWZB7YNFH472WJYXZ3F4Q4WSF5S5K0Q8';
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -76,4 +76,131 @@ describe('the Masters tab', () => {
 describe('wording', () => {
   it('names a release by its size', () => { expect([1, 2, 5, 6, 12].map(releaseKind)).toEqual(['Single', 'EP', 'EP', 'Album', 'Album']); });
   it('shows a price in STX', () => { expect(['0', '100000', '2500000', '1000000000', 'x'].map(priceText)).toEqual(['Free', '0.1 STX', '2.5 STX', '1000 STX', 'Price unavailable']); });
+});
+
+describe('prices typed by the holder', () => {
+  it('reads STX as microSTX, free or 0.1 to 1,000', () => {
+    expect(['1', '0.1', '.5', '2.5', '1,000', '0', '0.05', '1000.01', 'x', ''].map(toMicro))
+      .toEqual(['1000000', '100000', '500000', '2500000', '1000000000', '0', null, null, null, null]);
+  });
+});
+
+describe('making and changing editions', () => {
+  const HASH = 'c'.repeat(64);
+  const content = { artist: ME, title: 'Arcade Nights', format: 'vinyl', tracks: [3646, 3645], cover: 9001, explicit: [], size: 50, notes: {}, editionNo: 1, kind: 'ep', art: [] };
+  const edition = (status = 'on-sale', sold = 3) => ({
+    id: 'e'.repeat(16), title: 'Arcade Nights', subtitle: 'First Edition · Vinyl', tracks: [{ id: 3646 }, { id: 3645 }], cover: 9001, added: 0, price: '2000000', sold,
+    edition: { content: { ...content, issued: 1 }, contentHash: HASH, name: 'First Edition', label: 'Arcade Nights · First Edition · Vinyl', terms: { price: '2000000', status, endedReason: status === 'ended' ? 'artist' : null, inShop: true }, sold, reserved: 0, remaining: 50 - sold, soldOut: false }
+  });
+
+  function harness(releases: () => any[]) {
+    const mount = document.createElement('div');
+    const posts: { url: string; body: any }[] = [];
+    const signs: any[] = [];
+    const shown: string[] = [];
+    let changed = () => {};
+    const m = createMasters(mount, {
+      json: async (url, init) => {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(String(init.body));
+          posts.push({ url, body });
+          if (url.endsWith('/edition/prepare')) return { content: { ...body.draft, editionNo: 1, kind: 'ep', art: [] }, name: 'First Edition' };
+          if (url.endsWith('/edition/create')) return edition();
+          if (url.endsWith('/edition/terms')) return { ...edition(), edition: { ...edition().edition, terms: { ...edition().edition.terms, status: body.request.status } } };
+        }
+        if (url.startsWith('/radio/release/songs')) return SONGS;
+        if (url.startsWith('/radio/release/by')) return { releases: releases() };
+        if (url.startsWith('/radio/release/images')) return { images: [9001] };
+        if (url.startsWith('/radio/counts')) return COUNTS;
+        throw new Error('404 ' + url);
+      },
+      play: () => {}, changed: () => changed(), now: () => Date.now(),
+      signEdition: async (mode, c, terms) => { signs.push({ mode, c, terms }); return { content: { ...(c as object), issued: 5 }, signature: 'sig', terms: { ...terms, artist: ME, edition: HASH, issued: 5 }, termsSignature: 'tsig' }; },
+      show: (t) => shown.push(t)
+    });
+    changed = () => m.render(ME);
+    const click = (k: string) => (mount.querySelector(`[data-k="${k}"]`) as HTMLElement).click();
+    const type = (k: string, v: string) => { const i = mount.querySelector(`[data-k="${k}"]`) as HTMLInputElement; i.value = v; i.dispatchEvent(new Event('input')); };
+    return { mount, posts, signs, shown, m, click, type };
+  }
+  const settle = async () => { for (let i = 0; i < 6; i++) await flush(); };
+
+  it('builds an edition from the songs in the order tapped, checks it, signs it in the player and saves it', async () => {
+    let list: any[] = [];
+    const t = harness(() => list);
+    t.m.render(ME); await settle();
+    t.click('new'); await settle();
+    t.click('check');
+    expect(t.mount.textContent).toContain('Choose at least one song.');
+    t.click('pick-3646'); t.click('pick-3645');
+    expect(['pick-3646', 'pick-3645'].map((k) => t.mount.querySelector(`[data-k="${k}"] .mst-no`)!.textContent)).toEqual(['1', '2']); // the order tapped
+    t.type('d-title', 'Arcade Nights');
+    t.click('cover-9001');
+    t.type('d-size', '50'); t.type('d-price', '2');
+    t.click('d-format-vinyl');
+    t.click('check'); await settle();
+    expect(t.posts[0]).toMatchObject({ url: '/radio/release/edition/prepare', body: { draft: { artist: ME, title: 'Arcade Nights', format: 'vinyl', tracks: [3646, 3645], cover: 9001, size: 50 } } });
+    expect(t.mount.textContent).toContain('Check your edition');
+    expect(t.mount.textContent).toContain('50 copies, numbered 1 to 50');
+    expect(t.mount.textContent).toContain('2 STX each, paid straight to this player');
+    list = [edition()];
+    t.click('sign'); await settle();
+    expect(t.shown).toEqual(['you', 'masters']);
+    expect(t.signs[0]).toMatchObject({ mode: 'create', terms: { price: '2000000', status: 'on-sale', inShop: true } });
+    expect(t.posts[1]).toMatchObject({ url: '/radio/release/edition/create', body: { signature: 'sig', termsSignature: 'tsig', content: { issued: 5 } } });
+    expect(t.mount.textContent).toContain('Made ✓ Arcade Nights · First Edition · Vinyl');
+    expect(t.mount.querySelector('.mst-ed')!.textContent).toContain('3 of 50 sold');
+  });
+
+  it('typing is never interrupted by a redraw', async () => {
+    const t = harness(() => []);
+    t.m.render(ME); await settle();
+    t.click('new'); await settle();
+    const title = t.mount.querySelector('[data-k="d-title"]') as HTMLInputElement;
+    title.focus(); t.type('d-title', 'Arc');
+    t.m.render(ME);
+    expect(t.mount.querySelector('[data-k="d-title"]')).toBe(title);
+    t.click('pick-3645'); // a redraw: the field is new, its text kept
+    expect((t.mount.querySelector('[data-k="d-title"]') as HTMLInputElement).value).toBe('Arc');
+  });
+
+  it('pauses, reprices and ends an edition with signed terms; an ended edition has no buttons', async () => {
+    let status = 'on-sale';
+    const t = harness(() => [edition(status)]);
+    t.m.render(ME); await settle();
+    const card = () => t.mount.querySelector('.mst-ed')!;
+    expect(card().textContent).toContain('On sale · in the shop');
+    [...card().querySelectorAll('button')].find((b) => b.textContent === 'Pause')!.click(); await settle();
+    expect(t.signs[0]).toMatchObject({ mode: 'terms', terms: { price: '2000000', status: 'paused', inShop: true } });
+    expect(t.posts[0]).toMatchObject({ url: '/radio/release/edition/terms', body: { request: { edition: HASH, status: 'paused' }, signature: 'tsig' } });
+    t.click(`price-open-${'e'.repeat(16)}`);
+    t.type(`price-${'e'.repeat(16)}`, '0.05');
+    t.click(`save-${'e'.repeat(16)}`);
+    expect(t.mount.textContent).toContain('0.1 to 1,000 STX');
+    t.type(`price-${'e'.repeat(16)}`, '5');
+    t.click(`save-${'e'.repeat(16)}`); await settle();
+    expect(t.signs[1].terms.price).toBe('5000000');
+    [...card().querySelectorAll('button')].find((b) => b.textContent === 'End…')!.click();
+    expect(card().textContent).toContain('End it for good? The 47 unsold copies can never be sold.');
+    status = 'ended';
+    [...card().querySelectorAll('button')].find((b) => b.textContent === 'End for good')!.click(); await settle();
+    expect(t.signs[2].terms.status).toBe('ended');
+    expect(card().querySelectorAll('button').length).toBe(0);
+    expect(card().textContent).toContain('Ended by you');
+  });
+
+  it('a cancel in the player changes nothing and says so', async () => {
+    const t = harness(() => [edition()]);
+    t.m.render(ME); await settle();
+    const mount = t.mount;
+    // A player whose box refuses: the error is shown, no terms are posted.
+    const failing = createMasters(mount, {
+      json: async (url) => (url.startsWith('/radio/release/songs') ? SONGS : url.startsWith('/radio/release/by') ? { releases: [edition()] } : COUNTS),
+      play: () => {}, changed: () => failing.render(ME), now: () => Date.now(),
+      signEdition: async () => { throw new Error('Cancelled in the listening wallet.'); }
+    });
+    failing.render(ME); await settle();
+    [...mount.querySelectorAll('.mst-ed button')].find((b) => b.textContent === 'Pause')!.click(); await settle();
+    expect(mount.textContent).toContain('Not signed. Nothing changed.');
+  });
 });

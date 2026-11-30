@@ -88,7 +88,7 @@ function start(root: HTMLElement) {
       // Interactive requests wait for the listener (up to 30 minutes) so a late confirm in the frame
       // is never signed and then dropped here. Everything else must answer quickly.
       const client = new WalletBridgeClient({ walletOrigin: origin, frame, timeoutMs: 30 * 60_000 });
-      const INTERACTIVE = new Set(['listening.unlock', 'listening.link', 'listening.prove', 'listening.backup', 'listening.signAward', 'listening.approveSession', 'listening.prepareReturn']);
+      const INTERACTIVE = new Set(['listening.unlock', 'listening.link', 'listening.prove', 'listening.backup', 'listening.signAward', 'listening.approveSession', 'listening.prepareReturn', 'listening.signEdition']);
       const request = <T,>(method: string, params?: unknown) => INTERACTIVE.has(method)
         ? client.request<T>(method as never, params)
         : Promise.race([
@@ -245,6 +245,8 @@ function start(root: HTMLElement) {
   const mastersMount = document.getElementById('mastersBox');
   const masters = mastersMount ? createMasters(mastersMount, {
     json, now: Date.now, changed: () => render(ppp.snapshot()),
+    signEdition: (mode, content, terms) => ppp.signEdition(mode, content, terms),
+    show: (tab) => window.dispatchEvent(new CustomEvent(tab === 'you' ? 'xtrata:radio-panel' : 'xtrata:radio-masters-open')),
     play: (id) => { (window as any).XtrataRadio?.playToken?.(id); window.dispatchEvent(new CustomEvent('xtrata:radio-listen')); }
   }) : null;
   const shelf = createShelf({

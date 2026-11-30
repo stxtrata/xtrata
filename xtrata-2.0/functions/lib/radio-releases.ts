@@ -15,6 +15,11 @@
 import { queryAll, run } from './db';
 import { applyHiroApiKey, getHiroApiKeys, isTransientHiroStatus, shouldRetryWithNextHiroKey } from './hiro-keys';
 import { catalogueSongs, ensureGiftTables, GiftError, giftsConfig, playerView, storePlayer, type ChainTransfer, type GiftChain, type GiftDeps, type GiftEnv } from './radio-gifts';
+import {
+  contentHash, editionLabel, editionName, FORMAT_NAME, titleKey, validateContent, validateDraft, validateTerms, verifyContentSignature, verifyTermsSignature,
+  type EditionContent, type EditionDraft, type EditionStatus, type TermsRequest
+} from '../../src/lib/music-releases/edition';
+import { kindOf } from '../../src/lib/music-releases/kind';
 import { isMainnetStandardAddress } from '../../src/lib/listening-wallet/link';
 import { isPlayerId, validatePlayer, type PlayerDefinition, type PlayerView } from '../../src/lib/listening-wallet/gift-players';
 import {
@@ -48,6 +53,9 @@ const one = async <T,>(env: ReleaseEnv, sql: string, binds: unknown[] = []) => (
 const requireOn = (env: ReleaseEnv) => { if (!releasesEnabled(env)) throw new GiftError('Releases are not open yet.', 404); };
 
 const ensured = new WeakSet<object>();
+const addColumn = async (env: ReleaseEnv, table: string, column: string) => {
+  try { await run(env, `ALTER TABLE ${table} ADD COLUMN ${column}`); } catch (e) { if (!/duplicate column/i.test(String((e as Error)?.message || e))) throw e; }
+};
 export async function ensureReleaseTables(env: ReleaseEnv) {
   const db = (env as any).DB as object | undefined;
   if (db && ensured.has(db)) return;
@@ -62,14 +70,25 @@ export async function ensureReleaseTables(env: ReleaseEnv) {
   // The time of the last request each player signed: an older (or the same) signed request is refused, so one cannot be replayed.
   await run(env, 'CREATE TABLE IF NOT EXISTS radio_release_seen(player TEXT PRIMARY KEY, issued INTEGER NOT NULL)');
   // Stage 3. A release's price (microSTX; 0 = free) and when its artist last signed one (an older signed price is refused).
-  for (const column of ['price INTEGER NOT NULL DEFAULT 0', 'price_issued INTEGER NOT NULL DEFAULT 0']) {
-    try { await run(env, `ALTER TABLE radio_releases ADD COLUMN ${column}`); } catch (e) { if (!/duplicate column/i.test(String((e as Error)?.message || e))) throw e; }
-  }
+  for (const column of ['price INTEGER NOT NULL DEFAULT 0', 'price_issued INTEGER NOT NULL DEFAULT 0']) await addColumn(env, 'radio_releases', column);
   // One listener's purchase of one release: paid straight to the artist, found on chain by its memo. Never deleted.
   await run(env, `CREATE TABLE IF NOT EXISTS radio_release_orders(
     id TEXT PRIMARY KEY, release TEXT NOT NULL, player TEXT NOT NULL, artist TEXT NOT NULL, price INTEGER NOT NULL,
     status TEXT NOT NULL, txid TEXT, created_at INTEGER NOT NULL, paid_at INTEGER, UNIQUE(release, player))`);
   await run(env, 'CREATE UNIQUE INDEX IF NOT EXISTS radio_release_orders_txid ON radio_release_orders(txid) WHERE txid IS NOT NULL');
+  // Editions (claude/editions-design.md): a release made like a printed run. Its signed content is kept whole (`edition`,
+  // JSON) with its fingerprint and signature; the columns beside it are for finding and checking it. Its sale terms are
+  // the price columns above plus status, in_shop and the terms signature.
+  for (const column of ['edition TEXT', 'content_hash TEXT', 'content_sig TEXT', 'terms_sig TEXT', 'size INTEGER', 'status TEXT', 'ended_reason TEXT',
+    'in_shop INTEGER NOT NULL DEFAULT 0', 'title_key TEXT', 'format TEXT', 'edition_no INTEGER']) await addColumn(env, 'radio_releases', column);
+  // One First Edition per artist, title and format; and a signed content can only ever make one edition.
+  await run(env, 'CREATE UNIQUE INDEX IF NOT EXISTS radio_releases_edition ON radio_releases(artist, title_key, format, edition_no) WHERE edition_no IS NOT NULL');
+  await run(env, 'CREATE UNIQUE INDEX IF NOT EXISTS radio_releases_content ON radio_releases(content_hash) WHERE content_hash IS NOT NULL');
+  await run(env, 'CREATE INDEX IF NOT EXISTS radio_releases_shop ON radio_releases(in_shop) WHERE edition IS NOT NULL');
+  // An edition's order holds a place while it is paid for (reserved_until), gets its number when the payment confirms
+  // (never recomputed), and may belong to a basket (checkout). seen_at: when its payment was first seen.
+  for (const column of ['number INTEGER', 'reserved_until INTEGER', 'checkout TEXT', 'seen_at INTEGER']) await addColumn(env, 'radio_release_orders', column);
+  await run(env, 'CREATE UNIQUE INDEX IF NOT EXISTS radio_release_orders_number ON radio_release_orders(release, number) WHERE number IS NOT NULL');
   if (db) ensured.add(db);
 }
 
@@ -91,15 +110,44 @@ export async function createRelease(env: ReleaseEnv, body: { definition?: Player
   return { id: made.id, title: made.title, tracks: made.tracks, existing: made.existing };
 }
 
-export interface ReleaseView extends PlayerView { artist: string; createdAt: number; /** players that have this release on their shelf */ added: number; /** microSTX; "0" is free */ price: string; /** copies paid for */ sold: number }
-type ReleaseRow = { id: string; artist: string; created_at: number; price?: number | null };
+export interface ReleaseView extends PlayerView {
+  artist: string; createdAt: number; /** players that have this release on their shelf */ added: number; /** microSTX; "0" is free */ price: string; /** copies paid for */ sold: number;
+  /** Present when the release is an edition (claude/editions-design.md, section 3). */
+  edition?: EditionView;
+}
+export interface EditionView {
+  content: EditionContent; contentHash: string; contentSignature: string; name: string; label: string;
+  terms: { price: string; status: EditionStatus; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; termsIssued: number; termsSignature: string };
+  sold: number; reserved: number; remaining: number; soldOut: boolean;
+}
+type ReleaseRow = {
+  id: string; artist: string; created_at: number; price?: number | null; price_issued?: number | null;
+  edition?: string | null; content_hash?: string | null; content_sig?: string | null; terms_sig?: string | null; size?: number | null;
+  status?: string | null; ended_reason?: string | null; in_shop?: number | null; edition_no?: number | null;
+};
 
 async function view(env: ReleaseEnv, r: ReleaseRow): Promise<ReleaseView | null> {
   const p = await playerView(env, r.id);
   if (!p) return null;
   const n = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_release_shelf WHERE release=? AND removed_at IS NULL', [r.id]);
   const sold = await one<{ n: number }>(env, "SELECT COUNT(*) AS n FROM radio_release_orders WHERE release=? AND status='paid'", [r.id]);
-  return { ...p, tracks: p.tracks.filter((t) => !t.hidden), artist: r.artist, createdAt: Number(r.created_at), added: Number(n?.n) || 0, price: String(BigInt(r.price ?? 0)), sold: Number(sold?.n) || 0 };
+  const out: ReleaseView = { ...p, tracks: p.tracks.filter((t) => !t.hidden), artist: r.artist, createdAt: Number(r.created_at), added: Number(n?.n) || 0, price: String(BigInt(r.price ?? 0)), sold: Number(sold?.n) || 0 };
+  if (r.edition) out.edition = await editionView(env, r, out.sold);
+  return out;
+}
+
+/** Orders holding a place: not yet paid, and either their payment has been seen or their 30 minutes are not up. */
+const LIVE = "status='pending' AND (txid IS NOT NULL OR reserved_until > ?)";
+async function editionView(env: ReleaseEnv, r: ReleaseRow, sold: number): Promise<EditionView> {
+  const content = JSON.parse(r.edition!) as EditionContent;
+  const live = await one<{ n: number }>(env, `SELECT COUNT(*) AS n FROM radio_release_orders WHERE release=? AND ${LIVE}`, [r.id, Date.now()]);
+  const size = Number(r.size), reserved = Number(live?.n) || 0;
+  return {
+    content, contentHash: r.content_hash!, contentSignature: r.content_sig!, name: editionName(content.editionNo), label: editionLabel(content),
+    terms: { price: String(BigInt(r.price ?? 0)), status: (r.status ?? 'on-sale') as EditionStatus, endedReason: (r.ended_reason ?? null) as EditionView['terms']['endedReason'],
+      inShop: !!r.in_shop, termsIssued: Number(r.price_issued) || 0, termsSignature: r.terms_sig ?? '' },
+    sold, reserved, remaining: Math.max(0, size - sold - reserved), soldOut: sold >= size
+  };
 }
 
 /** One release, as anyone may see it. */
@@ -145,6 +193,24 @@ export async function songsHeld(env: ReleaseEnv, wallet: unknown, held: Held): P
   return { songs, more: ids.length >= HELD_MAX };
 }
 
+/** The image inscriptions a wallet holds (cover choices for an edition). A failed read is an error, never an empty list. */
+export async function imagesHeld(env: ReleaseEnv, wallet: unknown, held: Held): Promise<{ images: number[]; more: boolean }> {
+  requireOn(env);
+  if (typeof wallet !== 'string' || !isMainnetStandardAddress(wallet)) throw new GiftError('A mainnet wallet address is required.', 400);
+  let ids: number[];
+  try { ids = await held(wallet); } catch { throw new GiftError('Could not read what this wallet holds right now. Try again shortly.', 503); }
+  const unique = [...new Set(ids)].filter((n) => Number.isSafeInteger(n) && n > 0).sort((a, b) => a - b);
+  const images: number[] = [];
+  try {
+    for (let i = 0; i < unique.length; i += 100) {
+      const part = unique.slice(i, i + 100);
+      const found = await rows<{ token_id: number }>(env, `SELECT token_id FROM inscription_index WHERE contract=? AND mime LIKE 'image/%' AND token_id IN (${part.map(() => '?').join(',')})`, [CORE, ...part]);
+      images.push(...found.map((x) => Number(x.token_id)));
+    }
+  } catch { throw new GiftError('Xtrata’s index could not be read right now. Try again shortly.', 503); }
+  return { images: images.sort((a, b) => a - b), more: ids.length >= HELD_MAX };
+}
+
 export function hiroHeld(env: ReleaseEnv): Held {
   return async (wallet) => {
     const out: number[] = [];
@@ -187,7 +253,7 @@ async function shelfOf(env: ReleaseEnv, player: string): Promise<ShelfItem[]> {
  * as it now stands. Only the player's own key can ask (the signature names the player and the action), a request is
  * good for a few minutes, and an older one than the last accepted is refused.
  */
-export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; signature?: unknown }, now: number): Promise<{ albums: ShelfItem[]; pay?: OrderView }> {
+export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; signature?: unknown }, now: number, chain?: Pick<GiftChain, 'ownerOf'>): Promise<{ albums: ShelfItem[]; pay?: OrderView }> {
   requireOn(env);
   let req: ShelfRequest;
   try { req = validateShelfRequest(body?.request as ShelfRequest, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
@@ -203,7 +269,15 @@ export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; 
     // A release with a price is added by paying its artist. Once paid it is this player's for good (removing it and
     // adding it again costs nothing), and one already on the shelf from before it had a price simply stays.
     const price = BigInt(r.price ?? 0);
-    if (price > 0n) {
+    if (r.edition) {
+      const order = await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE release=? AND player=?', [req.release, req.player]);
+      const onShelf = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_release_shelf WHERE player=? AND release=? AND removed_at IS NULL', [req.player, req.release]);
+      // A copy this player already has (paid, or claimed free) comes back for nothing. Otherwise it is a new copy of the run.
+      if (order?.status !== 'paid' && !Number(onShelf?.n)) {
+        const pay = await editionOrder(env, r, req.player, price, order, now, chain);
+        if (pay) return { albums: await shelfOf(env, req.player), pay };
+      }
+    } else if (price > 0n) {
       const order = await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE release=? AND player=?', [req.release, req.player]);
       const onShelf = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_release_shelf WHERE player=? AND release=? AND removed_at IS NULL', [req.player, req.release]);
       if (order?.status !== 'paid' && !Number(onShelf?.n)) {
@@ -223,8 +297,12 @@ export async function shelfAct(env: ReleaseEnv, body: { request?: ShelfRequest; 
 }
 
 // ---------------------------------------------------------------- selling a release (stage 3)
-type OrderRow = { id: string; release: string; player: string; artist: string; price: number; status: 'pending' | 'paid'; txid: string | null; created_at: number; paid_at: number | null };
-const orderView = (o: OrderRow): OrderView => ({ order: o.id, release: o.release, to: o.artist, amount: String(BigInt(o.price)), memo: orderMemo(o.id), status: o.status === 'paid' ? 'paid' : o.txid ? 'confirming' : 'pending' });
+type OrderRow = { id: string; release: string; player: string; artist: string; price: number; status: 'pending' | 'paid' | 'flagged'; txid: string | null; created_at: number; paid_at: number | null; number?: number | null; reserved_until?: number | null; seen_at?: number | null };
+const orderView = (o: OrderRow): OrderView => ({
+  order: o.id, release: o.release, to: o.artist, amount: String(BigInt(o.price)), memo: orderMemo(o.id),
+  status: o.status === 'paid' ? 'paid' : o.status === 'flagged' ? 'flagged' : o.txid ? 'confirming' : 'pending',
+  ...(o.number ? { number: Number(o.number) } : {}), ...(o.reserved_until ? { reservedUntil: Number(o.reserved_until) } : {})
+});
 const newOrderId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 /**
@@ -241,6 +319,7 @@ export async function setPrice(env: ReleaseEnv, body: { request?: PriceRequest; 
   const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE id=?', [req.release]);
   if (!r) throw new GiftError('That release was not found.', 404);
   if (r.artist !== req.artist) throw new GiftError('Only the wallet that made a release can set its price.', 403);
+  if (r.edition) throw new GiftError('An edition’s price is set with its sale terms.', 409);
   const done = await run(env, 'UPDATE radio_releases SET price=?, price_issued=? WHERE id=? AND artist=? AND price_issued<?', [Number(req.price), req.issued, req.release, req.artist, req.issued]) as { meta?: { changes?: number }; changes?: number };
   if (!(done?.meta?.changes ?? done?.changes)) throw new GiftError('That request was already used. Sign a new one.', 409);
   return releaseView(env, req.release);
@@ -284,7 +363,7 @@ export async function orderPaid(env: ReleaseEnv, body: { order?: unknown; txid?:
   await ensureReleaseTables(env);
   const o = await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [body.order]);
   if (!o) throw new GiftError('Unknown order.', 404);
-  if (o.status === 'paid') return orderView(o);
+  if (o.status === 'paid' || o.status === 'flagged') return orderView(o);
   const memo = orderMemo(o.id);
   const matches = (t: ChainTransfer) => t.recipient === o.artist && t.memo === memo && t.amount >= BigInt(o.price);
   let t: (ChainTransfer & { txid: string }) | null = null;
@@ -299,8 +378,10 @@ export async function orderPaid(env: ReleaseEnv, body: { order?: unknown; txid?:
     await run(env, "UPDATE radio_release_orders SET txid=NULL WHERE id=? AND status='pending' AND txid=?", [o.id, t.txid]);
     throw new GiftError('That payment did not go through. Nothing was taken; try again.', 400);
   }
-  if (o.txid !== t.txid) await run(env, "UPDATE radio_release_orders SET txid=? WHERE id=? AND status='pending'", [t.txid, o.id]);
+  if (o.txid !== t.txid) await run(env, "UPDATE radio_release_orders SET txid=?, seen_at=COALESCE(seen_at, ?) WHERE id=? AND status='pending'", [t.txid, now, o.id]);
   if (t.status === 'pending') return orderView({ ...o, txid: t.txid });
+  const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE id=?', [o.release]);
+  if (r?.edition) return confirmEditionOrder(env, r, { ...o, txid: t.txid, seen_at: o.seen_at ?? now }, now);
   const db = (env as any).DB;
   await db.batch([
     db.prepare("UPDATE radio_release_orders SET status='paid', paid_at=?, txid=? WHERE id=? AND status='pending'").bind(now, t.txid, o.id),
@@ -308,4 +389,230 @@ export async function orderPaid(env: ReleaseEnv, body: { order?: unknown; txid?:
       ON CONFLICT(player, release) DO UPDATE SET hidden=0, added_at=CASE WHEN removed_at IS NULL THEN added_at ELSE excluded.added_at END, removed_at=NULL`).bind(o.player, o.release, now)
   ]);
   return orderView({ ...o, status: 'paid', txid: t.txid });
+}
+
+// ---------------------------------------------------------------- editions (claude/editions-design.md)
+/** How long an order holds its place in an edition while it is paid for. */
+export const RESERVE_MS = 30 * 60_000;
+const CORE = 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v3-2-3';
+
+/**
+ * Who holds each of these inscriptions must be `artist`, right now. A chain that cannot answer is "try again", never "yes".
+ * `what` names the piece in the message (song, cover, artwork).
+ */
+async function requireHeld(chain: Pick<GiftChain, 'ownerOf'>, artist: string, pieces: { id: number; what: string }[]) {
+  for (let i = 0; i < pieces.length; i += 8) {
+    let held: (readonly [{ id: number; what: string }, string | null])[];
+    try { held = await Promise.all(pieces.slice(i, i + 8).map(async (p) => [p, await chain.ownerOf(p.id)] as const)); }
+    catch { throw new GiftError('Who holds these could not be read from the chain right now. Nothing was made: try again shortly.', 503); }
+    for (const [p, holder] of held) if (holder !== artist) throw new GiftError(`The ${p.what} #${p.id} is not held by this player. An edition can only be made by whoever holds every song, the cover and every artwork in it.`, 403);
+  }
+}
+
+/** The artwork (and audio) inscriptions the songs draw on: their image and audio dependencies in Xtrata's index. */
+async function artOf(env: ReleaseEnv, tracks: number[]): Promise<number[]> {
+  const marks = tracks.map(() => '?').join(',');
+  let indexed: { token_id: number }[], deps: { dependency_id: number }[];
+  try {
+    indexed = await rows(env, `SELECT token_id FROM inscription_index WHERE contract=? AND token_id IN (${marks})`, [CORE, ...tracks]);
+    deps = await rows(env, `SELECT DISTINCT d.dependency_id FROM inscription_dependencies d JOIN inscription_index i ON i.contract=d.contract AND i.token_id=d.dependency_id
+      WHERE d.contract=? AND d.child_id IN (${marks}) AND (i.mime LIKE 'image/%' OR i.mime LIKE 'audio/%')`, [CORE, ...tracks]);
+  } catch { throw new GiftError('Xtrata’s index could not be read right now. Nothing was made: try again shortly.', 503); }
+  const seen = new Set(indexed.map((x) => Number(x.token_id)));
+  const missing = tracks.find((id) => !seen.has(id));
+  if (missing !== undefined) throw new GiftError(`Song #${missing} is not in Xtrata’s index yet, so its artwork cannot be checked. Try again in a few minutes.`, 503);
+  return [...new Set(deps.map((x) => Number(x.dependency_id)))].filter((id) => !tracks.includes(id)).sort((a, b) => a - b);
+}
+
+/** Running lengths the record shop has learnt (its own table); a song it has not timed yet is left out. */
+async function lengthsOf(env: ReleaseEnv, tracks: number[]): Promise<Map<number, number>> {
+  try {
+    const got = await rows<{ token_id: number; seconds: number }>(env, `SELECT token_id, seconds FROM shop_song_lengths WHERE token_id IN (${tracks.map(() => '?').join(',')})`, tracks);
+    return new Map(got.map((x) => [Number(x.token_id), Number(x.seconds)]));
+  } catch { return new Map(); }
+}
+
+/** What the server works out for a draft: which edition it would be, its kind and its artwork. Checks songs and holders. */
+async function derive(env: ReleaseEnv, d: EditionDraft, deps: GiftDeps): Promise<Pick<EditionContent, 'editionNo' | 'kind' | 'art'>> {
+  const wanted = [...new Set(d.tracks)];
+  let songs = await catalogueSongs(env, wanted);
+  const unseen = wanted.filter((n) => !songs.has(n));
+  if (unseen.length && deps.checkSongs) { await deps.checkSongs(unseen); songs = await catalogueSongs(env, wanted); }
+  const notSong = wanted.find((n) => !songs.has(n));
+  if (notSong !== undefined) throw new GiftError(`#${notSong} is not a ready song in the radio catalogue.`, 400);
+  if (wanted.every((n) => songs.get(n)!.hidden)) throw new GiftError('An edition needs at least one song that is not a hidden track.', 400);
+  const art = (await artOf(env, d.tracks)).filter((id) => id !== d.cover);
+  await requireHeld(deps.chain, d.artist, [
+    ...d.tracks.map((id) => ({ id, what: 'song' })), ...(d.tracks.includes(d.cover) ? [] : [{ id: d.cover, what: 'cover' }]), ...art.map((id) => ({ id, what: 'artwork' }))
+  ]);
+  const lengths = await lengthsOf(env, d.tracks);
+  const last = await one<{ n: number | null }>(env, 'SELECT MAX(edition_no) AS n FROM radio_releases WHERE artist=? AND title_key=? AND format=?', [d.artist, titleKey(d.title), d.format]);
+  return { editionNo: (Number(last?.n) || 0) + 1, kind: kindOf(d.tracks.map((id) => lengths.get(id))), art };
+}
+
+/** Step one of making an edition: the full content for the artist to read and sign (nothing is stored). */
+export async function prepareEdition(env: ReleaseEnv, body: { draft?: EditionDraft }, deps: GiftDeps): Promise<{ content: Omit<EditionContent, 'issued'>; name: string }> {
+  requireOn(env);
+  let d: EditionDraft;
+  try { d = validateDraft(body?.draft as EditionDraft); } catch (e) { throw new GiftError((e as Error).message, 400); }
+  await ensureReleaseTables(env);
+  const more = await derive(env, d, deps);
+  return { content: { ...d, explicit: d.explicit ?? [], notes: d.notes ?? {}, ...more }, name: editionName(more.editionNo) };
+}
+
+/**
+ * Step two: the signed content and its first sale terms. Everything the server worked out is worked out again and
+ * must match what was signed; songs, cover and artwork must still be held. Then it is stored, fixed for good.
+ */
+export async function createEdition(env: ReleaseEnv, body: { content?: EditionContent; signature?: unknown; terms?: TermsRequest; termsSignature?: unknown }, deps: GiftDeps): Promise<ReleaseView> {
+  requireOn(env);
+  let c: EditionContent, t: TermsRequest;
+  try { c = validateContent(body?.content as EditionContent, deps.now); t = validateTerms(body?.terms as TermsRequest, deps.now); }
+  catch (e) { throw new GiftError((e as Error).message, 400); }
+  const hash = contentHash(c);
+  if (!verifyContentSignature(c, body.signature)) throw new GiftError('That edition was not signed by this player.', 403);
+  if (t.artist !== c.artist || t.edition !== hash) throw new GiftError('Those sale terms are for a different edition.', 400);
+  if (t.status === 'ended') throw new GiftError('A new edition starts on sale or paused.', 400);
+  if (!verifyTermsSignature(t, body.termsSignature)) throw new GiftError('Those sale terms were not signed by this player.', 403);
+  await ensureReleaseTables(env);
+  const recent = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_releases WHERE artist=? AND created_at>?', [c.artist, deps.now - 86_400_000]);
+  if (Number(recent?.n) >= RELEASES_PER_DAY) throw new GiftError('That is a lot of releases for one day. Try again tomorrow.', 429);
+  const again = await derive(env, c, deps);
+  if (again.editionNo !== c.editionNo) throw new GiftError(`This would now be the ${editionName(again.editionNo)} of that title on ${FORMAT_NAME[c.format]}. Check it and sign again.`, 409);
+  if (again.kind !== c.kind || again.art.join(',') !== c.art.join(',')) throw new GiftError('Something about these songs changed since you started. Check the edition and sign again.', 409);
+  const def: PlayerDefinition = { title: c.title, subtitle: `${editionName(c.editionNo)} · ${FORMAT_NAME[c.format]}`, tracks: c.tracks, cover: c.cover, ...(c.explicit.length ? { explicit: c.explicit } : {}) };
+  const made = await storePlayer(env, def, c.artist, hash, deps);
+  const stored = await one<{ owner: string }>(env, 'SELECT owner FROM radio_gift_players WHERE id=?', [made.id]);
+  if (made.existing || stored?.owner !== c.artist) throw new GiftError('That edition already exists.', 409);
+  try {
+    await run(env, `INSERT INTO radio_releases(id, artist, created_at, price, price_issued, edition, content_hash, content_sig, terms_sig, size, status, in_shop, title_key, format, edition_no)
+      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [made.id, c.artist, deps.now, Number(t.price), t.issued, JSON.stringify(c), hash, body.signature, body.termsSignature, c.size, t.status, t.inShop ? 1 : 0, titleKey(c.title), c.format, c.editionNo]);
+  } catch (e) {
+    if (/UNIQUE|constraint/i.test(String((e as Error)?.message ?? e))) throw new GiftError('Another edition of this title and format was made a moment ago. Check it and sign again.', 409);
+    throw e;
+  }
+  return releaseView(env, made.id);
+}
+
+/** New sale terms for an edition: price, on sale / paused / ended, in the shop. Ended is for good. */
+export async function setTerms(env: ReleaseEnv, body: { request?: TermsRequest; signature?: unknown }, chain: Pick<GiftChain, 'ownerOf'>, now: number): Promise<ReleaseView> {
+  requireOn(env);
+  let t: TermsRequest;
+  try { t = validateTerms(body?.request as TermsRequest, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
+  if (!verifyTermsSignature(t, body.signature)) throw new GiftError('Those sale terms were not signed by this player.', 403);
+  await ensureReleaseTables(env);
+  const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE content_hash=?', [t.edition]);
+  if (!r) throw new GiftError('That edition was not found.', 404);
+  if (r.artist !== t.artist) throw new GiftError('Only the player that made an edition can set its terms.', 403);
+  if (r.status === 'ended') throw new GiftError('This edition has ended for good.', 409);
+  if (t.status === 'on-sale') await stillHeld(env, r, chain, now);
+  const sold = await one<{ n: number }>(env, "SELECT COUNT(*) AS n FROM radio_release_orders WHERE release=? AND status='paid'", [r.id]);
+  const status: EditionStatus = Number(sold?.n) >= Number(r.size) ? 'ended' : t.status;
+  const reason = status !== 'ended' ? null : t.status === 'ended' ? 'artist' : 'sold-out';
+  const done = await run(env, `UPDATE radio_releases SET price=?, price_issued=?, status=?, ended_reason=?, in_shop=?, terms_sig=? WHERE id=? AND artist=? AND price_issued<? AND status<>'ended'`,
+    [Number(t.price), t.issued, status, reason, t.inShop ? 1 : 0, body.signature, r.id, r.artist, t.issued]) as { meta?: { changes?: number }; changes?: number };
+  if (!(done?.meta?.changes ?? done?.changes)) throw new GiftError('Those terms were already used, or newer ones were signed. Sign again.', 409);
+  return releaseView(env, r.id);
+}
+
+/** The edition's maker must still hold every one of its songs. If not, the edition ends for good (master-moved). */
+async function stillHeld(env: ReleaseEnv, r: ReleaseRow, chain: Pick<GiftChain, 'ownerOf'> | undefined, now: number) {
+  if (!chain) throw new GiftError('Sales are unavailable right now. Try again shortly.', 503);
+  const c = JSON.parse(r.edition!) as EditionContent;
+  for (const id of c.tracks) {
+    let holder: string | null;
+    try { holder = await chain.ownerOf(id); } catch { throw new GiftError('Who holds this edition’s songs could not be read right now. Nothing was taken: try again shortly.', 503); }
+    if (holder !== r.artist) {
+      await run(env, "UPDATE radio_releases SET status='ended', ended_reason='master-moved' WHERE id=? AND status<>'ended'", [r.id]);
+      void now;
+      throw new GiftError('This edition has ended: its artist no longer holds all of its songs.', 409);
+    }
+  }
+}
+
+/**
+ * A new copy of an edition for this player. Free: claimed at once, with the next number. Priced: an order that holds a
+ * place for 30 minutes while it is paid. Refused when the edition is not on sale, its maker no longer holds the songs,
+ * or every copy is sold or held by an order. Returns the order to pay, or null when the copy was claimed free.
+ */
+async function editionOrder(env: ReleaseEnv, r: ReleaseRow, player: string, price: bigint, existing: OrderRow | null, now: number, chain?: Pick<GiftChain, 'ownerOf'>): Promise<OrderView | null> {
+  if (r.status === 'ended') throw new GiftError(r.ended_reason === 'sold-out' ? 'This edition is sold out.' : 'This edition has ended.', 409);
+  if (r.status === 'paused') throw new GiftError('Sales of this edition are paused right now.', 409);
+  if (existing && (existing.txid || Number(existing.reserved_until) > now)) {
+    if (!existing.txid && BigInt(existing.price) !== price) await run(env, "UPDATE radio_release_orders SET price=? WHERE id=? AND status='pending' AND txid IS NULL", [Number(price), existing.id]);
+    return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [existing.id]))!);
+  }
+  if (price > 0n && !salesEnabled(env)) throw new GiftError('This edition is for sale, and sales are paused right now. Nothing was taken.', 503);
+  await stillHeld(env, r, chain, now);
+  const taken = await one<{ paid: number; live: number }>(env,
+    `SELECT SUM(status='paid') AS paid, SUM(${LIVE} AND player<>?) AS live FROM radio_release_orders WHERE release=?`, [now, player, r.id]);
+  if ((Number(taken?.paid) || 0) + (Number(taken?.live) || 0) >= Number(r.size)) throw new GiftError(Number(taken?.paid) >= Number(r.size) ? 'This edition is sold out.' : 'Every copy left is being paid for right now. Try again in a little while.', 409);
+  if (price === 0n) {
+    // Free: the next number straight away, in one statement so two claims can never share a number.
+    const id = existing?.id ?? newOrderId();
+    const db = (env as any).DB;
+    const claim = existing
+      ? db.prepare(`UPDATE radio_release_orders SET status='paid', price=0, paid_at=?, number=(SELECT COALESCE(MAX(number),0)+1 FROM radio_release_orders WHERE release=?) WHERE id=? AND status='pending'`).bind(now, r.id, id)
+      : db.prepare(`INSERT INTO radio_release_orders(id, release, player, artist, price, status, created_at, paid_at, number)
+          SELECT ?, ?, ?, ?, 0, 'paid', ?, ?, COALESCE(MAX(number),0)+1 FROM radio_release_orders WHERE release=?`).bind(id, r.id, player, r.artist, now, now, r.id);
+    try {
+      await db.batch([claim, db.prepare(`INSERT INTO radio_release_shelf(player, release, added_at, hidden, removed_at) VALUES(?, ?, ?, 0, NULL)
+        ON CONFLICT(player, release) DO UPDATE SET hidden=0, removed_at=NULL`).bind(player, r.id, now)]);
+    } catch (e) { if (/UNIQUE|constraint/i.test(String((e as Error)?.message ?? e))) throw new GiftError('Someone claimed a copy at the same moment. Try again.', 409); throw e; }
+    await endIfSoldOut(env, r);
+    return null;
+  }
+  if (existing) {
+    await run(env, "UPDATE radio_release_orders SET price=?, reserved_until=?, artist=? WHERE id=? AND status='pending' AND txid IS NULL", [Number(price), now + RESERVE_MS, r.artist, existing.id]);
+    return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [existing.id]))!);
+  }
+  const id = newOrderId();
+  await run(env, "INSERT OR IGNORE INTO radio_release_orders(id, release, player, artist, price, status, created_at, reserved_until) VALUES(?, ?, ?, ?, ?, 'pending', ?, ?)",
+    [id, r.id, player, r.artist, Number(price), now, now + RESERVE_MS]);
+  return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE release=? AND player=?', [r.id, player]))!);
+}
+
+async function endIfSoldOut(env: ReleaseEnv, r: ReleaseRow) {
+  await run(env, `UPDATE radio_releases SET status='ended', ended_reason='sold-out' WHERE id=? AND status<>'ended'
+    AND (SELECT COUNT(*) FROM radio_release_orders WHERE release=? AND status='paid') >= size`, [r.id, r.id]);
+}
+
+/**
+ * A confirmed payment for an edition's order. It gets the next number if there is still room for it: always when its
+ * place was still held when the payment was first seen; otherwise only if the copies paid for and the places others
+ * hold leave room. Without room the order is flagged (the buyer and the artist are told; the artist refunds).
+ */
+async function confirmEditionOrder(env: ReleaseEnv, r: ReleaseRow, o: OrderRow, now: number): Promise<OrderView> {
+  const held = Number(o.reserved_until) >= Number(o.seen_at);
+  const taken = await one<{ paid: number; live: number }>(env,
+    `SELECT SUM(status='paid') AS paid, SUM(${LIVE} AND id<>?) AS live FROM radio_release_orders WHERE release=?`, [now, o.id, r.id]);
+  const paid = Number(taken?.paid) || 0, live = Number(taken?.live) || 0, size = Number(r.size);
+  const db = (env as any).DB;
+  if (paid >= size || (!held && paid + live >= size)) {
+    await run(env, "UPDATE radio_release_orders SET status='flagged', txid=? WHERE id=? AND status='pending'", [o.txid, o.id]);
+    return orderView({ ...o, status: 'flagged' });
+  }
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await db.batch([
+        db.prepare(`UPDATE radio_release_orders SET status='paid', paid_at=?, txid=?, number=(SELECT COALESCE(MAX(number),0)+1 FROM radio_release_orders WHERE release=?) WHERE id=? AND status='pending'`).bind(now, o.txid, r.id, o.id),
+        db.prepare(`INSERT INTO radio_release_shelf(player, release, added_at, hidden, removed_at) VALUES(?, ?, ?, 0, NULL)
+          ON CONFLICT(player, release) DO UPDATE SET hidden=0, added_at=CASE WHEN removed_at IS NULL THEN added_at ELSE excluded.added_at END, removed_at=NULL`).bind(o.player, o.release, now)
+      ]);
+      break;
+    } catch (e) { if (attempt < 2 && /UNIQUE|constraint/i.test(String((e as Error)?.message ?? e))) continue; throw e; }
+  }
+  await endIfSoldOut(env, r);
+  return orderView((await one<OrderRow>(env, 'SELECT * FROM radio_release_orders WHERE id=?', [o.id]))!);
+}
+
+/** Every edition in the shop, as the record shop reads it (functions/lib/shop-catalogue.ts and GET /radio/release/shop). */
+export async function shopEditions(env: ReleaseEnv): Promise<ReleaseView[]> {
+  if (!releasesEnabled(env)) return [];
+  await ensureReleaseTables(env);
+  const list = await rows<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE edition IS NOT NULL AND in_shop=1 ORDER BY created_at DESC LIMIT 500');
+  const out: ReleaseView[] = [];
+  for (const r of list) { const v = await view(env, r); if (v) out.push(v); }
+  return out;
 }
