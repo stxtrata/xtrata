@@ -9,11 +9,16 @@
  * - running lengths come from shop_song_lengths, which visitors' browsers fill in the first time anyone loads a song
  *   (POST /music/shop/lengths). Until then a track carries an estimated length and `est: true`.
  *
- * Later (artist releases), artists will nominate which releases appear and set prints, editions and prices; this
- * file is where that filter belongs.
+ * Artist editions (claude/editions-design.md) are listed separately, in `editions`: numbered, limited runs that an
+ * artist signed and put "in the shop" from the radio's Masters tab (functions/lib/radio-releases.ts `shopEditions`).
+ * The shop shows them on their own shelves; buying happens in the radio's order flow, never here.
+ *
+ * Single, EP or album uses one rule for both (src/lib/music-releases/kind.ts).
  */
 import { queryAll, run, type Env } from './db';
 import { radioArtist, radioTitle, isExplicitSong } from '../../src/lib/radio/artist-credits.mjs';
+import { kindOf } from '../../src/lib/music-releases/kind';
+import { shopEditions, type ReleaseView } from './radio-releases';
 
 export const SHOP_CONTRACT = 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v3-2-3';
 export const ESTIMATED_SECONDS = 180;
@@ -22,8 +27,21 @@ export const LENGTH_MIN = 3, LENGTH_MAX = 3 * 3600, LENGTH_SAMPLES = 5;
 export type SongRow = { token_id: number; title: string | null; artist: string | null; album: string | null };
 export type LengthRow = { token_id: number; seconds: number };
 export type ShopTrack = { n: number; id: number; seconds: number; img: string; title: string; est?: true; explicit?: true };
-export type ShopRelease = { id: string; type: 'album' | 'ep' | 'single'; artist: string; title: string; trust: 'chain'; minutes: number; cover: string; flags: string[]; tracks: ShopTrack[] };
-export type ShopCatalogue = { albums: ShopRelease[]; singles: ShopRelease[]; images: Record<string, never>; feed_songs: number; source: 'chain'; generated: number; lengths: { known: number; estimated: number } };
+export type ShopRelease = { id: string; type: 'album' | 'ep' | 'single'; artist: string; title: string; trust: 'chain' | 'artist'; minutes: number; cover: string; flags: string[]; tracks: ShopTrack[] };
+/** What the shop shows about an artist edition. Copies and numbers are the radio's; the shop only displays them. */
+export type ShopEditionInfo = {
+  release: string; name: string; label: string; format: 'cd' | 'vinyl'; editionNo: number; size: number;
+  price: string; status: 'on-sale' | 'paused' | 'ended'; endedReason: 'artist' | 'sold-out' | 'master-moved' | null;
+  sold: number; reserved: number; remaining: number; soldOut: boolean;
+  seller: string; notes: { description?: string; credits?: string; genre?: string; released?: string };
+  contentHash: string; issued: number;
+};
+export type ShopEditionRelease = ShopRelease & { edition: ShopEditionInfo };
+export type ShopCatalogue = {
+  albums: ShopRelease[]; singles: ShopRelease[]; images: Record<string, never>; feed_songs: number; source: 'chain'; generated: number; lengths: { known: number; estimated: number };
+  /** null: the editions could not be read just now (the shop says "unavailable", never "none"). */
+  editions: ShopEditionRelease[] | null;
+};
 
 const clean = (s: string | null | undefined) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -60,7 +78,7 @@ export function buildCatalogue(songs: SongRow[], lengths: LengthRow[], now = Dat
       if (isExplicitSong(s.id)) t.explicit = true;
       return t;
     });
-    const n = tracks.length, type = n === 1 ? 'single' : n <= 5 ? 'ep' : 'album';
+    const n = tracks.length, type = kindOf(tracks.map((t) => (t.est ? null : t.seconds)));
     const rel: ShopRelease = {
       // the id depends only on artist + album (or the song for a single), so a release keeps its id as songs are added
       id: (key.startsWith('a|') ? 'alb_' : 'sgl_') + stableId(key),
@@ -69,7 +87,49 @@ export function buildCatalogue(songs: SongRow[], lengths: LengthRow[], now = Dat
     };
     (type === 'single' ? singles : albums).push(rel);
   }
-  return { albums, singles, images: {}, feed_songs: sorted.length, source: 'chain', generated: now, lengths: { known, estimated } };
+  return { albums, singles, images: {}, feed_songs: sorted.length, source: 'chain', generated: now, lengths: { known, estimated }, editions: [] };
+}
+
+const count = (v: unknown) => (Number.isSafeInteger(Number(v)) && Number(v) >= 0 ? Number(v) : null);
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, max) : '');
+
+/**
+ * One artist edition, as the shop lists it, or null when it must not appear: not in the shop, or ended by the artist or
+ * because a master moved on. An edition that ended because it sold out stays, as a sold-out record with nothing to buy.
+ */
+export function editionRelease(v: ReleaseView, len: Map<number, number>): ShopEditionRelease | null {
+  const e = v?.edition;
+  if (!e || !e.content || !e.terms || e.terms.inShop !== true) return null;
+  if (e.terms.status === 'ended' && e.terms.endedReason !== 'sold-out') return null;
+  const c = e.content, ids = Array.isArray(c.tracks) ? c.tracks.map(Number).filter((n) => Number.isSafeInteger(n) && n > 0) : [];
+  const size = count(c.size), sold = count(e.sold), reserved = count(e.reserved), remaining = count(e.remaining);
+  if (!/^[0-9a-f]{16}$/.test(String(v.id)) || !ids.length || !size || sold === null || reserved === null || remaining === null) return null;
+  if (c.format !== 'cd' && c.format !== 'vinyl') return null;
+  const info = new Map((v.tracks ?? []).map((t) => [Number(t.id), t]));
+  const explicit = new Set((c.explicit ?? []).map(Number));
+  const tracks: ShopTrack[] = ids.map((id, i) => {
+    const known = len.get(id), t = info.get(id);
+    const out: ShopTrack = { n: i + 1, id, seconds: known && known > 0 ? Math.round(known * 10) / 10 : ESTIMATED_SECONDS, img: 'i' + id, title: clean(t?.title) || `Inscription #${id}` };
+    if (!(known && known > 0)) out.est = true;
+    if (explicit.has(id) || isExplicitSong(id)) out.explicit = true;
+    return out;
+  });
+  const artist = clean(info.get(ids[0])?.artist) || clean(c.artist).slice(0, 10) + '…';
+  const kind = c.kind === 'single' || c.kind === 'ep' || c.kind === 'album' ? c.kind : kindOf(tracks.map((t) => (t.est ? null : t.seconds)));
+  const cover = Number(c.cover);
+  const notes: ShopEditionInfo['notes'] = {};
+  for (const [k, max] of [['description', 1000], ['credits', 1000], ['genre', 40], ['released', 10]] as const) { const t = text(c.notes?.[k], max); if (t) notes[k] = t; }
+  return {
+    id: 'ed_' + v.id, type: kind, artist, title: clean(c.title) || clean(v.title) || 'Untitled', trust: 'artist',
+    minutes: Math.round(tracks.reduce((a, t) => a + t.seconds, 0) / 6) / 10,
+    cover: Number.isSafeInteger(cover) && cover > 0 ? 'i' + cover : tracks[0].img, flags: [], tracks,
+    edition: {
+      release: v.id, name: clean(e.name) || 'Edition', label: clean(e.label), format: c.format, editionNo: count(c.editionNo) || 1, size,
+      price: /^\d{1,15}$/.test(String(e.terms.price)) ? String(e.terms.price) : '0', status: e.terms.status, endedReason: e.terms.endedReason ?? null,
+      sold, reserved, remaining, soldOut: e.soldOut === true || remaining === 0,
+      seller: clean(c.artist || v.artist), notes, contentHash: clean(e.contentHash), issued: Number(c.issued) || 0
+    }
+  };
 }
 
 export async function ensureLengthTables(env: Env) {
@@ -80,14 +140,20 @@ export async function ensureLengthTables(env: Env) {
 }
 
 /** Read every verified song on the shop's contract (HTML players: what the shop can stream) and every known length. */
-export async function loadCatalogue(env: Env, now = Date.now()) {
+export async function loadCatalogue(env: Env, now = Date.now(), deps: { editions?: (env: Env) => Promise<ReleaseView[]> } = {}) {
   const songs = await queryAll(env, `SELECT m.token_id, m.title, m.artist, m.album FROM radio_metadata m
     JOIN inscription_index i ON i.token_id = m.token_id AND i.contract = ?
     WHERE m.status = 'ready' AND m.is_song = 1 AND i.sealed = 1 AND i.mime LIKE 'text/html%'`, [SHOP_CONTRACT]);
   let lengths: LengthRow[] = [];
   try { lengths = ((await queryAll(env, 'SELECT token_id, seconds FROM shop_song_lengths', [])).results ?? []) as LengthRow[]; }
   catch { /* table not created yet: every length is estimated */ }
-  return buildCatalogue((songs.results ?? []) as SongRow[], lengths, now);
+  const cat = buildCatalogue((songs.results ?? []) as SongRow[], lengths, now);
+  const len = new Map(lengths.map((l) => [Number(l.token_id), Number(l.seconds)]));
+  try {
+    const list = await (deps.editions ?? ((e: Env) => shopEditions(e as never)))(env);
+    cat.editions = list.map((v) => editionRelease(v, len)).filter((r): r is ShopEditionRelease => !!r);
+  } catch { cat.editions = null; } // the shop then says the artist editions are unavailable right now
+  return cat;
 }
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };

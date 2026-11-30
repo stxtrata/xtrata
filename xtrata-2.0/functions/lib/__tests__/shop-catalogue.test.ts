@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
-import { buildCatalogue, ESTIMATED_SECONDS, loadCatalogue, reportLength, SHOP_CONTRACT } from '../shop-catalogue';
+import { readFileSync } from 'node:fs';
+import { buildCatalogue, editionRelease, ESTIMATED_SECONDS, loadCatalogue, reportLength, SHOP_CONTRACT } from '../shop-catalogue';
+
+// GET /radio/release/shop as it answered on 30 Nov 2026: the first real edition ("Test Pressing", 3 vinyl copies, free).
+const LIVE = JSON.parse(readFileSync(new URL('./fixtures/shop-editions.sample.json', import.meta.url), 'utf8')).editions;
+const clone = (o: any) => JSON.parse(JSON.stringify(o));
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 const now = 1_790_000_000_000;
@@ -36,24 +41,30 @@ describe('buildCatalogue', () => {
       { token_id: 25, title: 'Two', artist: 'band ', album: ' record' },
       { token_id: 30, title: 'Alone', artist: 'Solo', album: null }
     ], [], now);
-    expect(c.albums).toHaveLength(1);
-    expect(c.albums[0]).toMatchObject({ type: 'ep', title: 'Record', artist: 'Band', trust: 'chain', cover: 'i10' });
-    expect(c.albums[0].tracks.map((t) => [t.n, t.id, t.title])).toEqual([[1, 10, 'One'], [2, 25, 'Two'], [3, 40, 'Three']]);
-    expect(c.singles.map((s) => [s.type, s.title, s.tracks[0].id])).toEqual([['single', 'Alone', 30]]);
+    // 1–3 songs under 30 min is a single (an A-side plus B-sides), so both releases sit with the singles
+    expect(c.albums).toHaveLength(0);
+    const rec = c.singles.find((r) => r.title === 'Record')!;
+    expect(rec).toMatchObject({ type: 'single', artist: 'Band', trust: 'chain', cover: 'i10' });
+    expect(rec.id.startsWith('alb_')).toBe(true);
+    expect(rec.tracks.map((t) => [t.n, t.id, t.title])).toEqual([[1, 10, 'One'], [2, 25, 'Two'], [3, 40, 'Three']]);
+    expect(c.singles.map((s) => [s.type, s.title, s.tracks[0].id])).toEqual([['single', 'Record', 10], ['single', 'Alone', 30]]);
     expect(c).toMatchObject({ source: 'chain', feed_songs: 4, generated: now, lengths: { known: 0, estimated: 4 } });
   });
 
-  it('keeps the same release id as an album grows, and calls six or more tracks an album', () => {
+  it('keeps the same release id as an album grows; single, EP and album follow the shared rule', () => {
     const rows = [1, 2].map((i) => ({ token_id: i, title: 'T' + i, artist: 'A', album: 'LP' }));
-    const before = buildCatalogue(rows, [], now).albums[0];
+    const before = buildCatalogue(rows, [], now).singles[0];
     const more = [...rows, ...[3, 4, 5, 6].map((i) => ({ token_id: i, title: 'T' + i, artist: 'A', album: 'LP' }))];
     const after = buildCatalogue(more, [], now).albums[0];
     expect(after.id).toBe(before.id);
-    expect(before.type).toBe('ep');
-    expect(after.type).toBe('album');
+    expect(before.type).toBe('single');
+    expect(after.type).toBe('ep');
+    const seven = [...more, { token_id: 7, title: 'T7', artist: 'A', album: 'LP' }];
+    expect(buildCatalogue(seven, [], now).albums[0].type).toBe('album');
+    expect(buildCatalogue(rows, [{ token_id: 1, seconds: 1200 }, { token_id: 2, seconds: 700 }], now).albums[0].type).toBe('album'); // 30 min or more
     expect(after.tracks).toHaveLength(6);
     // a different artist with the same album name is a different release
-    expect(buildCatalogue([{ token_id: 1, title: 'x', artist: 'B', album: 'LP' }, { token_id: 2, title: 'y', artist: 'B', album: 'LP' }], [], now).albums[0].id).not.toBe(before.id);
+    expect(buildCatalogue([{ token_id: 1, title: 'x', artist: 'B', album: 'LP' }, { token_id: 2, title: 'y', artist: 'B', album: 'LP' }], [], now).singles[0].id).not.toBe(before.id);
   });
 
   it('uses known lengths, estimates the rest, and flags explicit songs', () => {
@@ -124,5 +135,56 @@ describe('reportLength', () => {
     for (let i = 0; i < 119; i++) db.sql.prepare('INSERT INTO shop_length_reports(ip_hash, at) VALUES(?, ?)').run('busy', now - 1000);
     expect(await reportLength(env, 1, 100, 'busy', now)).toMatchObject({ ok: false, status: 429 });
     expect(await reportLength(env, 1, 100, 'busy', now + 3600_001)).toMatchObject({ ok: true });
+  });
+});
+
+describe('artist editions', () => {
+  it('lists the live Test Pressing on its own, numbered and priced, without touching the automatic listing', async () => {
+    const db = database(); const env = { DB: db } as any;
+    song(db, 6344, 'Astro Blaster in the Sky', 'Xtrata Arcade', null);
+    const c = await loadCatalogue(env, now, { editions: async () => clone(LIVE) });
+    expect(c.singles.map((r) => r.id).every((id) => !id.startsWith('ed_'))).toBe(true);
+    expect(c.editions).toHaveLength(1);
+    expect(c.editions![0]).toMatchObject({
+      id: 'ed_2c9463a0cb64411f', type: 'single', artist: 'Xtrata Arcade', title: 'Test Pressing', trust: 'artist', cover: 'i3648',
+      tracks: [{ n: 1, id: 6344, title: 'Astro Blaster in the Sky', img: 'i6344', est: true, seconds: ESTIMATED_SECONDS }],
+      edition: { release: '2c9463a0cb64411f', name: 'First Edition', label: 'Test Pressing · First Edition · Vinyl', format: 'vinyl', size: 3, price: '0',
+        status: 'on-sale', sold: 0, reserved: 0, remaining: 3, soldOut: false, seller: 'SP3FZPXJQEWZB7YNFH472WJYXZ3F4Q4WSF5S5K0Q8', notes: {} }
+    });
+  });
+
+  it('uses learnt lengths for edition tracks', () => {
+    const r = editionRelease(clone(LIVE[0]), new Map([[6344, 151.24]]))!;
+    expect(r.tracks[0]).toMatchObject({ seconds: 151.2 });
+    expect(r.tracks[0].est).toBeUndefined();
+  });
+
+  it('hides editions not in the shop, or ended by the artist or a moved master; keeps a sold-out one with nothing to buy', () => {
+    const v = (f: (e: any) => void) => { const x = clone(LIVE[0]); f(x.edition); return editionRelease(x, new Map()); };
+    expect(v((e) => { e.terms.inShop = false; })).toBeNull();
+    expect(v((e) => { e.terms.status = 'ended'; e.terms.endedReason = 'artist'; })).toBeNull();
+    expect(v((e) => { e.terms.status = 'ended'; e.terms.endedReason = 'master-moved'; })).toBeNull();
+    expect(v((e) => { e.terms.status = 'ended'; e.terms.endedReason = 'sold-out'; e.sold = 3; e.remaining = 0; e.soldOut = true; })!.edition).toMatchObject({ status: 'ended', soldOut: true, sold: 3 });
+    expect(v((e) => { e.terms.status = 'paused'; })!.edition.status).toBe('paused');
+    expect(editionRelease({ ...clone(LIVE[0]), edition: undefined }, new Map())).toBeNull();
+  });
+
+  it('never invents counts: an edition with a missing count is left out rather than shown as zero', () => {
+    const x = clone(LIVE[0]); delete x.edition.remaining;
+    expect(editionRelease(x, new Map())).toBeNull();
+  });
+
+  it('keeps notes as plain text, and flags explicit songs', () => {
+    const x = clone(LIVE[0]); x.edition.content.notes = { description: 'Made <b>live</b>', genre: 'Arcade', released: '2026-11-30' }; x.edition.content.explicit = [6344];
+    const r = editionRelease(x, new Map())!;
+    expect(r.edition.notes).toEqual({ description: 'Made  b live /b', genre: 'Arcade', released: '2026-11-30' });
+    expect(r.tracks[0].explicit).toBe(true);
+  });
+
+  it('says "unavailable" (null), not "none", when the editions cannot be read', async () => {
+    const db = database();
+    const c = await loadCatalogue({ DB: db } as any, now, { editions: async () => { throw new Error('down'); } });
+    expect(c.editions).toBeNull();
+    expect(c.singles).toEqual([]);
   });
 });

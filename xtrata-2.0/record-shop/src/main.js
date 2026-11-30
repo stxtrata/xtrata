@@ -14,6 +14,7 @@ import {initUI} from './ui.js';
 import {initChain} from './chain.js';
 import {initRadio} from './radio.js';
 import {initBooth,BOOTH} from './booth.js';
+import {initEditions} from './editions.js';
 
 const qs=new URLSearchParams(location.search),$=id=>document.getElementById(id);
 const app={THREE,state:{mode:'room',entered:false,locked:false,look:'released',mouseLook:true,lockDenied:qs.has('nolock')||!document.documentElement.requestPointerLock||(matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches),weather:'live',modal:null,busy:null,zone:'Entrance'},
@@ -42,7 +43,7 @@ async function boot(){
   else if(/^https?:$/.test(location.protocol)&&!qs.has('nodata')){try{const r=await Promise.race([fetch((window.XTRATA_SHOP_CONFIG||{}).catalogueUrl||app.shopUrl('catalogue'),{cache:'no-cache'}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),4000))]);if(r.ok&&/json/.test(r.headers.get('content-type')||''))tryOverride(await r.json(),'live catalogue');}catch(e){}}
   // a crate saved against the built-in snapshot still finds its releases in the live catalogue (matched by first track)
   app.idAlias={};if(cat!==snapshot){const live=new Map();for(const r of cat.releases)for(const t of r.tracks)live.set(t.id,r.id);for(const r of snapshot.releases){const to=live.get(r.tracks[0].id);if(to&&to!==r.id)app.idAlias[r.id]=to;}}
-  app.catalog=cat;app.relById={};app.trackById=new Map();for(const r of cat.releases){app.relById[r.id]=r;for(const t of r.tracks)app.trackById.set(t.id,{t,rel:r});}
+  app.catalog=cat;app.relById={};app.trackById=new Map();for(const r of cat.all){app.relById[r.id]=r;for(const t of r.tracks){if(!app.trackById.has(t.id))app.trackById.set(t.id,[]);app.trackById.get(t.id).push({t,rel:r});}}
   // ---- renderer ----
   const canvas=$('c');let renderer;
   try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});}catch(e){return fatal('This browser could not start WebGL, which the 3D shop needs.');}
@@ -53,7 +54,7 @@ async function boot(){
   app.fgScene=new THREE.Scene();app.fgCam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.02,8);
   camera.rotation.order='YXZ';
   const art=app.art=initArt(app);await art.preload();
-  buildRoom(app);initModels(app);initPlayback(app);initStock(app);initInspector(app);initDeck(app);initVinyl(app);initBooth(app);initShop(app);initChain(app);initRadio(app);const ui=initUI(app);
+  buildRoom(app);initModels(app);initPlayback(app);initStock(app);initInspector(app);initDeck(app);initVinyl(app);initBooth(app);initShop(app);initChain(app);initEditions(app);initRadio(app);const ui=initUI(app);
   for(const n of app.notes)app.toast(n);
   const {state,player}=app,stock=app.stock,insp=app.inspector,deck=app.deck,vinyl=app.vinyl,booth=app.booth;
   app.shop.shuffle((Date.now()^0x5bd1e995)>>>0,true);
@@ -82,7 +83,7 @@ async function boot(){
     return out;}
   app.findPath=findPath;
   const J={'Entrance':{x:.05,z:4.22,yaw:0,pitch:0},'CD Wall':{x:-6.05,z:-.55,yaw:Math.PI/2,pitch:-.1},'CD Player':{x:-5.32,z:-3.5,yaw:0,pitch:-.3,then:()=>deck.focus()},
-    'Vinyl Crates':{x:3.1,z:1.02,yaw:0,pitch:-.6},'Turntable':{x:4.3,z:-3.45,yaw:0,pitch:-.35,then:()=>vinyl.focus()},'Checkout':{x:-4.9,z:2.72,yaw:Math.PI,pitch:-.33},'Window':{x:3.2,z:3.6,yaw:Math.PI,pitch:.04},'Audionaut Booth':{x:BOOTH.x,z:BOOTH.z+BOOTH.d/2+.45,look:{x:BOOTH.x,y:1.02,z:BOOTH.z+.02}}};
+    'Vinyl Crates':{x:3.1,z:1.02,yaw:0,pitch:-.6},'Turntable':{x:4.3,z:-3.45,yaw:0,pitch:-.35,then:()=>vinyl.focus()},'Checkout':{x:-4.9,z:2.72,yaw:Math.PI,pitch:-.33},'Window':{x:3.2,z:3.6,yaw:Math.PI,pitch:.04},'Artist Editions':{x:5.55,z:1.5,yaw:-Math.PI/2,pitch:-.08},'Audionaut Booth':{x:BOOTH.x,z:BOOTH.z+BOOTH.d/2+.45,look:{x:BOOTH.x,y:1.02,z:BOOTH.z+.02}}};
   app.jumps=J;
   app.jump=(name,custom)=>{const t=custom||J[name];if(!t)return;if(state.modal)ui.closeModal();if(insp.item)insp.close();if(state.mode==='cd'||state.mode==='vinyl')app.exitFocus();if(stock.active)stock.cancelExtract();
     app.whenIdle(()=>{let [gi,gj]=freeCell(...cell(t.x,t.z));let gx=t.x,gz=t.z;if(blocked(gx,gz,.3)){gx=GX0+gi*GS;gz=GZ0+gj*GS;}
@@ -169,7 +170,7 @@ async function boot(){
   window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false;});
   window.addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(state.mode==='vinyl'&&!vinyl.b.g&&!focus.exiting)vinyl.focus();if(state.mode==='cd')deck.focus();});
   // ---- update ----
-  const ZONES=[['Audionaut Booth',p=>p.x>BOOTH.x-BOOTH.w/2-.5&&p.x<BOOTH.x+BOOTH.w/2+.5&&p.z<BOOTH.z+BOOTH.d/2+1.1],['CD Wall',p=>p.x<-5.1&&p.z>-3.4&&p.z<2.9],['CD Listening Booth',p=>p.x<-3.4&&p.z<=-2.9],['Vinyl Listening Bench',p=>p.x>2.3&&p.z<-2.8],['Vinyl Crates',p=>p.x>1&&p.x<5.5&&p.z>-1.5&&p.z<1.9],['Checkout',p=>p.x<-3.1&&p.z>2.1],['Feature Island',p=>p.x>-3.5&&p.x<-.4&&p.z>-3&&p.z<2],['Storefront Window',p=>p.x>.9&&p.z>2.9],['Entrance',p=>p.z>3.2&&p.x>-3&&p.x<=.9]];
+  const ZONES=[['Artist Editions',p=>p.x>5.5&&p.z>-1.1&&p.z<3.9],['Audionaut Booth',p=>p.x>BOOTH.x-BOOTH.w/2-.5&&p.x<BOOTH.x+BOOTH.w/2+.5&&p.z<BOOTH.z+BOOTH.d/2+1.1],['CD Wall',p=>p.x<-5.1&&p.z>-3.4&&p.z<2.9],['CD Listening Booth',p=>p.x<-3.4&&p.z<=-2.9],['Vinyl Listening Bench',p=>p.x>2.3&&p.z<-2.8],['Vinyl Crates',p=>p.x>1&&p.x<5.5&&p.z>-1.5&&p.z<1.9],['Checkout',p=>p.x<-3.1&&p.z>2.1],['Feature Island',p=>p.x>-3.5&&p.x<-.4&&p.z>-3&&p.z<2],['Storefront Window',p=>p.x>.9&&p.z>2.9],['Entrance',p=>p.z>3.2&&p.x>-3&&p.x<=.9]];
   let zt=0,bob=0;
   function update(dt,real){app.realDt=real==null?dt:real; // song time follows the wall clock even when frames are slow
     for(let i=app.anims.length-1;i>=0;i--){const a=app.anims[i];a.t+=dt;const t=Math.min(1,a.t/a.dur);a.fn(t);if(t>=1){app.anims.splice(i,1);a.res();}}
@@ -220,7 +221,7 @@ async function boot(){
         player:{x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch,travel:!!player.travel},cam:{x:camera.position.x,y:camera.position.y,z:camera.position.z},focus:focus.active,
         carry:app.carry?{kind:app.carry.kind,rel:app.carry.rel.id}:null,cd:{state:app.cd.state,rel:app.cd.rel?app.cd.rel.id:null,slot:app.cd.slot?app.cd.slot.id:null},
         hover:hover?{id:hover.id,title:hover.title,sub:hover.sub}:null,inspect:insp.item?{kind:insp.item.kind,rel:insp.item.rel.id,slot:insp.item.slot.id,open:insp.item.model.open||0,phase:insp.phase,discVisible:insp.item.kind==='cd'?insp.item.model.disc.visible:null}:null,
-        extract:stock.active?{slot:stock.active.slot.id,p:stock.active.p,dir:stock.active.dir}:null,playback:app.playback.qa(),deck:deck.qa(),vinyl:vinyl.qa(),booth:booth.qa(),chain:app.chain.qa?app.chain.qa():{enabled:false},radio:app.radio.qa(),crate:app.shop.crate.slice(),seed:app.shop.seed,
+        extract:stock.active?{slot:stock.active.slot.id,p:stock.active.p,dir:stock.active.dir}:null,playback:app.playback.qa(),deck:deck.qa(),vinyl:vinyl.qa(),booth:booth.qa(),editions:app.editions.qa(),chain:app.chain.qa?app.chain.qa():{enabled:false},radio:app.radio.qa(),crate:app.shop.crate.slice(),seed:app.shop.seed,
         catalog:{source:app.catalogSource,albums:cat.albums.length,singles:cat.singles.length,releases:cat.releases.length,tracks:cat.trackCount,feed:cat.feed_songs},stock:stock.count,art:{...art.stats,entries:art.entries.size},
         render:{calls:renderer.info.render.calls,tris:renderer.info.render.triangles,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries,pr:renderer.getPixelRatio()},toast:ui.lastToast||null};},
       teleport(x,z,yaw=player.yaw,pitch=player.pitch){player.x=x;player.z=z;player.yaw=yaw;player.pitch=pitch;player.travel=null;player.vx=player.vz=0;update(0);},

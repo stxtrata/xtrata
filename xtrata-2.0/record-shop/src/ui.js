@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {esc,fmt,typeName} from './util.js';
+import {formatName} from './catalog.js';
 
 export function initUI(app){
   const $=id=>document.getElementById(id),U={};app.ui=U;const art=app.art,cat=app.catalog;
@@ -18,7 +19,7 @@ export function initUI(app){
   const v3=new THREE.Vector3();
   U.cueTag=(text,obj)=>{if(!text){cue.hidden=true;return;}obj.getWorldPosition(v3);v3.project(app.camera);cue.hidden=false;if(cue.textContent!==text)cue.textContent=text;};
   // ---------- HUD ----------
-  const JUMPS=['Entrance','CD Wall','CD Player','Vinyl Crates','Turntable','Checkout','Window','Audionaut Booth'];
+  const JUMPS=['Entrance','CD Wall','CD Player','Vinyl Crates','Turntable','Checkout','Window','Audionaut Booth','Artist Editions'];
   $('jumps').innerHTML=JUMPS.map((j,i)=>`<button data-jump="${j}" title="${j} (${i+1})">${j==='Entrance'?'Entrance / Reset':j}</button>`).join('');
   function renderHUD(){const s=app.state;$('bCrate').textContent='Crate ('+app.shop.crate.length+')';{const wl=app.room.weatherLabel();$('bWeather').textContent=wl;$('bWeather').title='Outside: live local time & weather, Late-Night Rain, or Golden Hour';$('bWeather').setAttribute('aria-label','Outside: '+wl+'. Click to change.');}
     if(app.radio){const r=app.radio,n=r.now;$('bRadio').textContent='📻 Radio: '+(!r.available?'Off-air':r.on?'On':'Off');$('bRadio').setAttribute('aria-pressed',!!r.on);$('radioNow').textContent=r.on&&n?'Shop radio — '+(n.artist||'Xtrata')+' · '+n.title:'';}$('bLook').textContent='Mouse Look: '+(s.mouseLook?'On':'Off');$('bLook').setAttribute('aria-pressed',s.mouseLook);$('zone').textContent=s.zone||'';
@@ -39,6 +40,25 @@ export function initUI(app){
   modal.addEventListener('keydown',e=>{if(e.key==='Tab'){const f=[...box.querySelectorAll('button,input,a[href],select,textarea')].filter(x=>!x.disabled);if(!f.length)return;const i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){e.preventDefault();f[f.length-1].focus();}else if(!e.shiftKey&&i===f.length-1){e.preventDefault();f[0].focus();}}});
   let handler=null;
   box.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='close')return U.closeModal();if(handler)handler(b.dataset.m,b);});
+  // ---------- artist editions: the details block (case panel, finder, editions list) ----------
+  U.editionHTML=(rel,o={})=>{const ED=app.editions,e=rel.edition;if(!ED||!e)return '';const d=ED.describe(rel),n=e.notes||{};
+    const notes=[n.genre?'<span><b>Genre</b> '+esc(n.genre)+'</span>':'',n.released?'<span><b>Released</b> '+esc(n.released)+'</span>':'',n.description?'<p>'+esc(n.description)+'</p>':'',n.credits?'<p><b>Credits</b> '+esc(n.credits)+'</p>':''].join('');
+    return `<div class="ed" data-ed="${esc(rel.id)}"><p class="ed-label">${esc(d.label)}</p>
+<p class="ed-facts"><span class="ed-kind">${esc(d.kind)}</span> · ${esc(formatName(e.format))} · ${rel.tracks.length} track${rel.tracks.length>1?'s':''} · <b class="ed-price">${esc(d.price)}</b></p>
+<p class="ed-count"><b>${esc(d.sold)}</b> · <b class="${e.soldOut?'ed-out':''}">${esc(d.left)}</b> · edition of ${e.size}</p>
+<p class="ed-by">Released by <b>${esc(d.by)}</b></p>${notes?'<div class="ed-notes">'+notes+'</div>':''}
+<p class="ed-act">${d.state.can?`<button data-${o.attr||'a'}="buy${o.attr==='m'?':'+esc(rel.id):''}" class="gold ed-buy">Buy · ${esc(d.price)}</button><span class="dim small">Opens the order page. Your copy is numbered once it is paid for.</span>`:`<span class="ed-state">${esc(d.state.text)}</span>`}</p></div>`;};
+  U.openEditions=()=>{const ED=app.editions,list=ED?ED.list:[];
+    const intro=`<h2>Artist editions</h2><p>Most of this shop is the open catalogue: every song released on Xtrata Music shows up here on its own, on CD and vinyl. <b>Artist editions</b>, on the shelves along the right-hand wall, are different:</p>
+<ul class="ed-why"><li><b>Released by the artist.</b> They chose the songs, the order, the cover and the format, and put it in the shop.</li>
+<li><b>Numbered and limited.</b> Each edition is a fixed run of copies. Yours gets its number when it is paid for.</li>
+<li><b>Fixed for good.</b> Songs, cover and size never change. Only the price of unsold copies can.</li>
+<li><b>Paid straight to the artist.</b> The artist sets the price and you pay them directly.</li>
+<li><b>CD and vinyl are separate editions</b>, each numbered on its own. Either way, the songs go into your player.</li></ul>`;
+    const body=list.length?list.map(rel=>`<div class="res"><img alt="" src="${art.thumb(art.cover(rel))}"><div><b>${esc(rel.title)}</b><span>${esc(rel.artist)}</span>${U.editionHTML(rel,{attr:'m'})}</div><div class="rb"><button data-m="go:${esc(rel.id)}">Go to it</button></div></div>`).join('')
+      :`<p class="ed-state">${ED&&ED.state==='ok'?'No artist editions in the shop yet.':'Artist editions can’t be shown right now. Please come back a little later.'}</p>`;
+    U.modal('editions',intro+body,{wide:true,label:'Artist editions'});
+    handler=m=>{const [k,id]=m.split(/:(.*)/),rel=app.relById[id];if(!rel)return;if(k==='buy')return app.editions.buy(rel);U.closeModal();app.shop.openRelease(rel);};};
   // ---------- finder ----------
   U.openFinder=(q='',filter='all')=>{let cur=filter;
     U.modal('finder',`<h2>Find a release</h2><p class="dim small">Search titles, artists, formats, release IDs, origins and every track title or ID. Use <b>#digits</b> for an exact inscription ID.</p>
@@ -47,12 +67,12 @@ export function initUI(app){
     const inp=$('fq'),res=$('fres'),chips=$('fchips');
     const draw=()=>{chips.innerHTML=Object.entries(app.shop.filters).map(([k,v])=>`<button data-m="f:${k}" class="${k===cur?'on':''}" aria-pressed="${k===cur}">${v}</button>`).join('');
       const r=app.shop.search(inp.value,cur);U.lastResults=r;
-      res.innerHTML=`<p class="dim small">${r.length} of ${cat.releases.length} releases</p>`+(r.length?r.map(({rel,tracks})=>{const loadedCD=app.cd.state!=='none'&&app.cd.rel===rel&&app.cd.state!=='carried',onDeck=app.vinyl.b.rel===rel;
+      res.innerHTML=`<p class="dim small">${r.length} of ${cat.all.length} releases</p>`+(r.length?r.map(({rel,tracks})=>{if(rel.isEdition)return `<div class="res"><img alt="" src="${art.thumb(art.cover(rel))}"><div><b>${esc(rel.title)}</b><span>${esc(rel.artist)} · Artist edition</span>${U.editionHTML(rel,{attr:'m'})}</div><div class="rb"><button data-m="inspect:${esc(rel.id)}" class="gold">Go to it</button></div></div>`;const loadedCD=app.cd.state!=='none'&&app.cd.rel===rel&&app.cd.state!=='carried',onDeck=app.vinyl.b.rel===rel;
         return `<div class="res"><img alt="" src="${art.thumb(art.cover(rel))}"><div><b>${esc(rel.title)}</b><span>${esc(rel.artist||'—')} · ${typeName(rel.type)} · ${rel.tracks.length} trk · ${fmt(rel.seconds)}</span><span class="dim">${esc(rel.id)}${rel.from?' · from “'+esc(rel.from)+'”':''} · CD + ${rel.vinyl}-inch</span>
 ${tracks.length?`<span class="hit">${tracks.map(t=>'#'+t.id+' '+esc(t.title)).join(' · ')}</span>`:`<span class="dim">${rel.tracks.map(t=>'#'+t.id).join(' ')}</span>`}</div>
 <div class="rb"><button data-m="cd:${rel.id}">${loadedCD?'Go to CD Player':'Go to CD'}</button><button data-m="vinyl:${rel.id}">${onDeck?'Go to Turntable':'Go to Vinyl'}</button><button data-m="inspect:${rel.id}" class="gold">Inspect</button></div></div>`;}).join(''):'<p>No matches. Every release stays discoverable — clear the search or choose “Everything”.</p>');};
     inp.addEventListener('input',draw);inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&U.lastResults&&U.lastResults[0]){const rel=U.lastResults[0].rel;U.closeModal();cur==='v12'||cur==='v7'?app.shop.routeVinyl(rel):app.shop.routeCD(rel);}});
-    handler=(m)=>{const [k,id]=m.split(/:(.*)/);if(k==='f'){cur=id;draw();inp.focus();return;}const rel=app.relById[id];U.closeModal();if(k==='cd')app.shop.routeCD(rel);else if(k==='vinyl')app.shop.routeVinyl(rel);else app.shop.openRelease(rel);};
+    handler=(m)=>{const [k,id]=m.split(/:(.*)/);if(k==='f'){cur=id;draw();inp.focus();return;}const rel=app.relById[id];if(k==='buy')return app.editions.buy(rel);U.closeModal();if(k==='cd')app.shop.routeCD(rel);else if(k==='vinyl')app.shop.routeVinyl(rel);else app.shop.openRelease(rel);};
     draw();};
   // ---------- crate + receipt ----------
   U.openCrate=()=>{const S=app.shop;const draw=()=>{const items=S.crate.map(c=>({c,r:app.relById[c.id]}));
