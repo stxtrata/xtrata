@@ -98,9 +98,14 @@ describe('the Shop tab', () => {
     expect(deal).toContain('Chiptune');
     expect(deal).toContain('The first record pressed on Xtrata.');
     expect(document.documentElement.classList.contains('rk-sheet-open')).toBe(true);
-    // Leaving the tab puts it back on the shelf.
+    // Leaving the tab puts it back on the shelf (paying in the wallet box under You, say) ...
     s.shop.render(false);
     expect(document.documentElement.classList.contains('rk-sheet-open')).toBe(false);
+    // ... and coming back takes the same edition out again.
+    root = s.shop.render(true);
+    expect(root.querySelector('.rk-out.rk-sheet .shp-t')?.textContent).toBe('Test Pressing');
+    s.shop.render(true);
+    expect(root.querySelectorAll('.rk-out.rk-sheet')).toHaveLength(1);
   });
 
   it('plays included are said in the deal; a copy the player owns says so; a paused one cannot be bought', async () => {

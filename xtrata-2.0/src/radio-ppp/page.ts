@@ -94,7 +94,9 @@ function start(root: HTMLElement) {
       // Interactive requests wait for the listener (up to 30 minutes) so a late confirm in the frame
       // is never signed and then dropped here. Everything else must answer quickly.
       const client = new WalletBridgeClient({ walletOrigin: origin, frame, timeoutMs: 30 * 60_000 });
-      const INTERACTIVE = new Set(['listening.unlock', 'listening.link', 'listening.prove', 'listening.backup', 'listening.signAward', 'listening.approveSession', 'listening.prepareReturn', 'listening.signEdition']);
+      // Every request that shows a panel and waits for a tap belongs here: anything else is cut off after 10 seconds.
+      const INTERACTIVE = new Set(['listening.unlock', 'listening.link', 'listening.prove', 'listening.backup', 'listening.signAward', 'listening.approveSession', 'listening.prepareReturn', 'listening.signEdition',
+        'listening.signSendRecord', 'listening.signGive', 'listening.signEditionStatement', 'listening.signPurchase', 'listening.forget']);
       const request = <T,>(method: string, params?: unknown) => INTERACTIVE.has(method)
         ? client.request<T>(method as never, params)
         : Promise.race([
@@ -321,7 +323,16 @@ function start(root: HTMLElement) {
     pay: (main, recipient, amount, memo) => payStx('Xtrata Music · album', 'Payment cancelled. Nothing was sent.', main, recipient, amount, memo),
     paySplit,
     // Paying with the player's own STX (claude/radio-pay-from-player.md): the wallet box shows and signs it.
-    playerPay: { can: () => ppp.canPayFromPlayer(), balance: () => ppp.ownBalance(), fee: (split) => ppp.purchaseFee(split), pay: (o, title) => ppp.payFromPlayer(o, title) },
+    // The wallet box lives under You: from the Shop, go there while it asks, then back to the same edition.
+    playerPay: {
+      can: () => ppp.canPayFromPlayer(), balance: () => ppp.ownBalance(), fee: (split) => ppp.purchaseFee(split),
+      pay: async (o, title) => {
+        const fromShop = document.documentElement.getAttribute('data-tab') === 'shop';
+        if (fromShop) window.dispatchEvent(new CustomEvent('xtrata:radio-panel'));
+        try { return await ppp.payFromPlayer(o, title); }
+        finally { if (fromShop) window.dispatchEvent(new CustomEvent('xtrata:radio-shop-open')); }
+      }
+    },
     album: { next: async (root) => Number((await json('/radio/gift/slots?root=' + encodeURIComponent(root)))?.next), bind: (slot) => ppp.bindAlbum(slot) },
     albumArrived: () => { shelf.invalidate(); render(ppp.snapshot()); },
     copies: (main, release) => gifts.copies(main, release, ppp.snapshot().gate?.radioUrl ?? null),
