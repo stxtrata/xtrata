@@ -16,6 +16,7 @@ import { AWARDS_CONTRACT, LIKES_CONTRACT } from '../../../lib/listening-wallet/t
 import { buildRecord } from '../../../lib/music-awards/record';
 import { verifyGiveSignature, verifyShelfSignature } from '../../../lib/music-releases/release';
 import { verifyBackupProof } from '../../../lib/listening-wallet/backup';
+import { verifyListenerSignature } from '../../../lib/listening-wallet/listener';
 import { contentHash, HUMAN_DEFINITIONS, termsDigest, verifyContentSignature, verifyHumanSignature, verifyShopNoteSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
 import { assertNoSecrets } from '../../../lib/wallet/passkey/bridge/protocol';
 import { validateSaved } from '../../../radio-test-wallet/chain';
@@ -67,7 +68,7 @@ const play = (balance = '500000', nonce = '0') => ({ core: 3, song: 1234, receip
 describe('listening wallet engine (wallet origin)', () => {
   it('creates a wallet only after two matching PRF results and stores no secrets', async () => {
     const s = setup();
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer', 'listener'] });
     const r = await s.h['listening.unlock']({ mode: 'create' });
     expect(r.address).toBe(ADDRESS);
     expect(s.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
@@ -90,7 +91,7 @@ describe('listening wallet engine (wallet origin)', () => {
     const other = Uint8Array.from(PRF); other[5] ^= 0xff;
     const s = setup({ outputs: [PRF, other] });
     await expect(s.h['listening.unlock']({ mode: 'create' })).rejects.toThrow(/stable/);
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer', 'listener'] });
     // No wallet, and no half-made passkey kept either: an unstable passkey is dropped, not picked up again.
     const kept = JSON.parse(s.map.get('xtrata.listening-wallet.v1') ?? '{"wallets":[]}');
     expect(kept.wallets).toEqual([]);
@@ -1233,6 +1234,47 @@ describe('giving a copy on (signGive)', () => {
     const closed = await opened({ cancel: ['give'] });
     await expect(closed.h['listening.signGive']({ release: '0123456789abcdef', to: TO })).rejects.toBeInstanceOf(CancelledError);
     await expect(setup().h['listening.signGive']({ release: '0123456789abcdef', to: TO })).rejects.toThrow(/Unlock/);
+  });
+});
+
+describe('wallets under one player (signListener, listenerRead)', () => {
+  const WALLET = 'SP16538G41XMAGHYB0JZAP29R7YBSKDR569QP1SMF';
+  const opened = async (opts?: Parameters<typeof setup>[0]) => { const s = setup(opts); await s.h['listening.unlock']({ mode: 'create' }); return s; };
+
+  it('shows the full wallet, then signs as the player itself (even with an album open), at the time the wallet signed', async () => {
+    const s = await opened();
+    await s.h['listening.openSlot']({ slot: 1 });
+    const issued = s.now() - 30_000;
+    const r = await s.h['listening.signListener']({ action: 'join', wallet: WALLET, name: 'jim.btc', issued });
+    expect(r.request).toEqual({ action: 'join', listener: ADDRESS, wallet: WALLET, issued });
+    expect(verifyListenerSignature(r.request as any, r.signature, ADDRESS)).toBe(true);
+    assertNoSecrets(r);
+    const panel = s.panels.at(-1)!;
+    expect(panel.kind).toBe('listener');
+    expect(panel.lines[0]).toBe(`Add this wallet (jim.btc): ${WALLET}`);
+    expect(panel.warnings?.[0]).toMatch(/Anyone can see/);
+    // A name that is not a name is not shown; a stale time is replaced by now.
+    const t = await s.h['listening.signListener']({ action: 'hide', wallet: WALLET, name: '<b>x</b>', issued: 1 });
+    expect(t.request.issued).toBe(s.now());
+    expect(s.panels.at(-1)!.lines[0]).toBe(`Take this wallet off your player’s public list: ${WALLET}`);
+  });
+  it('refuses odd requests before asking, and signs nothing when cancelled or locked', async () => {
+    const s = await opened();
+    for (const bad of [{ action: 'read', wallet: WALLET }, { action: 'steal', wallet: WALLET }, { action: 'join', wallet: 'nope' }, { action: 'join', wallet: ADDRESS }, undefined])
+      await expect(s.h['listening.signListener'](bad as never)).rejects.toThrow(/Nothing was signed/);
+    expect(s.panels.some((p) => p.kind === 'listener')).toBe(false);
+    const closed = await opened({ cancel: ['listener'] });
+    await expect(closed.h['listening.signListener']({ action: 'leave', wallet: WALLET })).rejects.toBeInstanceOf(CancelledError);
+    await expect(setup().h['listening.signListener']({ action: 'leave', wallet: WALLET })).rejects.toThrow(/Unlock/);
+  });
+  it('signs the player’s own read without a panel', async () => {
+    const s = await opened();
+    const before = s.panels.length;
+    const r = await s.h['listening.listenerRead']();
+    expect(r.request).toEqual({ action: 'read', listener: ADDRESS, wallet: ADDRESS, issued: s.now() });
+    expect(verifyListenerSignature(r.request as any, r.signature, ADDRESS)).toBe(true);
+    expect(s.panels.length).toBe(before);
+    await expect(setup().h['listening.listenerRead']()).rejects.toThrow(/Unlock/);
   });
 });
 

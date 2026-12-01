@@ -16,7 +16,7 @@ import {
   type BalanceState, type ReturnMode
 } from '../lib/listening-wallet/policy';
 import { AWARDS_CONTRACT, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
-import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
+import type { SendRecordResult, SignListenerParams, SignListenerResult, SignAwardResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
 import type { BackupProofResult, BindSlotResult, MoveResult, SignPurchaseParams, SignPurchaseResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
 import type { Entry } from '../radio-test-wallet/model';
 
@@ -1487,6 +1487,27 @@ export function createPppController(deps: PppDeps) {
         const b = await ensureBridge();
         return await b.request<SignEditionStatementResult>('listening.signEditionStatement', { kind, content, ...(note !== undefined ? { note } : {}) } satisfies SignEditionStatementParams);
       } finally { busy = null; deps.changed(); }
+    },
+
+    /** Whether this box can sign for the wallets under the player (claude/listener-umbrella-plan.md). */
+    canListener: (): boolean => status?.state === 'unlocked' && !walletLacks('listener'),
+    /** The player's side of a statement about a Stacks wallet under it. Shown in the box first; moves nothing. */
+    signListener: async (action: SignListenerParams['action'], wallet: string, name?: string, issued?: number): Promise<SignListenerResult> => {
+      if (status?.state !== 'unlocked') throw new Error('Unlock your player first (under You), then try again.');
+      if (walletLacks('listener')) throw new Error('The listening wallet box needs an update before it can do this. Try again shortly.');
+      if (busy) throw new Error('Your player is busy. Try again in a moment.');
+      busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
+      try {
+        const b = await ensureBridge();
+        return await b.request<SignListenerResult>('listening.signListener', { action, wallet, ...(name ? { name } : {}), ...(issued !== undefined ? { issued } : {}) } satisfies SignListenerParams);
+      } finally { busy = null; deps.changed(); }
+    },
+    /** The player's own signed read of the wallets under it (no panel). */
+    listenerRead: async (): Promise<SignListenerResult> => {
+      if (status?.state !== 'unlocked') throw new Error('Unlock your player first.');
+      if (walletLacks('listener')) throw new Error('The listening wallet box needs an update first.');
+      const b = await ensureBridge();
+      return b.request<SignListenerResult>('listening.listenerRead');
     },
 
     /** Ask again where the player's record stands, and what name it would carry (after linking a wallet, say). */
