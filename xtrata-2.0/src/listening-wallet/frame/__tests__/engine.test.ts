@@ -67,7 +67,7 @@ const play = (balance = '500000', nonce = '0') => ({ core: 3, song: 1234, receip
 describe('listening wallet engine (wallet origin)', () => {
   it('creates a wallet only after two matching PRF results and stores no secrets', async () => {
     const s = setup();
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer'] });
     const r = await s.h['listening.unlock']({ mode: 'create' });
     expect(r.address).toBe(ADDRESS);
     expect(s.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
@@ -90,7 +90,7 @@ describe('listening wallet engine (wallet origin)', () => {
     const other = Uint8Array.from(PRF); other[5] ^= 0xff;
     const s = setup({ outputs: [PRF, other] });
     await expect(s.h['listening.unlock']({ mode: 'create' })).rejects.toThrow(/stable/);
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer'] });
     // No wallet, and no half-made passkey kept either: an unstable passkey is dropped, not picked up again.
     const kept = JSON.parse(s.map.get('xtrata.listening-wallet.v1') ?? '{"wallets":[]}');
     expect(kept.wallets).toEqual([]);
@@ -1281,6 +1281,57 @@ describe('words on the record and "human made" (signEdition, signEditionStatemen
     expect(s.panels.at(-1)!.title).toBe('Take the shop note away');
     await expect(s.h['listening.signEditionStatement']({ kind: 'other', content: made.content } as never)).rejects.toThrow(/Unknown edition request/);
     assertNoSecrets(n);
+  });
+});
+
+describe('buying an edition from the player (signPurchase)', () => {
+  const ARTIST = 'SP10W2EEM757922QTVDZZ5CSEW55JEFNN30J69TM7';
+  const ORDER = 'aaaaaaaaaaaaaaaa';
+  const ask = (over: Record<string, unknown> = {}) => ({ order: ORDER, title: 'Test Press', to: ARTIST, amount: '1000000', memo: `buy ${ORDER}`, fee: '3000', nonce: '4', balance: '2000000', ...over });
+  const opened = async (opts: Parameters<typeof setup>[0] = {}) => { const s = setup(opts); await s.h['listening.unlock']({ mode: 'create' }); return s; };
+
+  it('shows the full artist address and the amounts, then pays exactly the price to the artist with the order’s memo', async () => {
+    const s = await opened();
+    await s.h['listening.openSlot']({ slot: 1 }); // an album open: the player itself still pays
+    const r = await s.h['listening.signPurchase'](ask());
+    expect(r).toMatchObject({ from: ADDRESS, to: ARTIST, amount: '1000000', fee: '3000' });
+    assertNoSecrets(r);
+    const tx = deserializeTransaction(r.raw) as any;
+    expect(cvToJSON(tx.payload.recipient).value).toBe(ARTIST);
+    expect(String(tx.payload.amount)).toBe('1000000');
+    expect(Buffer.from(tx.payload.memo.content.replace(/\u0000+$/, '')).toString()).toContain(`buy ${ORDER}`);
+    expect(addressToString({ type: 0, version: 22, hash160: tx.auth.spendingCondition.signer } as any)).toBe(ADDRESS);
+    const panel = s.panels.at(-1)!;
+    expect(panel).toMatchObject({ kind: 'purchase', title: 'Buy “Test Press”', confirmLabel: 'Pay 1 STX' });
+    expect(panel.lines.join(' ')).toContain(`Paid straight to the artist: ${ARTIST}`);
+    expect(panel.lines.join(' ')).toMatch(/Left in this player: 0\.997/);
+  });
+
+  it('with plays included, the plays go only into an album wallet of this passkey, worked out by the box', async () => {
+    const s = await opened();
+    const slot = (await s.h['listening.slotAddress']({ slot: 2 })).address;
+    const split = { contract: 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.send-many-memo', artistAmount: '900000', playsTo: slot, plays: '100000', playsMemo: `plays ${ORDER}`, slot: 2 };
+    const r = await s.h['listening.signPurchase'](ask({ split, fee: '6000' }));
+    const tx = deserializeTransaction(r.raw) as any;
+    expect(tx.payload.functionName.content).toBe('send-many');
+    expect(tx.postConditionMode).toBe(PostConditionMode.Deny);
+    expect(s.panels.at(-1)!.lines.join(' ')).toMatch(/0\.1 STX goes into a new album wallet of this player \(No\. 2\)/);
+    // A page pointing the plays at anyone else, or parts that do not add up, gets nothing signed.
+    await expect(s.h['listening.signPurchase'](ask({ split: { ...split, playsTo: ARTIST }, fee: '6000' }))).rejects.toThrow(/not going into an album wallet of this player/);
+    await expect(s.h['listening.signPurchase'](ask({ split: { ...split, plays: '200000' }, fee: '6000' }))).rejects.toThrow(/do not add up/);
+    await expect(s.h['listening.signPurchase'](ask({ split: { ...split, contract: 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.evil' }, fee: '6000' }))).rejects.toThrow(/payment contract/);
+  });
+
+  it('refuses another memo, itself, not enough, a fee too high; a cancelled panel or a locked box pays nothing', async () => {
+    const s = await opened();
+    for (const [over, why] of [
+      [{ memo: 'buy bbbbbbbbbbbbbbbb' }, /memo/], [{ to: ADDRESS }, /from itself/], [{ to: 'nope' }, /standard mainnet/],
+      [{ balance: '1001000' }, /not enough/], [{ fee: '50000' }, /network fee/], [{ amount: '0' }, /price/], [{ order: 'x' }, /not an order/]
+    ] as const) await expect(s.h['listening.signPurchase'](ask(over)), JSON.stringify(over)).rejects.toThrow(why);
+    expect(s.panels.some((p) => p.kind === 'purchase')).toBe(false);
+    const closed = await opened({ cancel: ['purchase'] });
+    await expect(closed.h['listening.signPurchase'](ask())).rejects.toBeInstanceOf(CancelledError);
+    await expect(setup().h['listening.signPurchase'](ask())).rejects.toThrow(/Unlock/);
   });
 });
 

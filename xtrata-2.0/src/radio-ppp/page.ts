@@ -320,6 +320,8 @@ function start(root: HTMLElement) {
     signShelf: (action, release) => ppp.signShelf(action, release),
     pay: (main, recipient, amount, memo) => payStx('Xtrata Music · album', 'Payment cancelled. Nothing was sent.', main, recipient, amount, memo),
     paySplit,
+    // Paying with the player's own STX (claude/radio-pay-from-player.md): the wallet box shows and signs it.
+    playerPay: { can: () => ppp.canPayFromPlayer(), balance: () => ppp.ownBalance(), fee: (split) => ppp.purchaseFee(split), pay: (o, title) => ppp.payFromPlayer(o, title) },
     album: { next: async (root) => Number((await json('/radio/gift/slots?root=' + encodeURIComponent(root)))?.next), bind: (slot) => ppp.bindAlbum(slot) },
     albumArrived: () => { shelf.invalidate(); render(ppp.snapshot()); },
     copies: (main, release) => gifts.copies(main, release, ppp.snapshot().gate?.radioUrl ?? null),

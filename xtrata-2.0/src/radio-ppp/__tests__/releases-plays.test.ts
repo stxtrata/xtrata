@@ -86,3 +86,39 @@ it('without a connected wallet: no hand-made transfer is offered, only connectin
   expect(s.text()).toContain('Connect a Stacks wallet (Xverse or Leather) to pay: one approval pays the artist and your album wallet together.');
   expect(s.text()).not.toContain('Memo');
 });
+
+describe('paying from the player itself (claude/radio-pay-from-player.md)', () => {
+  const withPlayer = (balance: bigint | undefined, can = true) => {
+    const s = setup();
+    (s.deps as any).main = () => undefined;
+    const pays: any[] = [];
+    (s.deps as any).playerPay = { can: () => can, balance: () => balance, fee: (split: boolean) => (split ? 6000n : 3000n), pay: vi.fn(async (o: any, title: string) => { pays.push([o, title]); s.world.paid = true; return '0x' + 'f'.repeat(64); }) };
+    return { ...s, pays };
+  };
+
+  it('with enough in the player, buying from it comes first and pays the order (both parts) through the box', async () => {
+    const s = withPlayer(2_000_000n);
+    await s.ready();
+    expect(s.text()).not.toContain('not enough');
+    s.press(/from my player/); await s.ready();
+    expect(s.pays).toHaveLength(1);
+    expect(s.pays[0][0]).toMatchObject({ order: 'aaaaaaaaaaaaaaaa', to: ARTIST, amount: '1000000', split: { playsTo: SLOT, plays: '100000' } });
+    expect(s.pays[0][1]).toBe('Test Press');
+    await vi.waitFor(() => expect(s.world.arrived).toBe(1));
+  });
+
+  it('not enough says how much it has and what it needs, and offers a Stacks wallet instead', async () => {
+    const s = withPlayer(400_000n);
+    await s.ready();
+    expect(s.text()).toContain('Your player has 0.4 STX: not enough for 1 STX and the network fee (1.006 STX in all). Add plays under You, or pay from a Stacks wallet.');
+    const labels = s.r.banner().flatMap((e) => [...e.querySelectorAll('button')]).map((b) => b.textContent);
+    expect(labels.some((l) => /from my player/.test(l || ''))).toBe(false);
+    expect(labels).toContain('Buy · 1 STX');
+  });
+
+  it('a player whose box cannot buy yet is not offered it', async () => {
+    const s = withPlayer(2_000_000n, false);
+    await s.ready();
+    expect(s.text()).not.toMatch(/from my player|Your player has/);
+  });
+});

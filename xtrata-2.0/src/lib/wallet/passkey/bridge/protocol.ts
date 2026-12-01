@@ -63,6 +63,8 @@ export type WalletMethod =
   | 'listening.backupProof'
   /** Take back a proof signed by this player's own key, from another device (no panel; moves nothing). */
   | 'listening.restoreBackup'
+  /** Buy an edition from the player: shown and confirmed inside the frame; pays the artist (and the buyer's own album wallet) exactly. */
+  | 'listening.signPurchase'
   /** The second passkey check a `quick` starter player skipped; nothing is signed. */
   | 'listening.prove'
   /** Ask the listener (inside the frame) to approve session spending terms. */
@@ -117,6 +119,7 @@ export const WALLET_METHODS: readonly WalletMethod[] = [
   'listening.backup',
   'listening.backupProof',
   'listening.restoreBackup',
+  'listening.signPurchase',
   'listening.signAward',
   'listening.signSendRecord',
   'listening.signShelf',
