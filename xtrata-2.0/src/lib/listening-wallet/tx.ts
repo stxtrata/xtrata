@@ -183,6 +183,24 @@ export function purchaseTransferOptions(artist: string, amount: bigint, memo: st
  * legs (the artist's share with the order's memo, and the plays share into the buyer's own album wallet with its memo),
  * both or neither. Deny mode: the player can send exactly the total and nothing else.
  */
+/** One send-many payment of several parts (an edition paid per song): every part, or none. Exactly the total leaves. */
+export function purchaseSharesOptions(address: string, publicKey: string, p: {
+  contract: string; legs: { to: string; ustx: bigint; memo: string }[]; fee: bigint; nonce: bigint;
+}) {
+  const [contractAddress, contractName] = p.contract.split('.');
+  const leg = (to: string, ustx: bigint, memo: string) => Cl.tuple({ to: Cl.standardPrincipal(to), ustx: Cl.uint(ustx), memo: Cl.buffer(new TextEncoder().encode(memo)) });
+  const total = p.legs.reduce((a, l) => a + l.ustx, 0n);
+  return {
+    contractAddress, contractName, functionName: 'send-many',
+    functionArgs: [Cl.list(p.legs.map((l) => leg(l.to, l.ustx, l.memo)))],
+    publicKey, fee: p.fee, nonce: p.nonce, network: new StacksMainnet(), anchorMode: AnchorMode.Any,
+    postConditionMode: PostConditionMode.Deny,
+    postConditions: [makeStandardSTXPostCondition(address, FungibleConditionCode.Equal, total)]
+  };
+}
+/** The network fee for a per-song payment: a little more for each part. */
+export const purchaseSharesFee = (legs: number) => 3_000n + 1_000n * BigInt(legs);
+
 export function purchaseSplitOptions(address: string, publicKey: string, p: {
   contract: string; artist: string; artistAmount: bigint; memo: string; playsTo: string; plays: bigint; playsMemo: string; fee: bigint; nonce: bigint;
 }) {

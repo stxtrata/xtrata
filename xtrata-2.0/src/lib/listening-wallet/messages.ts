@@ -71,6 +71,8 @@ export interface StatusResult {
  * `listener` (listening.signListener: join, take out, hide or show a Stacks wallet under this player, or make it the main
  *   name, shown and confirmed in a panel; listening.listenerRead signs the player's own read, no panel; moves nothing;
  *   claude/listener-umbrella-plan.md),
+ * `perSong` (listening.signPurchase pays an edition split by song: one part per song holder, all or none; signEdition
+ *   says when an edition is paid per song; claude/listener-umbrella-plan.md, stage 4),
  * `compilation` (listening.signCompilation: sign an album made from songs the wallets under this player hold, shown
  *   first; moves nothing; claude/listener-umbrella-plan.md, stage 3),
  * `give` (listening.signGive: give this player's copy of an edition to another player, recipient confirmed in a panel; moves no money),
@@ -81,7 +83,7 @@ export interface StatusResult {
  * `likeFee` (listening.signLike accepts the 0.0003 STX like fee; a box without it signs likes at 0.0002 only),
  * `phrase` (new players have a 24-word backup phrase that opens in other Stacks wallets; listening.backup shows it in the box).
  */
-export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer', 'listener', 'compilation'] as const;
+export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer', 'listener', 'compilation', 'perSong'] as const;
 
 /** `listening.status`: the connected main wallet, if any, so the box answers for that address's listening wallet. */
 export interface StatusParams {
@@ -314,6 +316,8 @@ export interface BackupProofResult { player: string; at: number; signature: stri
 export interface SignPurchaseParams {
   order: string; title?: string; to: string; amount: string; memo: string;
   split?: { contract: string; artistAmount: string; playsTo: string; plays: string; playsMemo: string; slot: number };
+  /** Paid per song (stage 4): the song holders' parts (memo: the order's), then the plays into album wallet No. `slot`. */
+  shares?: { contract: string; legs: { to: string; amount: string }[]; playsTo?: string; plays?: string; playsMemo?: string; slot?: number };
   fee: string; nonce: string; balance: string;
 }
 export interface SignPurchaseResult extends SignedResult { from: string; to: string; amount: string; fee: string }

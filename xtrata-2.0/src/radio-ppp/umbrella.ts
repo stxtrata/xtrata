@@ -473,6 +473,11 @@ export function createUmbrella(deps: UmbrellaDeps) {
 
   return {
     body, summary, songsByWallet, readSongs, mainWallet: () => view?.primary?.wallet,
+    /** The player's other wallets (linked, then joined, hidden ones included), or null while not read yet. */
+    otherWallets: (): string[] | null => {
+      const root = deps.player().root;
+      return root && view?.listener === root ? [...(view.linked ? [view.linked] : []), ...view.members.map((m) => m.wallet)] : null;
+    },
     walking: () => step !== null, refresh: () => { viewFor = ''; held.clear(); deps.changed(); }
   };
 }

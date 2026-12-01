@@ -13,10 +13,11 @@
  * A read that fails says so: never an empty list or a zero.
  */
 import { onArt, thumb } from './art';
-import { FORMAT_NAME, HUMAN_DEFINITIONS, HUMAN_NOW, NOTE_LIMITS, PLAYS_MIN, SHOP_NOTE_MAX, SIZE_MAX, SONG_NOTE_MAX, playsFor, type EditionContent, type Format } from '../lib/music-releases/edition';
+import { FORMAT_NAME, HUMAN_DEFINITIONS, HUMAN_NOW, PAYOUT_TEXT, NOTE_LIMITS, PLAYS_MIN, SHOP_NOTE_MAX, SIZE_MAX, SONG_NOTE_MAX, playsFor, type EditionContent, type Format } from '../lib/music-releases/edition';
 import { PRICE_MAX, PRICE_MIN } from '../lib/music-releases/release';
 
-export interface MasterSong { id: number; title: string; artist: string }
+/** `holder`: the wallet that holds the master (the player, or another wallet under it: claude/listener-umbrella-plan.md). */
+export interface MasterSong { id: number; title: string; artist: string; holder?: string }
 export interface EditionInfo {
   content: EditionContent; contentHash: string; name: string; label: string;
   terms: { price: string; status: 'on-sale' | 'paused' | 'ended'; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; plays?: string };
@@ -43,6 +44,13 @@ export interface MastersDeps {
   show?(tab: 'you' | 'masters'): void;
   /** The player's wallet box signs a statement about an edition it made: "human made" (once, for good) or its shop note. */
   signStatement?(kind: 'human' | 'note', content: unknown, note?: string): Promise<{ request: unknown; signature: string }>;
+  /**
+   * The player's other wallets (its linked wallet and the wallets joined under it), whose songs and images can go into
+   * an edition too (stage 4: paid per song). Null while not known yet.
+   */
+  others?(): string[] | null;
+  /** How to name a wallet (its .btc name, else a short address). */
+  who?(address: string): string;
 }
 
 const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
@@ -106,6 +114,12 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
   let address: string | undefined;
   let songs: MasterSong[] | null = null, releases: MasterRelease[] | null = null, images: number[] | null = null;
   let songsFailed = false, releasesFailed = false, countsFailed = false, imagesFailed = false;
+  // The other wallets read with this player (stage 4), and those whose songs could not be read.
+  let othersKey = '', othersFailed: string[] = [];
+  const otherWallets = (a: string) => (deps.others?.() ?? []).filter((w, i, all) => w !== a && all.indexOf(w) === i);
+  const whoIs = (w: string) => deps.who?.(w) ?? `${w.slice(0, 6)}…${w.slice(-4)}`;
+  /** Where a song's master is, when it is not this player itself. */
+  const elsewhere = (id: number) => { const h = songs?.find((s) => s.id === id)?.holder; return h && h !== address ? h : null; };
   let counts: Map<number, SongCounts> | null = null;
   let loadedAt = -Infinity, loading = false;
   let announced: boolean | undefined;
@@ -135,18 +149,28 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (loading) return;
     loading = true;
     if (!configAsked) { configAsked = true; void deps.json('/radio/release/config').then((c) => { playsOpen = c?.playsIncluded === true; version++; deps.changed(); }, () => { configAsked = false; }); }
-    const [s, r, c, i] = await Promise.allSettled([
+    const others = otherWallets(a);
+    othersKey = others.join(',');
+    const [s, r, c, i, o] = await Promise.allSettled([
       deps.json(`/radio/release/songs?wallet=${encodeURIComponent(a)}`),
       deps.json(`/radio/release/by?artist=${encodeURIComponent(a)}`),
       counts ? Promise.resolve(null) : deps.json('/radio/counts?range=all&chainLikes=0'),
-      making !== 'closed' ? deps.json(`/radio/release/images?wallet=${encodeURIComponent(a)}`) : Promise.resolve(null)
+      making !== 'closed' ? readImages(a) : Promise.resolve(null),
+      Promise.allSettled(others.map((w) => deps.json(`/radio/release/songs?wallet=${encodeURIComponent(w)}`)))
     ]);
     loading = false;
     if (a !== address) return; // the player changed while this was read
     loadedAt = deps.now();
+    const list = (v: any, holder: string): MasterSong[] => v.songs.filter((x: any) => Number.isSafeInteger(x?.id) && typeof x?.title === 'string')
+      .map((x: any) => ({ id: x.id, title: x.title, artist: typeof x.artist === 'string' ? x.artist : '', holder }));
     if (s.status === 'fulfilled' && Array.isArray(s.value?.songs)) {
-      songs = s.value.songs.filter((x: any) => Number.isSafeInteger(x?.id) && typeof x?.title === 'string')
-        .map((x: any) => ({ id: x.id, title: x.title, artist: typeof x.artist === 'string' ? x.artist : '' }));
+      const all = list(s.value, a);
+      othersFailed = [];
+      if (o.status === 'fulfilled') o.value.forEach((x, n) => {
+        if (x.status === 'fulfilled' && Array.isArray(x.value?.songs)) { for (const song of list(x.value, others[n])) if (!all.some((y) => y.id === song.id)) all.push(song); }
+        else othersFailed.push(others[n]);
+      });
+      songs = all;
       songsFailed = false;
     } else songsFailed = true;
     if (r.status === 'fulfilled' && Array.isArray(r.value?.releases)) { releases = r.value.releases; releasesFailed = false; }
@@ -160,11 +184,17 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       }
       counts = m; countsFailed = false;
     } else if (c.status === 'rejected') countsFailed = true;
-    if (i.status === 'fulfilled' && i.value) {
-      if (Array.isArray(i.value?.images)) { images = i.value.images.filter((n: unknown) => Number.isSafeInteger(n)); imagesFailed = false; } else imagesFailed = true;
-    } else if (i.status === 'rejected') imagesFailed = true;
+    if (i.status === 'fulfilled' && i.value) { images = i.value; imagesFailed = false; }
+    else if (i.status === 'rejected') imagesFailed = true;
     version++;
     deps.changed();
+  }
+  /** Images this player and its other wallets hold (covers). The player's own read must work; another wallet's may not. */
+  async function readImages(a: string): Promise<number[]> {
+    const read = async (w: string) => { const v = await deps.json(`/radio/release/images?wallet=${encodeURIComponent(w)}`); if (!Array.isArray(v?.images)) throw new Error('unreadable'); return v.images.filter((n: unknown) => Number.isSafeInteger(n)) as number[]; };
+    const own = await read(a);
+    const more = await Promise.allSettled(otherWallets(a).map(read));
+    return [...new Set([...own, ...more.flatMap((m) => (m.status === 'fulfilled' ? m.value : []))])];
   }
   const reload = () => { loadedAt = -Infinity; deps.changed(); };
 
@@ -198,9 +228,11 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (d.liner.trim().length > NOTE_LIMITS.liner) return fail(`Liner notes: up to ${NOTE_LIMITS.liner.toLocaleString()} characters.`);
     const songNotes = d.tracks.filter((id) => (d.songNotes[id] ?? '').trim()).map((id) => ({ id, note: d.songNotes[id].trim() }));
     if (songNotes.some((x) => x.note.length > SONG_NOTE_MAX)) return fail(`A song note: up to ${SONG_NOTE_MAX} characters.`);
+    // Songs from another wallet under this player: the edition is paid per song (stage 4).
+    const perSong = d.tracks.some((id) => elsewhere(id));
     return {
       draft: { artist: address!, title: d.title.trim(), format: d.format, tracks: d.tracks, cover: d.cover, explicit: [], size, notes,
-        ...(songNotes.length ? { songNotes } : {}), ...(d.human ? { humanMade: HUMAN_NOW } : {}) },
+        ...(songNotes.length ? { songNotes } : {}), ...(d.human ? { humanMade: HUMAN_NOW } : {}), ...(perSong ? { payout: 'per-song' as const } : {}) },
       terms: { price, status: d.start, inShop: d.inShop, ...(plays !== '0' ? { plays } : {}) } as EditionTerms
     };
   }
@@ -279,7 +311,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     const b = btn('mst-play', '', () => deps.play(s.id));
     b.setAttribute('aria-label', `Play ${s.title}`);
     const txt = el('span', 'mst-txt');
-    txt.append(el('b', '', s.title), el('small', '', [s.artist, `#${s.id}`].filter(Boolean).join(' · ')));
+    txt.append(el('b', '', s.title), el('small', '', [s.artist, `#${s.id}`, s.holder && s.holder !== address ? `in ${whoIs(s.holder)}` : ''].filter(Boolean).join(' · ')));
     const c = counts?.get(s.id);
     const stats = el('span', 'mst-stats');
     if (counts && c) {
@@ -415,18 +447,20 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       txt.append(el('b', '', c.title), el('small', '', `${prepared.name} · ${FORMAT_NAME[c.format]} · ${KIND_NAME[c.kind]}`));
       card.append(art(c.cover), txt);
       const list = el('ol', 'mst-tl');
-      for (const id of c.tracks) list.append(el('li', '', songs?.find((s) => s.id === id)?.title ?? `#${id}`));
+      for (const id of c.tracks) { const w = elsewhere(id); list.append(el('li', '', `${songs?.find((s) => s.id === id)?.title ?? `#${id}`}${w ? ` · in ${whoIs(w)}` : ''}`)); }
       const facts = el('ul', 'mst-sum');
       for (const line of [
         `${c.size.toLocaleString()} ${c.size === 1 ? 'copy' : 'copies'}, numbered 1 to ${c.size.toLocaleString()}. One per player.`,
         (() => {
           const plays = playsOpen && d.withPlays && !d.free ? toPlays(d.plays) : null;
-          const pay = price === 'Free' ? 'Free' : plays ? `${price} each: ${priceText((BigInt(toMicro(d.price) ?? '0') - BigInt(plays)).toString())} paid straight to this player, and ${priceText(plays)} into the buyer's player as ${playsLine(plays)} of this album` : `${price} each, paid straight to this player`;
+          const to = c.payout ? 'split equally by song between the wallets that hold them' : 'paid straight to this player';
+          const pay = price === 'Free' ? 'Free' : plays ? `${price} each: ${priceText((BigInt(toMicro(d.price) ?? '0') - BigInt(plays)).toString())} ${to}, and ${priceText(plays)} into the buyer's player as ${playsLine(plays)} of this album` : `${price} each, ${to}`;
           return `${pay}. ${d.start === 'on-sale' ? 'On sale as soon as it is made' : 'Paused until you put it on sale'}${d.inShop ? ', in the Xtrata record shop' : ''}.`;
         })(),
         c.art.length ? `Includes ${count(c.art.length, 'piece')} of artwork this player holds.` : '',
         c.notes.liner || c.songNotes?.length ? `Printed in it: ${[c.notes.liner ? 'liner notes' : '', c.songNotes?.length ? count(c.songNotes.length, 'song note') : ''].filter(Boolean).join(' and ')}.` : '',
         c.humanMade ? `You declare it human made. ${HUMAN_DEFINITIONS[c.humanMade]}` : '',
+        c.payout ? `Paid per song: ${c.tracks.filter((id) => elsewhere(id)).length} of its songs are in your other wallets (${[...new Set(c.tracks.map(elsewhere).filter((w): w is string => !!w))].map(whoIs).join(', ')}). ${PAYOUT_TEXT[c.payout]}` : '',
         'Once signed, the songs, cover, format, size, notes and words are fixed for good, like a pressing. Only the price, pausing and ending can change, and the shop note any time.'
       ].filter(Boolean)) facts.append(el('li', '', line));
       box.append(card, list, facts, el('p', 'mst-hint', 'Next, your player shows this and asks you to sign it. A signature, not a payment: nothing is spent.'));
@@ -447,10 +481,17 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
         problem = ''; bump();
       }, `pick-${s.id}`);
       b.setAttribute('aria-pressed', String(at >= 0));
-      b.append(el('span', 'mst-no', at >= 0 ? String(at + 1) : '+'), art(s.id), el('span', 'mst-pkt', s.title));
+      const w = elsewhere(s.id);
+      const label = el('span', 'mst-pkt', s.title);
+      if (w) label.append(el('small', 'mst-in', ` · in ${whoIs(w)}`));
+      b.append(el('span', 'mst-no', at >= 0 ? String(at + 1) : '+'), art(s.id), label);
       const li = el('li'); li.append(b); pick.append(li);
     }
-    box.append(field('Songs', 'Tap them in the order they play. Tap again to take one out.', pick));
+    const fromOthers = draft.tracks.some((id) => elsewhere(id));
+    box.append(field('Songs', fromOthers
+      ? 'Tap them in the order they play. With songs from your other wallets, each sale is split equally by song between the wallets that hold them. Masters are for holding: listing one for sale pauses this edition.'
+      : 'Tap them in the order they play. Tap again to take one out.', pick));
+    if (othersFailed.length) box.append(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now, so they are not offered.`));
     box.append(field('Title', '', textInput('title', 60, 'Name of the release')));
     box.append(field('Format', 'CD and vinyl are separate editions, each numbered on its own.', seg<Format>('format', [['vinyl', 'Vinyl'], ['cd', 'CD']])));
     // Cover: an image this player holds, or a chosen song's own artwork.
@@ -465,7 +506,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     }
     const coverHint = imagesFailed ? 'Your images could not be read just now, so only the songs’ own artwork is offered.'
       : images === null ? 'Reading the images this player holds…'
-      : !choices.length ? 'Choose a song first. Covers must be held by this player.' : 'Covers must be held by this player.';
+      : !choices.length ? 'Choose a song first. Covers must be held by this player or a wallet under it.' : 'Covers must be held by this player or a wallet under it.';
     box.append(field('Cover', coverHint, covers));
     const size = textInput('size', 5);
     size.inputMode = 'numeric';
@@ -540,7 +581,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
 
   function paint() {
     // Draw only when something shown has changed, and put the cursor back where it was (typing is never interrupted).
-    const key = JSON.stringify([version, address, !!songs, songsFailed, releasesFailed]);
+    const key = JSON.stringify([version, address, !!songs, songsFailed, releasesFailed, othersKey]);
     if (key === painted && mount.childElementCount) return;
     painted = key;
     const active = document.activeElement as HTMLElement | null;
@@ -557,6 +598,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     } else if (songs) {
       const list = el('ol', 'mst-songs');
       for (const s of songs) list.append(songRow(s));
+      if (othersFailed.length) parts.push(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now.`));
       parts.push(el('h3', 'mst-h', `Your masters · ${songs.length.toLocaleString()}`), list);
     }
     parts.push(el('h3', 'mst-h', 'Your editions'));
@@ -567,8 +609,8 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     else if (songs?.length) {
       const b = btn('mst-go mst-new', 'Make an edition', () => {
         making = 'form'; note = ''; problem = '';
-        if (images === null || imagesFailed) void deps.json(`/radio/release/images?wallet=${encodeURIComponent(address!)}`)
-          .then((v) => { images = Array.isArray(v?.images) ? v.images : []; imagesFailed = !Array.isArray(v?.images); }, () => { imagesFailed = true; })
+        if (images === null || imagesFailed) void readImages(address!)
+          .then((v) => { images = v; imagesFailed = false; }, () => { imagesFailed = true; })
           .finally(bump);
         bump();
       }, 'new');
@@ -607,7 +649,8 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       mount.replaceChildren();
     }
     if (!a) { announce(false); return; }
-    if (!loading && !working && deps.now() - loadedAt > REFRESH_MS) void load(a);
+    // Read again when the time is up, or when the player's other wallets change (one joined or taken out).
+    if (!loading && !working && (deps.now() - loadedAt > REFRESH_MS || otherWallets(a).join(',') !== othersKey)) void load(a);
     // Only a player holding at least one verified song gets the tab. A failed first read keeps it hidden.
     announce(!!songs?.length);
     if (songs?.length) paint();

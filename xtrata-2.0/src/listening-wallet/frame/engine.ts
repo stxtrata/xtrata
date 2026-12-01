@@ -16,12 +16,12 @@ import { isMainnetStandardAddress, signLink, verifyLinkSignature } from '../../l
 import {
   costPerPlay, LIKE_FEE, MOVE_FEE_CAP, MOVE_MIN, RESERVE, returnPlan, SessionLedger, stx, TARGET, validateSessionTerms, type SessionTerms
 } from '../../lib/listening-wallet/policy';
-import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, PURCHASE_FEE_CAP, purchaseSplitOptions, purchaseTransferOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
+import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, PURCHASE_FEE_CAP, purchaseSharesFee, purchaseSharesOptions, purchaseSplitOptions, purchaseTransferOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
 import { playerHash, validatePlayer, type PlayerDefinition } from '../../lib/listening-wallet/gift-players';
-import { isOrderId, orderMemo, releaseDigest, playsMemo as playsMemoOf, PRICE_MAX, SEND_MANY, signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
+import { isOrderId, orderMemo, releaseDigest, SHARES_MAX_LEGS, playsMemo as playsMemoOf, PRICE_MAX, SEND_MANY, signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
 import { asSignedBackup, signBackupProof, validateBackupProof, verifyBackupProof } from '../../lib/listening-wallet/backup';
-import { contentHash, editionLabel, HUMAN_DEFINITIONS, HUMAN_NOW, humanDigest, playsFor, shopNoteDigest, signDigest, termsDigest, validateContent, validateHuman, validateShopNote, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
+import { contentHash, editionLabel, HUMAN_DEFINITIONS, HUMAN_NOW, PAYOUT_TEXT, humanDigest, playsFor, shopNoteDigest, signDigest, termsDigest, validateContent, validateHuman, validateShopNote, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BackupProofResult, BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
   SendRecordParams, SendRecordResult, SignPurchaseParams, SignPurchaseResult, SignListenerParams, SignListenerResult, SignCompilationParams, SignCompilationResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
@@ -1002,6 +1002,7 @@ export function createListeningEngine(deps: {
           `Price: ${price}. ${state}. ${terms.inShop ? 'Listed in the Xtrata record shop.' : 'Not listed in the record shop.'}`,
           ...(content.notes.liner || content.songNotes?.length ? [`Printed in it: ${[content.notes.liner ? 'liner notes' : '', content.songNotes?.length ? `${content.songNotes.length} song ${content.songNotes.length === 1 ? 'note' : 'notes'}` : ''].filter(Boolean).join(' and ')}.`] : []),
           ...(content.humanMade ? [`You declare this music human made. ${HUMAN_DEFINITIONS[content.humanMade]}`] : []),
+          ...(content.payout ? [`Paid per song: some of its songs are in your other wallets. ${PAYOUT_TEXT[content.payout]}`] : []),
           'Once signed, its songs, cover, format, size, notes and words are fixed for good. Only the price, pausing and ending can change later.',
           'This is a signature, not a payment: nothing is spent or moved.'
         ] : [
@@ -1088,7 +1089,35 @@ export function createListeningEngine(deps: {
       if (to === payer.address) fail('This player cannot buy from itself.');
       const amount = bigintParam(p!.amount, 'amount'), fee = bigintParam(p!.fee, 'fee'), nonce = bigintParam(p!.nonce, 'nonce'), balance = bigintParam(p!.balance, 'balance');
       if (amount < 1n || amount > PRICE_MAX) fail('That price is not allowed.');
-      if (fee < 1n || fee > PURCHASE_FEE_CAP) fail('That network fee is not allowed.');
+      // Paid per song (stage 4): one part per song holder, then the plays into this player's own album wallet.
+      let shares: { legs: { to: string; amount: bigint }[]; plays: bigint; playsTo: string; playsMemo: string; slot: number } | null = null;
+      if (p!.shares) {
+        const sh = p!.shares;
+        if (p!.split) fail('That payment is described two ways.');
+        if (sh.contract !== SEND_MANY) fail('That is not the payment contract this box knows.');
+        if (!Array.isArray(sh.legs) || !sh.legs.length || sh.legs.length > SHARES_MAX_LEGS) fail('That payment has no parts, or too many.');
+        const legs = sh.legs.map((l) => {
+          const lt = typeof l?.to === 'string' ? l.to.trim() : '';
+          if (!isMainnetStandardAddress(lt)) fail('A part goes to an address that is not a standard mainnet address.');
+          const la = bigintParam(l.amount, 'part');
+          if (la < 1n) fail('A part of the payment is nothing.');
+          return { to: lt, amount: la };
+        });
+        let plays = 0n, playsTo = '', slot = 0;
+        if (sh.plays !== undefined && sh.plays !== '0') {
+          if (sh.playsMemo !== playsMemoOf(p!.order)) fail('The plays share does not carry its order’s memo.');
+          plays = bigintParam(sh.plays, 'plays share');
+          if (plays < 1n) fail('The plays share is nothing.');
+          if (!base || !isSlot(sh.slot) || (sh.slot as number) < 1) fail('That album wallet is not one of this player’s.');
+          const own = await slotOf(base!, sh.slot as number);
+          if (own.address !== sh.playsTo) fail('The plays are not going into an album wallet of this player.');
+          playsTo = own.address; slot = sh.slot as number;
+        }
+        if (legs.reduce((a, l) => a + l.amount, 0n) + plays !== amount) fail('The parts do not add up to the price.');
+        shares = { legs, plays, playsTo, playsMemo: plays ? sh.playsMemo! : '', slot };
+      }
+      const feeCap = shares ? purchaseSharesFee(shares.legs.length + (shares.plays ? 1 : 0)) > PURCHASE_FEE_CAP ? purchaseSharesFee(shares.legs.length + (shares.plays ? 1 : 0)) : PURCHASE_FEE_CAP : PURCHASE_FEE_CAP;
+      if (fee < 1n || fee > feeCap) fail('That network fee is not allowed.');
       if (balance < amount + fee) fail(`This player has ${stxs(balance)} STX: not enough for ${stxs(amount)} STX and the ${stxs(fee)} STX network fee.`);
       let split: { artistAmount: bigint; plays: bigint; playsTo: string; slot: number } | null = null;
       if (p!.split) {
@@ -1103,12 +1132,18 @@ export function createListeningEngine(deps: {
         split = { artistAmount, plays, playsTo: own.address, slot: sp.slot };
       }
       const title = typeof p!.title === 'string' ? p!.title.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+      const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
       await deps.ui.act({
         kind: 'purchase',
         title: title ? `Buy “${title}”` : 'Buy this album',
         lines: [
           `Pay ${stxs(amount)} STX from this player.`,
-          ...(split ? [
+          ...(shares ? [
+            `Split equally by song between the wallets that hold its songs (${shares.legs.length} ${shares.legs.length === 1 ? 'wallet' : 'wallets'}):`,
+            ...shares.legs.map((l) => `${stxs(l.amount)} STX to ${short(l.to)}`),
+            ...(shares.plays ? [`${stxs(shares.plays)} STX goes into a new album wallet of this player (No. ${shares.slot}), as plays of this album.`] : []),
+            'Every part is paid together, or none.'
+          ] : split ? [
             `${stxs(split.artistAmount)} STX goes straight to the artist: ${to}`,
             `${stxs(split.plays)} STX goes into a new album wallet of this player (No. ${split.slot}), as plays of this album. Both parts are paid together, or neither.`
           ] : [`Paid straight to the artist: ${to}`]),
@@ -1121,7 +1156,12 @@ export function createListeningEngine(deps: {
       if (signing) throw new Error('Still signing. Try again in a moment.');
       signing = true;
       try {
-        const tx = split
+        const tx = shares
+          ? await makeContractCall({ ...purchaseSharesOptions(payer.address, payer.publicKey, { contract: SEND_MANY, fee, nonce, legs: [
+              ...shares.legs.map((l) => ({ to: l.to, ustx: l.amount, memo: p!.memo })),
+              ...(shares.plays ? [{ to: shares.playsTo, ustx: shares.plays, memo: shares.playsMemo }] : [])
+            ] }), senderKey: payer.privateKey })
+          : split
           ? await makeContractCall({ ...purchaseSplitOptions(payer.address, payer.publicKey, { contract: SEND_MANY, artist: to, artistAmount: split.artistAmount, memo: p!.memo, playsTo: split.playsTo, plays: split.plays, playsMemo: p!.split!.playsMemo, fee, nonce }), senderKey: payer.privateKey })
           : await makeSTXTokenTransfer({ ...purchaseTransferOptions(to, amount, p!.memo, fee, nonce), senderKey: payer.privateKey });
         refreshIdle();

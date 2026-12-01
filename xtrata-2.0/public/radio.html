@@ -524,6 +524,9 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   .ppp-compile-song.is-on{border-color:var(--cyan)}.ppp-compile-song.is-on i{background:var(--cyan);color:#06080d;border-color:var(--cyan)}
   .ppp-compile-field{display:flex;flex-direction:column;gap:3px;margin:8px 0}.ppp-compile-field span{font-size:12px;color:var(--mut)}.ppp-compile-field input{width:100%;box-sizing:border-box}
   .ppp-compile-order{margin:2px 0 8px;padding-left:22px;font-size:12.5px}
+  .ppp-compile-kind{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;margin:6px 0;padding:10px 12px!important;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);cursor:pointer}
+  .ppp-compile-kind b{font-size:14px}.ppp-compile-kind span{font-size:12px;color:var(--mut)}.ppp-compile-kind.is-primary{border-color:var(--cyan)}
+  .mst-in{color:var(--mut);font-weight:400}
   .ppp-umbrella-songs{margin:2px 0 8px;padding-left:18px;max-height:220px;overflow:auto}.ppp-umbrella-songs li{margin:1px 0}
   .album,.albumlist{color:#f2f0ea;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
   .album button,.albumlist button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
@@ -2088,7 +2091,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=1a7c1dfb4b22');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=2539ab97b2c4');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

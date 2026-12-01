@@ -33,6 +33,7 @@ function setup(o: { songs?: WalletSongs[] | null; canSign?: boolean; refuse?: st
     sign: vi.fn(async (definition: PlayerDefinition) => ({ definition, request: { artist: PLAYER, hash: playerHash(definition), issued: NOW }, signature: 'ab'.repeat(65) })),
     who: (a) => (a === JIM ? 'jim.btc' : a === AUD ? 'audionals.btc' : a.slice(0, 6)),
     showBox: vi.fn(),
+    openMasters: vi.fn(),
     copy: vi.fn(async () => true),
     link: (id) => `https://radio.xtrata.xyz/radio.html?release=${id}`,
     busy: () => false,
@@ -56,9 +57,9 @@ function setup(o: { songs?: WalletSongs[] | null; canSign?: boolean; refuse?: st
 describe('make an album from your wallets (compile.ts)', () => {
   it('walks: pick songs in order across wallets, name it, confirm in the box, then its link', async () => {
     const s = setup();
-    s.click('♫ Make an album').click();
+    s.click('♫ Make an album').click(); s.click(/^A free album to share/).click();
     expect(s.deps.readSongs).toHaveBeenCalled();
-    expect(s.text()).toContain('Make an album · step 1 of 3');
+    expect(s.text()).toContain('Free album · step 1 of 3');
     expect(s.click('Next').disabled).toBe(true);
     s.click(/What Are You Waiting For\?/).click();
     s.click(/This Is #1/).click();
@@ -82,14 +83,14 @@ describe('make an album from your wallets (compile.ts)', () => {
   });
   it('a wallet that cannot be read says so and offers none of its songs', () => {
     const s = setup({ songs: [{ wallet: PLAYER, songs: [] }, { wallet: JIM, songs: null }, { wallet: AUD, songs: undefined }] });
-    s.click('♫ Make an album').click();
+    s.click('♫ Make an album').click(); s.click(/^A free album to share/).click();
     const t = s.text();
     expect(t).toContain('jim.btc: unavailable right now (its songs are not offered)');
     expect(t).toContain('audionals.btc: checking…');
   });
   it('a title is needed, and a cover must be a number', () => {
     const s = setup();
-    s.click('♫ Make an album').click();
+    s.click('♫ Make an album').click(); s.click(/^A free album to share/).click();
     s.click(/This Is #1/).click(); s.click('Next · 1 song').click();
     s.click('Next').click();
     expect(s.text()).toContain('Give it a title.');
@@ -102,7 +103,7 @@ describe('make an album from your wallets (compile.ts)', () => {
   });
   it('the server refusing (a song moved out) keeps the walk at step 3 with its reason', async () => {
     const s = setup({ refuse: 'Song #3580 is not in any of the wallets under this player.' });
-    s.click('♫ Make an album').click();
+    s.click('♫ Make an album').click(); s.click(/^A free album to share/).click();
     s.click(/What Are You Waiting For\?/).click(); s.click('Next · 1 song').click();
     s.field('Title', 'Gone'); s.click('Next').click();
     s.click('Make the album').click(); await flush();
@@ -116,6 +117,15 @@ describe('make an album from your wallets (compile.ts)', () => {
     expect(t).toContain('Albums made from your wallets');
     expect(t).toContain('Across · 2 songs');
     expect(t).not.toContain('Plain');
+  });
+  it('starts by asking: an edition for the shop goes to Masters; a free album is this walk', () => {
+    const s = setup();
+    s.c.body(true);
+    s.click('♫ Make an album').click();
+    expect(s.text()).toContain('What are you making?');
+    s.click(/^An edition for the shop/).click();
+    expect(s.deps.openMasters).toHaveBeenCalled();
+    expect(s.c.walking()).toBe(false);
   });
   it('an old box: it says so', () => {
     expect(setup({ canSign: false }).text()).toContain('needs an update');

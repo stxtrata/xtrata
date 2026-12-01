@@ -15,7 +15,8 @@ import {
   balanceState, costPerPlay, stx, DEFAULT_PLAY_FEE, DEFAULT_RETURN_FEE, fundingAllowance, LIKE_FEE, LIKE_FEE_OLD, LIKES_FLOAT, playsCovered, RESERVE, TARGET,
   type BalanceState, type ReturnMode
 } from '../lib/listening-wallet/policy';
-import { AWARDS_CONTRACT, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
+import { AWARDS_CONTRACT, purchaseSharesFee, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
+import { sharesLegs, type SharesView } from '../lib/music-releases/release';
 import type { SendRecordResult, SignCompilationParams, SignCompilationResult, SignListenerParams, SignListenerResult, SignAwardResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
 import type { BackupProofResult, BindSlotResult, MoveResult, SignPurchaseParams, SignPurchaseResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
 import type { Entry } from '../radio-test-wallet/model';
@@ -1628,13 +1629,14 @@ export function createPppController(deps: PppDeps) {
      * wallet ("My player"), whichever album is open. Resolves with the txid, or rejects with why it cannot (not enough in
      * the player, a payment still confirming, an older box). Not a task: the shop shows its own progress.
      */
-    payFromPlayer: async (o: { order: string; to: string; amount: string; memo: string; split?: { contract: string; artistAmount: string; playsTo: string; plays: string; playsMemo: string; slot: number } }, title?: string): Promise<string> => {
+    payFromPlayer: async (o: { order: string; to: string; amount: string; memo: string; split?: { contract: string; artistAmount: string; playsTo: string; plays: string; playsMemo: string; slot: number }; shares?: SharesView }, title?: string): Promise<string> => {
       const player = playerAddr();
       if (status?.state !== 'unlocked' || !player) throw new Error('Unlock your player first (under You).');
       if (walletLacks('payFromPlayer')) throw new Error('The listening wallet box needs an update before your player can buy albums. Try again shortly, or pay from a Stacks wallet.');
       if (busy) throw new Error('Your player is busy. Try again in a moment.');
       if (paying || liking || checkingLike || unresolvedAll().length) throw new Error('A payment is still confirming. Buy as soon as it has.');
-      const amount = BigInt(o.amount), fee = o.split ? PURCHASE_SPLIT_FEE : PURCHASE_FEE;
+      if (o.shares && walletLacks('perSong')) throw new Error('The listening wallet box needs an update before your player can buy this album. Try again shortly, or pay from a Stacks wallet.');
+      const amount = BigInt(o.amount), fee = o.shares ? purchaseSharesFee(sharesLegs(o.shares, o.memo).length) : o.split ? PURCHASE_SPLIT_FEE : PURCHASE_FEE;
       busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
       try {
         await holdTab();
@@ -1642,14 +1644,25 @@ export function createPppController(deps: PppDeps) {
         if (bal < amount + fee) { const t = (v: bigint) => stx(v).replace(/\.?0+$/, ""); throw new Error(`Your player has ${t(bal)} STX: this costs ${t(amount)} STX plus a ${t(fee)} STX network fee. Add plays under You, or pay from a Stacks wallet.`); }
         const b = await ensureBridge();
         const r = await b.request<SignPurchaseResult>('listening.signPurchase', {
-          order: o.order, ...(title ? { title } : {}), to: o.to, amount: o.amount, memo: o.memo, ...(o.split ? { split: o.split } : {}),
+          order: o.order, ...(title ? { title } : {}), to: o.to, amount: o.amount, memo: o.memo, ...(o.shares ? { shares: o.shares } : o.split ? { split: o.split } : {}),
           fee: fee.toString(), nonce: nonce.toString(), balance: bal.toString()
         } satisfies SignPurchaseParams);
         // What was signed must be exactly what was asked: from this player, to this artist, this amount.
         const tx = deserializeTransaction(r.raw) as any;
         const fromOk = r.from === player && r.to === o.to && r.amount === o.amount;
-        const shapeOk = o.split
-          ? tx.payload?.functionName?.content === 'send-many' && `${addressToString(tx.payload.contractAddress)}.${tx.payload.contractName?.content}` === o.split.contract
+        const sendMany = (contract: string) => tx.payload?.functionName?.content === 'send-many' && `${addressToString(tx.payload.contractAddress)}.${tx.payload.contractName?.content}` === contract;
+        // Per song: every part exactly as the order says, in order (to, amount, memo), and nothing else.
+        const legsOk = () => {
+          try {
+            const got = (cvToJSON(tx.payload.functionArgs[0]) as any).value as any[];
+            const want = sharesLegs(o.shares!, o.memo);
+            const memoOf = (hex: string) => new TextDecoder().decode(Uint8Array.from((hex.replace(/^0x/, '').match(/../g) ?? []).map((h) => parseInt(h, 16))));
+            return got.length === want.length && want.every((w, i) => got[i].value.to.value === w.to && String(got[i].value.ustx.value) === w.ustx.toString() && memoOf(String(got[i].value.memo.value)) === w.memo);
+          } catch { return false; }
+        };
+        const shapeOk = o.shares ? sendMany(o.shares.contract) && legsOk()
+          : o.split
+          ? sendMany(o.split.contract)
           : cvToJSON(tx.payload?.recipient).value === o.to && String(tx.payload?.amount) === o.amount;
         if (!fromOk || !shapeOk) throw new Error('The signed payment does not match the order. Nothing was paid.');
         await deps.chain.broadcast(r.raw, r.txid);
@@ -1661,7 +1674,10 @@ export function createPppController(deps: PppDeps) {
     /** The player's own balance (the wallet that buys), when known; and whether its wallet box can buy at all. */
     ownBalance: (): bigint | undefined => likeBalance(),
     canPayFromPlayer: (): boolean => status?.state === 'unlocked' && !!playerAddr() && !walletLacks('payFromPlayer'),
-    purchaseFee: (split: boolean): bigint => (split ? PURCHASE_SPLIT_FEE : PURCHASE_FEE),
+    /** The network fee for paying an order from the player: plain, split (plays included), or per song (more parts). */
+    purchaseFee: (o: { split?: unknown; shares?: SharesView; memo?: string } | boolean): bigint =>
+      typeof o === 'boolean' ? (o ? PURCHASE_SPLIT_FEE : PURCHASE_FEE)
+        : o.shares ? purchaseSharesFee(sharesLegs(o.shares, o.memo ?? '').length) : o.split ? PURCHASE_SPLIT_FEE : PURCHASE_FEE,
 
     /** What this player sent on in the last day (by inscription number): where, and its transaction. */
     sentInscriptions: (): Record<string, { txid: string; at: number; to: string }> => { const p = playerAddr(); return p ? sentNow(p) : {}; },
