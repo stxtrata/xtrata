@@ -22,7 +22,10 @@ export const LISTENER_CHANGES_PER_HOUR = 500;
 const fail = (message: string, status: number) => Object.assign(new Error(message), { status });
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
+const ensured = new WeakSet<object>();
 export async function ensureListenerTables(env: PppEnv) {
+  const db = (env as any).DB as object | undefined;
+  if (db && ensured.has(db)) return;
   await run(env, `CREATE TABLE IF NOT EXISTS radio_listener_members(id INTEGER PRIMARY KEY AUTOINCREMENT, listener TEXT NOT NULL, wallet TEXT NOT NULL,
     joined_at INTEGER NOT NULL, join_issued INTEGER NOT NULL, wallet_sig TEXT NOT NULL, listener_sig TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0,
     left_at INTEGER, leave_issued INTEGER, leave_by TEXT, leave_sig TEXT)`);
@@ -31,6 +34,9 @@ export async function ensureListenerTables(env: PppEnv) {
   await run(env, `CREATE TABLE IF NOT EXISTS radio_listener_primary(listener TEXT PRIMARY KEY, wallet TEXT, set_at INTEGER NOT NULL, issued INTEGER NOT NULL,
     wallet_sig TEXT NOT NULL, listener_sig TEXT NOT NULL, previous TEXT, previous_until INTEGER)`);
   await run(env, 'CREATE TABLE IF NOT EXISTS radio_listener_used(digest TEXT PRIMARY KEY, action TEXT NOT NULL, used_at INTEGER NOT NULL)');
+  // Stage 3: an album made from the wallets under a player. `holders`: who held each song when it was made (JSON).
+  await run(env, 'CREATE TABLE IF NOT EXISTS radio_listener_compilations(release TEXT PRIMARY KEY, listener TEXT NOT NULL, holders TEXT NOT NULL, created_at INTEGER NOT NULL)');
+  if (db) ensured.add(db);
 }
 
 type Stint = { id: number; listener: string; wallet: string; joined_at: number; join_issued: number; hidden: number };
@@ -145,4 +151,32 @@ export async function applyListener(env: PppEnv, body: ListenerSubmission, now =
   }
   await run(env, 'INSERT INTO radio_listener_used(digest, action, used_at) VALUES(?,?,?)', [digest, s.action, now]);
   return listenerView(env, listener, byListener, now);
+}
+
+/**
+ * The wallets whose songs a player may put in an album (stage 3): the player itself, the wallet it is linked to, and
+ * every wallet under it now (hidden ones included). A wallet that has left is not here: its songs are refused.
+ */
+export async function listenerWallets(env: PppEnv, listener: string): Promise<string[]> {
+  await ensureListenerTables(env);
+  const [stints, linked] = await Promise.all([openStints(env, listener), linkedOf(env, listener)]);
+  return [...new Set([listener, ...(linked ? [linked.main] : []), ...stints.map((s) => s.wallet)])];
+}
+
+/** Keep who held each song when an album was made from a player's wallets (the first record stands). */
+export async function recordCompilation(env: PppEnv, release: string, listener: string, holders: Map<number, string>, now = Date.now()) {
+  await ensureListenerTables(env);
+  await run(env, 'INSERT OR IGNORE INTO radio_listener_compilations(release, listener, holders, created_at) VALUES(?,?,?,?)',
+    [release, listener, JSON.stringify(Object.fromEntries([...holders].map(([id, w]) => [String(id), w]))), now]);
+}
+
+/** An album made from a player's wallets: the player, its main name now, and who held each song when it was made. */
+export async function compilationOf(env: PppEnv, release: string): Promise<{ listener: string; primary: string | null; holders: Record<string, string>; at: number } | null> {
+  await ensureListenerTables(env);
+  const row = (await all<{ listener: string; holders: string; created_at: number }>(env, 'SELECT listener, holders, created_at FROM radio_listener_compilations WHERE release=?', [release]))[0];
+  if (!row) return null;
+  let holders: Record<string, string> = {};
+  try { holders = JSON.parse(row.holders); } catch { /* kept as written; unreadable means none shown */ }
+  const v = await listenerView(env, row.listener, false);
+  return { listener: row.listener, primary: v.primary?.wallet ?? null, holders, at: Number(row.created_at) };
 }

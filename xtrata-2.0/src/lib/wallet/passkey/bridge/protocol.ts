@@ -69,6 +69,8 @@ export type WalletMethod =
   | 'listening.signListener'
   /** The player's own read of the wallets under it (hidden ones included): no panel, changes nothing. */
   | 'listening.listenerRead'
+  /** Sign an album made from songs the wallets under this player hold: shown first, moves nothing. */
+  | 'listening.signCompilation'
   /** The second passkey check a `quick` starter player skipped; nothing is signed. */
   | 'listening.prove'
   /** Ask the listener (inside the frame) to approve session spending terms. */
@@ -126,6 +128,7 @@ export const WALLET_METHODS: readonly WalletMethod[] = [
   'listening.signPurchase',
   'listening.signListener',
   'listening.listenerRead',
+  'listening.signCompilation',
   'listening.signAward',
   'listening.signSendRecord',
   'listening.signShelf',

@@ -481,3 +481,65 @@ describe('the rack: putting albums away (claude/radio-album-rack-plan.md)', () =
     expect(put.archived).toEqual([]);
   });
 });
+
+describe('albums from the wallets under a player (claude/listener-umbrella-plan.md, stage 3)', () => {
+  const compile = async (s: Awaited<ReturnType<typeof setup>>, playerKey: string, d: PlayerDefinition) =>
+    createRelease(s.env, { ...s.signed(d, playerKey), compilation: true }, s.deps());
+  /** A player with the artist's wallet joined under it (both signed), the way the radio page does it. */
+  async function joined(s: Awaited<ReturnType<typeof setup>>) {
+    const playerKey = key(), player = addr(playerKey);
+    const { applyListener } = await import('../radio-listener');
+    const { signListenerStatement } = await import('../../../src/lib/listening-wallet/listener');
+    const env = s.env as any;
+    const join = async (walletKey: string, action: 'join' | 'leave' = 'join') => {
+      const request = { action, listener: player, wallet: addr(walletKey), issued: s.now() };
+      s.tick(1000);
+      return applyListener(env, { request, walletSignature: signListenerStatement(request, walletKey), listenerSignature: signListenerStatement(request, playerKey) }, s.now());
+    };
+    await join(s.artistKey);
+    return { playerKey, player, join };
+  }
+
+  it('the player alone signs an album of songs its wallets hold; who held each is kept', async () => {
+    const s = await setup();
+    const p = await joined(s);
+    s.owners.set(317, p.player); // one song in the player itself
+    const r = await compile(s, p.playerKey, s.def({ title: 'Across', tracks: [317, 315, 316] }));
+    expect(r).toMatchObject({ title: 'Across', tracks: 3, existing: false });
+    const v = await releaseView(s.env, r.id);
+    expect(v.artist).toBe(p.player);
+    expect(v.compilation).toMatchObject({ listener: p.player, primary: null, holders: { '315': s.artist, '316': s.artist, '317': p.player } });
+    expect((await releasesBy(s.env, p.player)).releases.map((x) => x.id)).toEqual([r.id]);
+  });
+  it('without asking for an album from the wallets, the player must hold every song itself, as before', async () => {
+    const s = await setup();
+    const p = await joined(s);
+    await expect(createRelease(s.env, s.signed(s.def(), p.playerKey), s.deps())).rejects.toThrow(/not in this wallet/);
+  });
+  it('a song in a wallet that is not under the player is refused', async () => {
+    const s = await setup();
+    const p = await joined(s);
+    s.owners.set(319, addr(key()));
+    await expect(compile(s, p.playerKey, s.def({ tracks: [315, 319] }))).rejects.toThrow(/not in any of the wallets under this player/);
+  });
+  it('after a wallet leaves, its songs are refused for new albums; an album made before stays as made', async () => {
+    const s = await setup();
+    const p = await joined(s);
+    const first = await compile(s, p.playerKey, s.def({ title: 'Before' }));
+    await p.join(s.artistKey, 'leave');
+    await expect(compile(s, p.playerKey, s.def({ title: 'After' }))).rejects.toMatchObject({ status: 403 });
+    expect((await releaseView(s.env, first.id)).compilation?.holders).toEqual({ '315': s.artist, '316': s.artist });
+  });
+  it('someone else cannot sign an album for the player, and one from the wallets cannot be priced yet', async () => {
+    const s = await setup({ RADIO_RELEASE_SALES_ENABLED: '1' } as any);
+    const p = await joined(s);
+    await expect(createRelease(s.env, { ...s.signed(s.def(), key(), p.player), compilation: true }, s.deps())).rejects.toMatchObject({ status: 403 });
+    const r = await compile(s, p.playerKey, s.def());
+    await expect(s.price(r.id, '1000000', p.playerKey)).rejects.toThrow(/free for now/);
+  });
+  it('an ordinary release shows no compilation', async () => {
+    const s = await setup();
+    const r = await s.release();
+    expect((await releaseView(s.env, r.id)).compilation).toBeUndefined();
+  });
+});

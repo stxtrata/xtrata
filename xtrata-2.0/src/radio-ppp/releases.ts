@@ -22,7 +22,11 @@ export interface ReleaseView extends PlayerView {
   artist: string; added: number; /** microSTX; "0" or absent is free */ price?: string; sold?: number;
   /** An edition: its sale terms (a plays share: part of the price goes into the buyer's player as plays of it). */
   edition?: { terms?: { plays?: string; playsApprox?: number }; content?: { format?: string; size?: number } };
+  /** Made from the wallets under a player (claude/listener-umbrella-plan.md, stage 3): `primary`, its main name's wallet. */
+  compilation?: { listener: string; primary: string | null };
 }
+/** Who to name as a release's maker: for an album from a player's wallets, the player's main name. */
+const maker = (v: ReleaseView) => v.compilation?.primary ?? v.artist;
 /** An order being paid, as kept on this device until the album arrives. */
 type MyOrder = OrderView & { txid?: string };
 /** `copy`: this player's copy number, for an edition; `edition`: the edition's own details (format, size). */
@@ -306,13 +310,13 @@ export function createReleases(deps: ReleasesDeps) {
     const box = el('div', '', 'ppp-release-in');
     const head = el('p', '', 'ppp-release-in__h');
     const price = BigInt(/^\d{1,12}$/.test(v.price ?? '') ? v.price! : '0');
-    head.append(el('b', v.title), el('span', `${v.subtitle || deps.who(v.artist)} · ${songsLine(v)}${price > 0n ? ` · ${stxText(price)} STX` : ''}`));
+    head.append(el('b', v.title), el('span', `${v.subtitle || deps.who(maker(v))} · ${songsLine(v)}${price > 0n ? ` · ${stxText(price)} STX` : ''}`));
     const tracks = listedTracks(v);
     const cover = deps.art.cover(v.cover) || (v.cover ? '' : tracks[0] ? deps.art.song(tracks[0].id, true) || '' : '');
     const top = el('div', '', 'ppp-rel-top');
     top.append(square(cover, '💿', '', 'is-cover'), head);
     box.append(top, songList(tracks.map((t) => ({ id: t.id, title: t.title || `#${t.id}` })), deps.art.cover(v.cover)));
-    box.append(el('p', `Released by ${deps.who(v.artist)}. ${v.added === 1 ? '1 player has' : `${v.added.toLocaleString()} players have`} added it.`, 'ppp-mute'));
+    box.append(el('p', `${v.compilation ? `Made by ${deps.who(maker(v))} from their own collection` : `Released by ${deps.who(v.artist)}`}. ${v.added === 1 ? '1 player has' : `${v.added.toLocaleString()} players have`} added it.`, 'ppp-mute'));
     const { lines, row } = purchase(v, 'above');
     box.append(...lines);
     row.append(button('Not now', () => { if (incoming) incoming.dismissed = true; deps.changed(); }, 'quiet'));
@@ -412,7 +416,7 @@ export function createReleases(deps: ReleasesDeps) {
     for (const a of list) {
       const li = el('div', '', 'ppp-release-row' + (a.hidden ? ' is-hidden' : ''));
       const t = el('span', '', 'ppp-release-row__t');
-      t.append(el('b', a.title), el('span', `${a.subtitle || deps.who(a.artist)}${a.hidden ? ' · hidden' : ''}`));
+      t.append(el('b', a.title), el('span', `${a.subtitle || deps.who(maker(a))}${a.hidden ? ' · hidden' : ''}`));
       const hide = button(a.hidden ? 'Show' : 'Hide', () => void act(a.hidden ? 'show' : 'hide', a.id), 'tiny');
       const remove = button('Remove', () => void act('remove', a.id), 'tiny');
       hide.disabled = remove.disabled = !unlocked || shelfBusy;
