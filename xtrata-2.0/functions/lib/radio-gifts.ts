@@ -742,16 +742,23 @@ export async function featuredPlayers(env: GiftEnv): Promise<{ players: PlayerVi
 }
 
 /** Every song must be held by this wallet right now. A song held by a contract (for example listed for sale) does not count. */
-export async function requireSongOwner(deps: GiftDeps, owner: string, ids: number[]) {
+/**
+ * Every song must be held by `owner` right now, read from the chain. `allowed`: for an album made from the wallets under
+ * one player (claude/listener-umbrella-plan.md, stage 3), any of those wallets. Returns who holds each song.
+ */
+export async function requireSongOwner(deps: GiftDeps, owner: string, ids: number[], allowed?: ReadonlySet<string>): Promise<Map<number, string>> {
+  const out = new Map<number, string>();
   for (let i = 0; i < ids.length; i += 8) {
     const holders = await Promise.all(ids.slice(i, i + 8).map(async (id) => [id, await deps.chain.ownerOf(id)] as const));
     for (const [id, holder] of holders) {
-      if (holder === owner) continue;
+      if (holder && (holder === owner || allowed?.has(holder))) { out.set(id, holder); continue; }
       throw new GiftError(holder && holder.includes('.')
-        ? `Song #${id} is held by a contract (listed for sale?). An album can only be made from songs in your own wallet.`
-        : `Song #${id} is not in this wallet. An album can only be made by the wallet that owns all of its songs.`, 403);
+        ? `Song #${id} is held by a contract (listed for sale?). An album can only be made from songs in your own ${allowed ? 'wallets' : 'wallet'}.`
+        : allowed ? `Song #${id} is not in any of the wallets under this player. An album from your wallets can only use songs they hold.`
+          : `Song #${id} is not in this wallet. An album can only be made by the wallet that owns all of its songs.`, 403);
     }
   }
+  return out;
 }
 
 /** Admin: store a player definition. Needs the admin's signature over its hash; each signed request works once. */
@@ -770,7 +777,7 @@ export async function createPlayer(env: GiftEnv, body: { definition: PlayerDefin
  * `signed`: the digest of the signed request, so each signed request works once. Used for gift players (an admin) and
  * for releases (any artist, functions/lib/radio-releases.ts).
  */
-export async function storePlayer(env: GiftEnv, def: PlayerDefinition, owner: string, signed: string, deps: GiftDeps) {
+export async function storePlayer(env: GiftEnv, def: PlayerDefinition, owner: string, signed: string, deps: GiftDeps, allowed?: ReadonlySet<string>) {
   const admin = owner;
   const req = { admin: owner };
   await ensureGiftTables(env);
@@ -785,17 +792,17 @@ export async function storePlayer(env: GiftEnv, def: PlayerDefinition, owner: st
   if (wanted.every((n) => songs.get(n)!.hidden)) throw new GiftError('An album needs at least one song that is not a hidden track.', 400);
   // An album is made by whoever owns all of its songs, and nobody else (the core contract applies the same rule to an
   // inscription whose parents are the songs). Checked here against the chain, for every song, at the moment of creation.
-  await requireSongOwner(deps, req.admin, wanted);
+  const holders = await requireSongOwner(deps, req.admin, wanted, allowed);
   const hash = playerHash(def);
   const existing = await one<{ id: string }>(env, 'SELECT id FROM radio_gift_players WHERE hash=?', [hash]);
-  if (existing) return { id: existing.id, title: def.title, tracks: def.tracks.length, existing: true };
+  if (existing) return { id: existing.id, title: def.title, tracks: def.tracks.length, existing: true, holders };
   try { await run(env, 'INSERT INTO radio_gift_campaigns(hash, admin, created_at) VALUES(?, ?, ?)', [signed, admin, deps.now]); }
   catch (e) { if (isConstraint(e)) throw new GiftError('That request was already used. Sign a new one.', 409); throw e; }
   const id = randomId().slice(0, 16);
   if (!isPlayerId(id)) throw new GiftError('Could not make a player id. Try again.', 500);
   await run(env, `INSERT INTO radio_gift_players(id, hash, owner, title, subtitle, tracks, cover, status, created_at, explicit) VALUES(?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
     [id, hash, admin, def.title, def.subtitle, JSON.stringify(def.tracks), def.cover, deps.now, def.explicit?.length ? JSON.stringify(def.explicit) : null]);
-  return { id, title: def.title, tracks: def.tracks.length, existing: false };
+  return { id, title: def.title, tracks: def.tracks.length, existing: false, holders };
 }
 
 /** Any listener with a Stacks wallet: start a friend gift. It goes live once their deposit (with its memo) confirms. */

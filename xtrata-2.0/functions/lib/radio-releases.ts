@@ -16,6 +16,7 @@ import { queryAll, run } from './db';
 import { applyHiroApiKey, getHiroApiKeys, isTransientHiroStatus, shouldRetryWithNextHiroKey } from './hiro-keys';
 import { catalogueSongs, ensureGiftTables, GiftError, giftsConfig, playerView, storePlayer, type ChainTransfer, type GiftChain, type GiftDeps, type GiftEnv, type SplitPayment } from './radio-gifts';
 import { checkSlotBinding, ensureSlotTable, type SlotSubmission } from './radio-listening-wallet';
+import { compilationOf, listenerWallets, recordCompilation } from './radio-listener';
 import {
   contentHash, editionLabel, editionName, FORMAT_NAME, HUMAN_DEFINITIONS, playsFor, titleKey, validateContent, validateDraft, validateHuman, validateShopNote, validateTerms,
   verifyContentSignature, verifyHumanSignature, verifyShopNoteSignature, verifyTermsSignature,
@@ -120,7 +121,7 @@ export async function ensureReleaseTables(env: ReleaseEnv) {
 }
 
 // ---------------------------------------------------------------- releasing
-export async function createRelease(env: ReleaseEnv, body: { definition?: PlayerDefinition; request?: ReleaseRequest; signature?: unknown }, deps: GiftDeps) {
+export async function createRelease(env: ReleaseEnv, body: { definition?: PlayerDefinition; request?: ReleaseRequest; signature?: unknown; compilation?: unknown }, deps: GiftDeps) {
   requireOn(env);
   let def: PlayerDefinition, req: ReleaseRequest;
   try { def = validatePlayer(body?.definition as PlayerDefinition); req = validateReleaseRequest(body?.request as ReleaseRequest, def, deps.now); }
@@ -129,11 +130,17 @@ export async function createRelease(env: ReleaseEnv, body: { definition?: Player
   await ensureReleaseTables(env);
   const recent = await one<{ n: number }>(env, 'SELECT COUNT(*) AS n FROM radio_releases WHERE artist=? AND created_at>?', [req.artist, deps.now - 86_400_000]);
   if (Number(recent?.n) >= RELEASES_PER_DAY) throw new GiftError('That is a lot of releases for one day. Try again tomorrow.', 429);
-  // Checks every song is a ready song held by this wallet right now, then stores the definition (or finds the same one).
-  const made = await storePlayer(env, def, req.artist, releaseDigest(req), deps);
+  // An album from the wallets under a player (claude/listener-umbrella-plan.md, stage 3): signed by the player alone,
+  // each song held by one of its wallets right now. Joining a wallet was its consent to this.
+  const compilation = body.compilation === true;
+  const allowed = compilation ? new Set(await listenerWallets(env as any, req.artist)) : undefined;
+  // Checks every song is a ready song held by this wallet (or one of the player's wallets) right now, then stores the
+  // definition (or finds the same one).
+  const made = await storePlayer(env, def, req.artist, releaseDigest(req), deps, allowed);
   const stored = await one<{ owner: string }>(env, 'SELECT owner FROM radio_gift_players WHERE id=?', [made.id]);
   if (stored?.owner !== req.artist) throw new GiftError('An album with exactly this title and these songs already exists.', 409);
   await run(env, 'INSERT OR IGNORE INTO radio_releases(id, artist, created_at) VALUES(?, ?, ?)', [made.id, req.artist, deps.now]);
+  if (compilation) await recordCompilation(env as any, made.id, req.artist, made.holders, deps.now);
   return { id: made.id, title: made.title, tracks: made.tracks, existing: made.existing };
 }
 
@@ -141,6 +148,8 @@ export interface ReleaseView extends PlayerView {
   artist: string; createdAt: number; /** players that have this release on their shelf */ added: number; /** microSTX; "0" is free */ price: string; /** copies paid for */ sold: number;
   /** Present when the release is an edition (claude/editions-design.md, section 3). */
   edition?: EditionView;
+  /** Present when it was made from the wallets under a player (stage 3): the player, its main name, who held each song. */
+  compilation?: { listener: string; primary: string | null; holders: Record<string, string>; at: number };
 }
 export interface EditionView {
   content: EditionContent; contentHash: string; contentSignature: string; name: string; label: string;
@@ -170,6 +179,8 @@ async function view(env: ReleaseEnv, r: ReleaseRow): Promise<ReleaseView | null>
   const sold = await one<{ n: number }>(env, "SELECT COUNT(*) AS n FROM radio_release_orders WHERE release=? AND status='paid'", [r.id]);
   const out: ReleaseView = { ...p, tracks: p.tracks.filter((t) => !t.hidden), artist: r.artist, createdAt: Number(r.created_at), added: Number(n?.n) || 0, price: String(BigInt(r.price ?? 0)), sold: Number(sold?.n) || 0 };
   if (r.edition) out.edition = await editionView(env, r, out.sold);
+  const c = await compilationOf(env as any, r.id).catch(() => null);
+  if (c) out.compilation = c;
   return out;
 }
 
@@ -477,6 +488,7 @@ export async function setPrice(env: ReleaseEnv, body: { request?: PriceRequest; 
   await ensureReleaseTables(env);
   const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE id=?', [req.release]);
   if (!r) throw new GiftError('That release was not found.', 404);
+  if (await compilationOf(env as any, r.id).catch(() => null)) throw new GiftError('An album made from your wallets is free for now: selling one comes later.', 409);
   if (r.artist !== req.artist) throw new GiftError('Only the wallet that made a release can set its price.', 403);
   if (r.edition) throw new GiftError('An edition’s price is set with its sale terms.', 409);
   const done = await run(env, 'UPDATE radio_releases SET price=?, price_issued=? WHERE id=? AND artist=? AND price_issued<?', [Number(req.price), req.issued, req.release, req.artist, req.issued]) as { meta?: { changes?: number }; changes?: number };

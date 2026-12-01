@@ -18,6 +18,7 @@ import { readHistory } from '../lib/listening-wallet/ledger';
 import { asSignedBackup } from '../lib/listening-wallet/backup';
 import { hasInstalledStacksWallet } from '../lib/wallet/installed';
 import { resolvePrimaryBnsName } from '../lib/bns/primary';
+import { resolveBnsAddress } from '../lib/bns/resolver';
 import { createNameCache } from '../lib/bns/name-cache';
 import { radioArtist, radioTitle } from '../lib/radio/artist-credits.mjs';
 import { createGifts } from './gifts';
@@ -31,6 +32,7 @@ import { createReleases } from './releases';
 import { createReplace } from './replace';
 import { createMove } from './move';
 import { createUmbrella } from './umbrella';
+import { createCompile } from './compile';
 import { createShop, type ShopEdition } from './shop';
 import type { PlayerView } from '../lib/listening-wallet/gift-players';
 import { copyButton, copyText } from './feedback';
@@ -60,6 +62,23 @@ function start(root: HTMLElement) {
   const sessionStore = createWalletSessionStore();
   const $ = (sel: string) => root.querySelector(sel) as HTMLElement;
   const frameWrap = $('.ppp-frame');
+  /** What the controller says while the box waits for a tap inside it. */
+  const BOX_ASKS = /in the listening wallet|One more passkey check|backup words in the box/;
+  let lastAsk = '';
+  /**
+   * Bring the box into view: under You (switching tab if another one is showing), scrolled to the middle of the screen
+   * unless it is already in full view, and flashed. `force`: scroll even when it is in view (a "Show me" tap).
+   */
+  function bringBox(force: boolean) {
+    // Not drawn at all (another tab is showing): its home is under You. getClientRects also sees a fixed-position box.
+    if (!frameWrap.getClientRects().length) window.dispatchEvent(new CustomEvent('xtrata:radio-panel'));
+    requestAnimationFrame(() => {
+      const r = frameWrap.getBoundingClientRect();
+      const inView = r.height > 0 && r.top >= 0 && r.bottom <= (window.innerHeight || document.documentElement.clientHeight);
+      if (force || !inView) frameWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      frameWrap.classList.remove('ppp-flash'); void frameWrap.offsetWidth; frameWrap.classList.add('ppp-flash');
+    });
+  }
   let frame: HTMLIFrameElement | null = null;
 
   const json = async (url: string, init?: RequestInit) => {
@@ -97,7 +116,7 @@ function start(root: HTMLElement) {
       const client = new WalletBridgeClient({ walletOrigin: origin, frame, timeoutMs: 30 * 60_000 });
       // Every request that shows a panel and waits for a tap belongs here: anything else is cut off after 10 seconds.
       const INTERACTIVE = new Set(['listening.unlock', 'listening.link', 'listening.prove', 'listening.backup', 'listening.signAward', 'listening.approveSession', 'listening.prepareReturn', 'listening.signEdition',
-        'listening.signSendRecord', 'listening.signGive', 'listening.signEditionStatement', 'listening.signPurchase', 'listening.forget', 'listening.signListener']);
+        'listening.signSendRecord', 'listening.signGive', 'listening.signEditionStatement', 'listening.signPurchase', 'listening.forget', 'listening.signListener', 'listening.signCompilation']);
       const request = <T,>(method: string, params?: unknown) => INTERACTIVE.has(method)
         ? client.request<T>(method as never, params)
         : Promise.race([
@@ -378,16 +397,32 @@ function start(root: HTMLElement) {
   const umbrella = createUmbrella({
     json,
     player: () => { const s = ppp.snapshot(); const root = s.slot === 0 ? s.listening : s.root; const unlocked = !!root && ['ready', 'fund', 'over', 'link'].includes(s.step); return { root, unlocked, canSign: unlocked && ppp.canListener() }; },
-    connected: () => { const s = sessionStore.load(); return s.isConnected && s.network === 'mainnet' ? s.address : undefined; },
     hasStacksWallet: () => hasInstalledStacksWallet(),
     signWallet: (wallet, data) => requestStructuredSignature({ ...data, network: 'mainnet', stxAddress: wallet }),
     signListener: (action, wallet, name, issued) => ppp.signListener(action, wallet, name, issued),
     readOwn: () => ppp.listenerRead(),
+    resolveName: async (name) => (await resolveBnsAddress({ name, network: 'mainnet' }))?.address ?? null,
+    showBox: () => bringBox(true),
     nameOf: (address) => nameOf(address) ?? undefined,
     who: (address) => who(address),
     busy: () => !!ppp.snapshot().busy,
     changed: () => render(ppp.snapshot()),
     now: () => Date.now()
+  });
+  // An album made from the wallets under this player, signed by the player alone (compile.ts, stage 3).
+  const compile = createCompile({
+    json,
+    player: () => { const s = ppp.snapshot(); const root = s.slot === 0 ? s.listening : s.root; const unlocked = !!root && ['ready', 'fund', 'over', 'link'].includes(s.step); return { root, unlocked, canSign: unlocked && ppp.canCompile() && ppp.canListener() }; },
+    songs: () => umbrella.songsByWallet(),
+    readSongs: () => umbrella.readSongs(),
+    mainWallet: () => umbrella.mainWallet(),
+    sign: (definition, wallets) => ppp.signCompilation(definition, wallets),
+    who: (address) => who(address),
+    showBox: () => bringBox(true),
+    copy: (text) => copyText(text),
+    link: (id) => `${location.origin}${location.pathname}?release=${id}`,
+    busy: () => !!ppp.snapshot().busy,
+    changed: () => render(ppp.snapshot())
   });
   /** The albums a player shows: the ones every player comes loaded with, then the releases this player has added. */
   const loadedAlbums = (): PlayerView[] => { const seen = new Set(featured.map((p) => p.id)); return [...featured, ...releases.albums().filter((p) => !seen.has(p.id))].filter((p) => !releases.isArchived(p.id)); };
@@ -1238,7 +1273,7 @@ function start(root: HTMLElement) {
       fold = document.createElement('details');
       fold.className = 'ppp-fold ppp-move';
       fold.append(el('summary', '⇄ Move to another player'), el('div', '', 'ppp-move-body'));
-      wallets.after(fold);
+      (root.querySelector('.ppp-compile') ?? root.querySelector('.ppp-umbrella:not(.ppp-compile)') ?? wallets).after(fold);
     }
     fold.ontoggle ??= () => render(ppp.snapshot());
     const shown = s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step);
@@ -1250,24 +1285,50 @@ function start(root: HTMLElement) {
     if (body.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT') return;
     body.replaceChildren(...(out ?? []));
   }
-  /** "Your wallets" (umbrella.ts): a fold of its own under "This device", after "Move to another player". */
+  /** "Your wallets" (umbrella.ts): its own section right under "This device", before "Move to another player". */
   function renderUmbrella(s: Snapshot) {
-    let fold = root.querySelector('.ppp-umbrella') as HTMLDetailsElement | null;
+    let fold = root.querySelector('.ppp-umbrella:not(.ppp-compile)') as HTMLDetailsElement | null;
     if (!fold) {
-      const after = root.querySelector('.ppp-move') ?? root.querySelector('.ppp-wallets');
+      const after = root.querySelector('.ppp-wallets');
       if (!after) return;
       fold = document.createElement('details');
       fold.className = 'ppp-fold ppp-umbrella';
       fold.append(el('summary', '👥 Your wallets'), el('div', '', 'ppp-umbrella-body'));
       after.after(fold);
     }
+    // The walk stays open while it runs, even across a redraw of the page.
+    if (umbrella.walking()) fold.open = true;
     fold.ontoggle ??= () => render(ppp.snapshot());
     const shown = s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step);
     fold.hidden = !shown;
     if (!shown) return;
     const body = fold.querySelector('.ppp-umbrella-body') as HTMLElement;
     const out = umbrella.body(fold.open);
+    const sum = umbrella.summary();
+    (fold.querySelector('summary') as HTMLElement).textContent = '👥 Your wallets' + (sum ? ' · ' + sum : '');
     // Never pull an address field out from under someone typing in it.
+    const a = document.activeElement as HTMLInputElement | null;
+    if (a && body.contains(a) && a.tagName === 'INPUT' && a.type === 'text') return;
+    body.replaceChildren(...(out ?? []));
+  }
+  /** "Make an album from your wallets" (compile.ts): its own section right after "Your wallets". */
+  function renderCompile(s: Snapshot) {
+    let fold = root.querySelector('.ppp-compile') as HTMLDetailsElement | null;
+    if (!fold) {
+      const after = root.querySelector('.ppp-umbrella:not(.ppp-compile)');
+      if (!after) return;
+      fold = document.createElement('details');
+      fold.className = 'ppp-fold ppp-umbrella ppp-compile';
+      fold.append(el('summary', '♫ Make an album from your wallets'), el('div', '', 'ppp-umbrella-body'));
+      after.after(fold);
+    }
+    fold.ontoggle ??= () => render(ppp.snapshot());
+    if (compile.walking()) fold.open = true;
+    const shown = s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step);
+    fold.hidden = !shown;
+    if (!shown) return;
+    const body = fold.querySelector('.ppp-umbrella-body') as HTMLElement;
+    const out = compile.body(fold.open);
     const a = document.activeElement as HTMLInputElement | null;
     if (a && body.contains(a) && a.tagName === 'INPUT' && a.type === 'text') return;
     body.replaceChildren(...(out ?? []));
@@ -1478,6 +1539,12 @@ function start(root: HTMLElement) {
       && (asking || !['intro', 'loading'].includes(s.step));
     frameWrap.hidden = !showFrame;
     frameWrap.classList.toggle('ppp-frame--rest', !asking && !walletShown);
+    // A request that waits for a tap in the box (confirm, check, backup words): light the box up, and the first time
+    // each one asks, bring it into view. It can sit far from the button that started it (claude/listener-umbrella-plan.md).
+    const ask = s.busy && BOX_ASKS.test(s.busy) ? s.busy : '';
+    frameWrap.classList.toggle('ppp-frame--ask', !!ask);
+    if (ask && ask !== lastAsk) requestAnimationFrame(() => bringBox(false));
+    lastAsk = ask;
     // The label only shows while the box is open; "Show listening wallet box" lives in the fold.
     const label = $('.ppp-frame-label');
     label.hidden = true; // the wallet box speaks for itself
@@ -1958,8 +2025,9 @@ function start(root: HTMLElement) {
     }));
     renderPaid(s);
     $('.ppp-wallets').hidden = !(facts.childElementCount || more.length);
-    renderMove(s);
     renderUmbrella(s);
+    renderCompile(s);
+    renderMove(s);
     $('.ppp-more').hidden = !lines.length;
     const history = $('.ppp-history');
     history.hidden = !s.entries.length;

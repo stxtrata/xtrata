@@ -71,6 +71,8 @@ export interface StatusResult {
  * `listener` (listening.signListener: join, take out, hide or show a Stacks wallet under this player, or make it the main
  *   name, shown and confirmed in a panel; listening.listenerRead signs the player's own read, no panel; moves nothing;
  *   claude/listener-umbrella-plan.md),
+ * `compilation` (listening.signCompilation: sign an album made from songs the wallets under this player hold, shown
+ *   first; moves nothing; claude/listener-umbrella-plan.md, stage 3),
  * `give` (listening.signGive: give this player's copy of an edition to another player, recipient confirmed in a panel; moves no money),
  * `edition` (listening.signEdition: sign an edition or its sale terms, shown in a panel; moves nothing),
  * `playsIncluded` (signEdition also signs a plays share: part of each copy's price that funds the buyer's plays),
@@ -79,7 +81,7 @@ export interface StatusResult {
  * `likeFee` (listening.signLike accepts the 0.0003 STX like fee; a box without it signs likes at 0.0002 only),
  * `phrase` (new players have a 24-word backup phrase that opens in other Stacks wallets; listening.backup shows it in the box).
  */
-export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer', 'listener'] as const;
+export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer', 'listener', 'compilation'] as const;
 
 /** `listening.status`: the connected main wallet, if any, so the box answers for that address's listening wallet. */
 export interface StatusParams {
@@ -293,6 +295,13 @@ export interface SignEditionStatementResult { request: { artist: string; edition
  * address. `name` (its .btc name, say) is only shown. A signature, not a payment: moves nothing.
  */
 export interface SignListenerParams { action: 'join' | 'leave' | 'primary' | 'hide' | 'show'; wallet: string; name?: string; issued?: number }
+/**
+ * `listening.signCompilation`: an album made from songs the wallets under this player hold. The box checks the album
+ * itself, shows its title and how many songs, and signs the release (artist: the player) with the player's key.
+ * `wallets` (how many wallets the songs come from) is only shown. A signature, not a payment: moves nothing.
+ */
+export interface SignCompilationParams { definition: unknown; wallets?: number }
+export interface SignCompilationResult { definition: { title: string; subtitle: string; tracks: number[]; cover: number | null; explicit?: number[] }; request: { artist: string; hash: string; issued: number }; signature: string }
 export interface SignListenerResult { request: { action: string; listener: string; wallet: string; issued: number }; signature: string }
 /** A signed proof that this player's 24 backup words were written down and checked (src/lib/listening-wallet/backup.ts). */
 export interface BackupProofResult { player: string; at: number; signature: string }

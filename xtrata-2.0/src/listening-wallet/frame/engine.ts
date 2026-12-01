@@ -18,12 +18,13 @@ import {
 } from '../../lib/listening-wallet/policy';
 import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, PURCHASE_FEE_CAP, purchaseSplitOptions, purchaseTransferOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
-import { isOrderId, orderMemo, playsMemo as playsMemoOf, PRICE_MAX, SEND_MANY, signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
+import { playerHash, validatePlayer, type PlayerDefinition } from '../../lib/listening-wallet/gift-players';
+import { isOrderId, orderMemo, releaseDigest, playsMemo as playsMemoOf, PRICE_MAX, SEND_MANY, signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
 import { asSignedBackup, signBackupProof, validateBackupProof, verifyBackupProof } from '../../lib/listening-wallet/backup';
 import { contentHash, editionLabel, HUMAN_DEFINITIONS, HUMAN_NOW, humanDigest, playsFor, shopNoteDigest, signDigest, termsDigest, validateContent, validateHuman, validateShopNote, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BackupProofResult, BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
-  SendRecordParams, SendRecordResult, SignPurchaseParams, SignPurchaseResult, SignListenerParams, SignListenerResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
+  SendRecordParams, SendRecordResult, SignPurchaseParams, SignPurchaseResult, SignListenerParams, SignListenerResult, SignCompilationParams, SignCompilationResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
 } from '../../lib/listening-wallet/messages';
 import { LISTENING_FEATURES } from '../../lib/listening-wallet/messages';
 import { signListenerStatement, validateListenerStatement, type ListenerStatement } from '../../lib/listening-wallet/listener';
@@ -1180,6 +1181,35 @@ export function createListeningEngine(deps: {
       await deps.ui.act({ kind: 'listener', ...panel }, async () => undefined);
       if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before it was signed. Nothing was signed.');
       return { request, signature: signListenerStatement(request, me.privateKey) };
+    }),
+
+    /**
+     * An album made from songs the wallets under this player hold (stage 3). The box checks the album itself and shows
+     * its title and how many songs; it signs the release as the player. The server checks every song is held by one of
+     * the player's wallets at that moment.
+     */
+    'listening.signCompilation': (params: unknown): Promise<SignCompilationResult> => interact(async () => {
+      const open = requireUnlocked();
+      const me = root ?? open;
+      const p = params as SignCompilationParams | undefined;
+      let definition;
+      try { definition = validatePlayer(p?.definition as PlayerDefinition); }
+      catch (e) { throw new Error((e as Error).message + ' Nothing was signed.'); }
+      const wallets = Number.isSafeInteger(p?.wallets) && (p!.wallets as number) > 1 ? ` from ${p!.wallets} of your wallets` : ' from your wallets';
+      const n = definition.tracks.length;
+      await deps.ui.act({
+        kind: 'listener',
+        title: 'Make an album from your wallets',
+        lines: [
+          `“${definition.title}”${definition.subtitle ? ` · ${definition.subtitle}` : ''} · ${n} ${n === 1 ? 'song' : 'songs'}${wallets}`,
+          'Listeners can add it to their player. Each play pays whichever wallet holds that song.',
+          'It is made by this player. This is a signature, not a payment: nothing is spent or moved.'
+        ],
+        confirmLabel: 'Make the album'
+      }, async () => undefined);
+      if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before it was signed. Nothing was signed.');
+      const request = { artist: me.address, hash: playerHash(definition), issued: now() };
+      return { definition, request, signature: signDigest(releaseDigest(request), me.privateKey) };
     }),
 
     /** The player's own read of the wallets under it, hidden ones included. No panel: it changes nothing and grants nothing. */
