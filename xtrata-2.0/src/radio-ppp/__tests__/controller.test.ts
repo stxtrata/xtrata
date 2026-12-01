@@ -1857,6 +1857,18 @@ describe('buying an edition from the player (claude/radio-pay-from-player.md)', 
     expect(String(tx.payload.amount)).toBe('1000000');
   });
 
+  it('paid per song: the box is asked for every part, and what it signed must be exactly those parts', async () => {
+    const s = await player(1_500_000n);
+    const B = 'SP2CDR1G2FSWB09PC5E258JPJ8HSQ0BZW8DQVMAA';
+    const shares = { contract: 'SP3FBR2AGK5H9QBDH3EEN6DF8EK8JY7RX8QJ5SVTE.send-many-memo', legs: [{ to: ARTIST, amount: '500000' }, { to: B, amount: '500000' }] };
+    expect(s.ppp.purchaseFee({ shares, memo: order.memo })).toBe(5000n);
+    await s.ppp.payFromPlayer({ ...order, shares }, 'Across');
+    const asked = s.requests.find(([m]) => m === 'listening.signPurchase')![1] as any;
+    expect(asked).toMatchObject({ shares, fee: '5000' });
+    const tx = deserializeTransaction(s.chain.broadcasts[0]) as any;
+    expect((cvToJSON(tx.payload.functionArgs[0]) as any).value.map((l: any) => l.value.to.value)).toEqual([ARTIST, B]);
+  });
+
   it('not enough in the player says so plainly, and nothing is signed or sent', async () => {
     const s = await player(400_000n);
     await expect(s.ppp.payFromPlayer(order, 'Test Press')).rejects.toThrow('Your player has 0.4 STX: this costs 1 STX plus a 0.003 STX network fee. Add plays under You, or pay from a Stacks wallet.');

@@ -535,3 +535,87 @@ describe('words on the record, and "human made" (claude/radio-shop-tab-plan.md, 
     await expect(setShopNote(s.env, { request: theirs, signature: signDigest(shopNoteDigest(theirs), other) }, s.now())).rejects.toMatchObject({ status: 403 });
   });
 });
+
+describe('editions from the wallets under a player, paid per song (claude/listener-umbrella-plan.md, stage 4)', () => {
+  /** The artist's player with one more wallet joined under it (both signed); that wallet holds song 6345. */
+  async function shared(over: Partial<ReleaseEnv> = {}) {
+    const s = await setup(over);
+    const { applyListener } = await import('../radio-listener');
+    const { signListenerStatement } = await import('../../../src/lib/listening-wallet/listener');
+    const wk = key(), wallet = addr(wk);
+    const request = { action: 'join' as const, listener: s.artist, wallet, issued: s.now() };
+    await applyListener(s.env as any, { request, walletSignature: signListenerStatement(request, wk), listenerSignature: signListenerStatement(request, s.artistKey) }, s.now());
+    s.owners.set(6345, wallet);
+    return { s, wallet };
+  }
+  /** Pay a per-song order exactly as it asks (or changed, for the tests that refuse it). */
+  const payShares = (s: Awaited<ReturnType<typeof setup>>, o: any, legs?: SplitPayment['legs']) => {
+    const txid = '0x' + Math.random().toString(16).slice(2).padEnd(64, 'c').slice(0, 64);
+    s.splits.set(txid, { status: 'success', sender: addr(key()), contract: SEND_MANY, fn: 'send-many', legs: legs ?? [
+      ...o.shares.legs.map((l: any) => ({ to: l.to, ustx: BigInt(l.amount), memo: orderMemo(o.order) })),
+      ...(o.shares.playsTo ? [{ to: o.shares.playsTo, ustx: BigInt(o.shares.plays), memo: playsMemo(o.order) }] : [])
+    ] });
+    return txid;
+  };
+
+  it('songs from another wallet under the player are pressed only as paid per song; the payout is in the signed content', async () => {
+    const { s } = await shared();
+    await expect(s.make({ tracks: [6344, 6345] })).rejects.toThrow(/paid per song/);
+    const v = await s.make({ tracks: [6344, 6345], payout: 'per-song' });
+    expect(v.edition!.content.payout).toBe('per-song');
+    // A song in a wallet that is not under the player is refused, per song or not.
+    s.owners.set(6345, addr(key()));
+    await expect(s.make({ title: 'Other', tracks: [6344, 6345], payout: 'per-song' })).rejects.toThrow(/not held by this player or any wallet under it/);
+  });
+  it('each sale pays every song’s holder its equal share in one payment, checked part by part', async () => {
+    const { s, wallet } = await shared();
+    const v = await s.make({ tracks: [6344, 6345], payout: 'per-song' });
+    const l = s.listener();
+    const { pay } = await l.ask('add', v.id);
+    expect(pay).toMatchObject({ amount: '2000000', shares: { contract: SEND_MANY, legs: [{ to: s.artist, amount: '1000000' }, { to: wallet, amount: '1000000' }] } });
+    expect(pay!.split).toBeUndefined();
+    // Paid to someone else, or one part short: refused.
+    const wrong = payShares(s, pay, [{ to: s.artist, ustx: 1000000n, memo: orderMemo(pay!.order) }, { to: addr(key()), ustx: 1000000n, memo: orderMemo(pay!.order) }]);
+    await expect(orderPaid(s.env, { order: pay!.order, txid: wrong }, s.chain, s.now())).rejects.toThrow(/does not pay this order/);
+    const done = await orderPaid(s.env, { order: pay!.order, txid: payShares(s, pay) }, s.chain, s.now());
+    expect(done).toMatchObject({ status: 'paid', number: 1 });
+  });
+  it('the share follows the master: a song sold on is paid to its new holder, and the edition carries on', async () => {
+    const { s } = await shared();
+    const v = await s.make({ tracks: [6344, 6345], payout: 'per-song' });
+    const buyer = addr(key());
+    s.owners.set(6345, buyer);
+    const { pay } = await s.listener().ask('add', v.id);
+    expect(pay!.shares!.legs).toEqual([{ to: s.artist, amount: '1000000' }, { to: buyer, amount: '1000000' }]);
+    expect((await releaseView(s.env, v.id)).edition!.terms.status).toBe('on-sale');
+  });
+  it('a master listed on a marketplace pauses sales (nothing taken, no share to a contract); back in a wallet, they resume', async () => {
+    const { s, wallet } = await shared();
+    const v = await s.make({ tracks: [6344, 6345], payout: 'per-song' });
+    s.owners.set(6345, 'SP2KAF9RF86PVX3NEE27DFV1CQX0T4WGR41X3S45C.marketplace-v4');
+    await expect(s.listener().ask('add', v.id)).rejects.toThrow(/listed for sale on a marketplace/);
+    expect((await releaseView(s.env, v.id)).edition!.terms.status).toBe('on-sale');
+    s.owners.set(6345, wallet);
+    const { pay } = await s.listener().ask('add', v.id);
+    expect(pay!.shares!.legs[1]).toEqual({ to: wallet, amount: '1000000' });
+  });
+  it('with plays included: the holders’ parts, then the plays into the buyer’s album wallet, all in one payment', async () => {
+    const { s, wallet } = await shared({ RADIO_RELEASE_PLAYS_ENABLED: '1' } as never);
+    const v = await s.make({ tracks: [6344, 6345], payout: 'per-song' }, { price: '1000001', plays: '100000' } as never);
+    const l = s.listener();
+    const proof = l.wallet(1);
+    const { pay } = await l.ask('add', v.id, proof);
+    // 0.900001 STX over 2 songs: 450000 each, 1 microSTX left for the maker (on its own part).
+    expect(pay!.shares).toMatchObject({ legs: [{ to: s.artist, amount: '450001' }, { to: wallet, amount: '450000' }], playsTo: proof.address, plays: '100000', slot: 1 });
+    const done = await orderPaid(s.env, { order: pay!.order, txid: payShares(s, pay) }, s.chain, s.now());
+    expect(done).toMatchObject({ status: 'paid', number: 1 });
+    expect((await shelfFor(s.env, l.player)).shelf).toEqual([expect.objectContaining({ address: proof.address, source: 'sale' })]);
+  });
+  it('an edition from the player’s own songs is paid to the artist exactly as before', async () => {
+    const { s } = await shared();
+    const v = await s.make({});
+    const { pay } = await s.listener().ask('add', v.id);
+    expect(pay!.shares).toBeUndefined();
+    expect(pay).toMatchObject({ to: s.artist, amount: '2000000' });
+  });
+});

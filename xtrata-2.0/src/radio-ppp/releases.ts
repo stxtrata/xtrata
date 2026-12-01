@@ -21,7 +21,7 @@ import type { Audition } from './audition';
 export interface ReleaseView extends PlayerView {
   artist: string; added: number; /** microSTX; "0" or absent is free */ price?: string; sold?: number;
   /** An edition: its sale terms (a plays share: part of the price goes into the buyer's player as plays of it). */
-  edition?: { terms?: { plays?: string; playsApprox?: number }; content?: { format?: string; size?: number } };
+  edition?: { terms?: { plays?: string; playsApprox?: number }; content?: { format?: string; size?: number; payout?: 'per-song' } };
   /** Made from the wallets under a player (claude/listener-umbrella-plan.md, stage 3): `primary`, its main name's wallet. */
   compilation?: { listener: string; primary: string | null };
 }
@@ -43,12 +43,13 @@ export interface ReleasesDeps {
    * An edition with plays included (claude/album-onboarding-sales-plan.md): ONE approval in the connected wallet that pays
    * the artist and the buyer's new album wallet together (the send-many contract). Resolves with the txid.
    */
-  paySplit?(main: string, order: OrderView & { split: SplitView }): Promise<string>;
+  /** One send-many approval: plays included (`split`) or paid per song (`shares`). */
+  paySplit?(main: string, order: OrderView): Promise<string>;
   /**
    * Paying with the player's own STX (claude/radio-pay-from-player.md): whether its wallet box can (unlocked, new enough),
    * its balance when known, the network fee a purchase takes, and the payment itself (the box shows and signs it).
    */
-  playerPay?: { can(): boolean; balance(): bigint | undefined; fee(split: boolean): bigint; pay(o: OrderView, title: string): Promise<string> };
+  playerPay?: { can(): boolean; balance(): bigint | undefined; fee(o: OrderView | boolean): bigint; pay(o: OrderView, title: string): Promise<string> };
   /** A new numbered wallet of this player for an album: the next free number, and both keys' proof that it is theirs. */
   album?: { next(root: string): Promise<number>; bind(slot: number): Promise<BindSlotResult> };
   /** A copy with plays has arrived in its album wallet: read the player's albums again. */
@@ -172,7 +173,7 @@ export function createReleases(deps: ReleasesDeps) {
       const r = await deps.json('/radio/release/paid', post({ order: o.order, ...(o.txid ? { txid: o.txid } : {}) }));
       if (r?.status === 'paid') {
         setOrder(player, null, o.release);
-        if (o.split) deps.albumArrived?.();
+        if (o.split || (o.shares?.plays && o.shares.plays !== '0')) deps.albumArrived?.();
         if (incoming?.view?.id === o.release) incoming.view = { ...incoming.view, added: incoming.view.added + 1 };
         note = '';
         checking.delete(o.order);
@@ -192,9 +193,9 @@ export function createReleases(deps: ReleasesDeps) {
     if (working) return;
     working = 'Approve the payment in your wallet…'; note = ''; deps.changed();
     try {
-      if (o.split && !deps.paySplit) throw new Error('Paying for this album is not available here.');
-      // Plays included: one approval pays the artist and puts the plays into the album wallet, both or neither.
-      const txid = o.split ? await deps.paySplit!(main, o as OrderView & { split: SplitView }) : await deps.pay(main, o.to, BigInt(o.amount), o.memo);
+      if ((o.split || o.shares) && !deps.paySplit) throw new Error('Paying for this album is not available here.');
+      // Plays included, or paid per song: one approval pays every part, all of them or none.
+      const txid = o.split || o.shares ? await deps.paySplit!(main, o) : await deps.pay(main, o.to, BigInt(o.amount), o.memo);
       const sent: MyOrder = { ...o, txid: txid || undefined, status: 'confirming' };
       setOrder(player, sent);
       working = '';
@@ -224,10 +225,10 @@ export function createReleases(deps: ReleasesDeps) {
     if (o) await payFromPlayer(p.address, o, v.title);
   }
   /** What the player can do about paying `amount` from its own STX: pay, not enough (and how much it has), or nothing to offer. */
-  const playerCan = (amount: bigint, split: boolean): { ok: true } | { ok: false; has: bigint; needs: bigint } | null => {
+  const playerCan = (amount: bigint, how: OrderView | boolean): { ok: true } | { ok: false; has: bigint; needs: bigint } | null => {
     const pp = deps.playerPay;
     if (!pp?.can()) return null;
-    const has = pp.balance(), needs = amount + pp.fee(split);
+    const has = pp.balance(), needs = amount + pp.fee(how);
     if (has === undefined) return { ok: true }; // not read yet: the box and the page check again before anything is signed
     return has >= needs ? { ok: true } : { ok: false, has, needs };
   };
@@ -355,11 +356,14 @@ export function createReleases(deps: ReleasesDeps) {
         row.append(again);
       } else {
         const plays = playsOf(v);
-        if (plays > 0n) {
+        if (v.edition?.content?.payout === 'per-song') {
+          const total = BigInt(o?.amount ?? price);
+          box.append(el('p', `This album costs ${cost}, paid in one go${plays > 0n ? `: ${stxText(plays)} STX goes into a new album wallet in your player, as about ${(v.edition?.terms?.playsApprox ?? 0).toLocaleString()} plays of this album, and the rest` : ', and it'} is split equally by song between the wallets that hold its songs (${stxText(total - plays)} STX). Xtrata takes nothing and never holds the money.`, 'ppp-mute'));
+        } else if (plays > 0n) {
           const total = BigInt(o?.amount ?? price);
           box.append(el('p', `This album costs ${cost}, paid in one go: ${stxText(total - plays)} STX goes straight to ${deps.who(v.artist)}, and ${stxText(plays)} STX goes into a new album wallet in your player, as about ${(v.edition?.terms?.playsApprox ?? 0).toLocaleString()} plays of this album. Xtrata takes nothing and never holds the money. When those plays run out it plays from your own.`, 'ppp-mute'));
         } else box.append(el('p', `This album costs ${cost}. You pay ${deps.who(v.artist)} directly: Xtrata takes nothing, never holds the money and cannot refund it. Once paid it is in your player for good, and it plays with your own plays.`, 'ppp-mute'));
-        const fromPlayer = playerCan(BigInt(o?.amount ?? price), plays > 0n || !!o?.split);
+        const fromPlayer = playerCan(BigInt(o?.amount ?? price), o ?? (plays > 0n || v.edition?.content?.payout === 'per-song'));
         if (fromPlayer && !fromPlayer.ok) box.append(el('p', `Your player has ${stxText(fromPlayer.has)} STX: not enough for ${cost} and the network fee (${stxText(fromPlayer.needs)} STX in all). Add plays under You, or pay from a Stacks wallet.`, 'ppp-warn'));
         if (!ways.sales && !o) box.append(el('p', 'Buying is paused right now.', 'ppp-warn'));
         else if (!o) {
@@ -369,9 +373,9 @@ export function createReleases(deps: ReleasesDeps) {
         else {
           if (fromPlayer?.ok) { const b = button(`Pay ${cost} from my player`, () => void payFromPlayer(p.address!, o, v.title), 'primary'); b.disabled = !!working; row.append(b); }
           if (main) { const b = button(`Pay ${cost} from my wallet`, () => void payOrder(main, p.address!, o), fromPlayer?.ok ? '' : 'primary'); b.disabled = !!working; row.append(b); }
-          else if (o.split) { box.append(el('p', fromPlayer?.ok ? 'Or connect a Stacks wallet (Xverse or Leather): one approval pays the artist and your album wallet together.' : 'Connect a Stacks wallet (Xverse or Leather) to pay: one approval pays the artist and your album wallet together.', 'ppp-mute')); row.append(button('Connect Stacks wallet', connectStacksWallet, fromPlayer?.ok ? '' : 'primary')); }
+          else if (o.split || o.shares) { const who = o.shares ? 'every song holder' : 'the artist'; box.append(el('p', fromPlayer?.ok ? `Or connect a Stacks wallet (Xverse or Leather): one approval pays ${who}${o.split || o.shares?.plays ? ' and your album wallet' : ''} together.` : `Connect a Stacks wallet (Xverse or Leather) to pay: one approval pays ${who}${o.split || o.shares?.plays ? ' and your album wallet' : ''} together.`, 'ppp-mute')); row.append(button('Connect Stacks wallet', connectStacksWallet, fromPlayer?.ok ? '' : 'primary')); }
           else { box.append(el('p', fromPlayer?.ok ? 'Or connect a Stacks wallet, or pay from any wallet exactly like this:' : 'Connect a Stacks wallet to pay here. Or pay from any wallet, exactly like this:', 'ppp-mute')); row.append(button('Connect Stacks wallet', connectStacksWallet, fromPlayer?.ok ? '' : 'primary')); }
-          if (!o.split) {
+          if (!o.split && !o.shares) {
           const how = el('div', '', 'ppp-rel-pay');
           const line = (label: string, value: string, key: string) => { const l = el('p'); l.append(el('span', label), el('code', value), copyButton(`order-${key}:${o.order}`, 'Copy', () => value, 'tiny', deps.changed)); return l; };
           how.append(line('Send', stxText(o.amount) + ' STX', 'amount'), line('To', o.to, 'to'), line('Memo', o.memo, 'memo'));

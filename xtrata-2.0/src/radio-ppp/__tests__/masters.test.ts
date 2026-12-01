@@ -268,3 +268,71 @@ describe('making and changing editions', () => {
     expect(t.mount.querySelector('[data-k="d-withPlays"]')).toBeNull();
   });
 });
+
+describe('Masters across the wallets under a player (claude/listener-umbrella-plan.md, stage 4)', () => {
+  const W = 'SP3JB6BCKV14CG25NF017CR7KRVSM8RAGHB52DWHX', V = 'SP2CDR1G2FSWB09PC5E258JPJ8HSQ0BZW8DQVMAA';
+  const settle = async () => { for (let i = 0; i < 8; i++) await flush(); };
+  function harness(fail: string[] = []) {
+    const mount = document.createElement('div');
+    const posts: { url: string; body: any }[] = [];
+    let changed = () => {};
+    const m = createMasters(mount, {
+      json: async (url, init) => {
+        if (init?.method === 'POST') { const body = JSON.parse(String(init.body)); posts.push({ url, body }); return { content: { ...body.draft, editionNo: 1, kind: 'ep', art: [] }, name: 'First Edition' }; }
+        const wallet = new URL('https://x' + url).searchParams.get('wallet');
+        if (wallet && fail.includes(wallet)) throw new Error('down');
+        if (url.startsWith('/radio/release/songs')) return wallet === W ? { songs: [{ id: 3580, title: 'Sahara', artist: '100 Little Reasons' }] } : wallet === V ? { songs: [] } : SONGS;
+        if (url.startsWith('/radio/release/images')) return { images: wallet === W ? [9002] : [9001] };
+        if (url.startsWith('/radio/release/by')) return { releases: [] };
+        if (url.startsWith('/radio/release/config')) return {};
+        if (url.startsWith('/radio/counts')) return COUNTS;
+        throw new Error('404 ' + url);
+      },
+      play: () => {}, changed: () => changed(), now: () => Date.now(),
+      signEdition: async () => ({ terms: {}, termsSignature: '' }),
+      others: () => [W, V], who: (a) => (a === W ? '100littlereasons.btc' : a.slice(0, 6))
+    });
+    changed = () => m.render(ME);
+    const click = (k: string) => (mount.querySelector(`[data-k="${k}"]`) as HTMLElement).click();
+    const type = (k: string, v: string) => { const i = mount.querySelector(`[data-k="${k}"]`) as HTMLInputElement; i.value = v; i.dispatchEvent(new Event('input')); };
+    return { mount, posts, m, click, type };
+  }
+
+  it('lists the songs and covers of every wallet under the player, marked with where they are', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    const rows = [...t.mount.querySelectorAll('.mst-song')].map((r) => r.textContent);
+    expect(rows).toHaveLength(3);
+    expect(rows[2]).toContain('in 100littlereasons.btc');
+    t.click('new'); await settle();
+    expect(t.mount.querySelector('[data-k="cover-9002"]')).not.toBeNull();
+  });
+  it('an edition with a song from another wallet is made paid per song, and says so before signing', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    t.click('new'); await settle();
+    t.click('pick-3645'); t.click('pick-3580');
+    expect(t.mount.textContent).toContain('each sale is split equally by song between the wallets that hold them');
+    t.type('d-title', 'Across'); t.click('cover-9002'); t.type('d-size', '10'); t.type('d-price', '1');
+    t.click('check'); await settle();
+    expect(t.posts[0].body.draft).toMatchObject({ tracks: [3645, 3580], cover: 9002, payout: 'per-song' });
+    const text = t.mount.textContent!;
+    expect(text).toContain('1 STX each, split equally by song between the wallets that hold them');
+    expect(text).toContain('Paid per song: 1 of its songs are in your other wallets (100littlereasons.btc).');
+    expect(text).toContain('A master is for holding, not trading');
+  });
+  it('the player’s own songs alone: not paid per song', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    t.click('new'); await settle();
+    t.click('pick-3645'); t.type('d-title', 'Mine'); t.click('cover-9001'); t.type('d-size', '10'); t.type('d-price', '1');
+    t.click('check'); await settle();
+    expect(t.posts[0].body.draft.payout).toBeUndefined();
+  });
+  it('a wallet that cannot be read says so; its songs are not offered', async () => {
+    const t = harness([W]);
+    t.m.render(ME); await settle();
+    expect(t.mount.querySelectorAll('.mst-song')).toHaveLength(2);
+    expect(t.mount.textContent).toContain('Songs in 100littlereasons.btc could not be read just now.');
+  });
+});

@@ -8,7 +8,7 @@ import { createWalletSessionStore } from '../lib/wallet/session';
 import { requestStructuredSignature } from '../lib/wallet/structured-sign';
 import { showContractCall, showStxTransfer } from '../lib/wallet/connect';
 import { FungibleConditionCode, makeStandardSTXPostCondition, PostConditionMode } from '@stacks/transactions';
-import { splitArgs, type OrderView, type SplitView } from '../lib/music-releases/release';
+import { sharesArgs, splitArgs, type OrderView, type SplitView } from '../lib/music-releases/release';
 import { costPerPlay, HOLDER_PAYMENT, RESERVE, stx, TARGET } from '../lib/listening-wallet/policy';
 import { account, api, balance, broadcast, owner, transaction, validateSaved, verify } from '../radio-test-wallet/chain';
 import { ARRIVAL_GRACE_MS, createPppController, OUT_OF_LIKES, TOP_UP_PLAYS, type GateConfig, type Snapshot } from './controller';
@@ -213,11 +213,14 @@ function start(root: HTMLElement) {
    * public send-many contract, paying the artist their share and the buyer's new album wallet its plays, both or neither.
    * The wallet may send exactly the order's total and nothing else (post-condition, deny mode).
    */
-  const paySplit = (main: string, o: OrderView & { split: SplitView }) => new Promise<string>((resolve, reject) => {
-    const [contractAddress, contractName] = o.split.contract.split('.');
+  const paySplit = (main: string, o: OrderView) => new Promise<string>((resolve, reject) => {
+    const contract = o.shares?.contract ?? o.split?.contract;
+    if (!contract) { reject(new Error('That order is paid in one go to the artist.')); return; }
+    const [contractAddress, contractName] = contract.split('.');
     showContractCall({
       contractAddress, contractName, functionName: 'send-many',
-      functionArgs: splitArgs({ ...o.split, memo: o.memo }),
+      // Paid per song: every holder's part, then the plays; plays included: the artist, then the plays.
+      functionArgs: o.shares ? sharesArgs(o.shares, o.memo) : splitArgs({ ...(o.split as SplitView), memo: o.memo }),
       postConditionMode: PostConditionMode.Deny,
       postConditions: [makeStandardSTXPostCondition(main, FungibleConditionCode.Equal, BigInt(o.amount))],
       network: new StacksMainnet(), stxAddress: main,
@@ -298,6 +301,9 @@ function start(root: HTMLElement) {
     signEdition: (mode, content, terms) => ppp.signEdition(mode, content, terms),
     signStatement: (kind, content, note) => ppp.signEditionStatement(kind, content, note),
     show: (tab) => window.dispatchEvent(new CustomEvent(tab === 'you' ? 'xtrata:radio-panel' : 'xtrata:radio-masters-open')),
+    // The wallets under this player (umbrella.ts, made further down: before then, not known yet).
+    others: () => { try { return umbrella.otherWallets(); } catch { return null; } },
+    who: (address) => { try { return who(address); } catch { return `${address.slice(0, 6)}…${address.slice(-4)}`; } },
     play: (id) => { (window as any).XtrataRadio?.playToken?.(id); window.dispatchEvent(new CustomEvent('xtrata:radio-listen')); }
   }) : null;
   const shelf = createShelf({
@@ -345,7 +351,7 @@ function start(root: HTMLElement) {
     // Paying with the player's own STX (claude/radio-pay-from-player.md): the wallet box shows and signs it.
     // The wallet box lives under You: from the Shop, go there while it asks, then back to the same edition.
     playerPay: {
-      can: () => ppp.canPayFromPlayer(), balance: () => ppp.ownBalance(), fee: (split) => ppp.purchaseFee(split),
+      can: () => ppp.canPayFromPlayer(), balance: () => ppp.ownBalance(), fee: (o) => ppp.purchaseFee(o),
       pay: async (o, title) => {
         const fromShop = document.documentElement.getAttribute('data-tab') === 'shop';
         if (fromShop) window.dispatchEvent(new CustomEvent('xtrata:radio-panel'));
@@ -421,6 +427,7 @@ function start(root: HTMLElement) {
     showBox: () => bringBox(true),
     copy: (text) => copyText(text),
     link: (id) => `${location.origin}${location.pathname}?release=${id}`,
+    openMasters: () => window.dispatchEvent(new CustomEvent('xtrata:radio-masters-open')),
     busy: () => !!ppp.snapshot().busy,
     changed: () => render(ppp.snapshot())
   });

@@ -166,7 +166,25 @@ export interface OrderView {
    * `plays` (memo `playsMemo`), both or neither. `slot` is the number of that album wallet in the buyer's player.
    */
   split?: SplitView;
+  /**
+   * An edition paid per song (claude/listener-umbrella-plan.md, stage 4): `amount` is paid in ONE approval to the
+   * send-many contract: each of `legs` with the order's memo (the song holders' parts), then, with plays included, the
+   * plays into the buyer's album wallet No. `slot` (memo `playsMemo`). All of it or none.
+   */
+  shares?: SharesView;
 }
+export interface SharesView { contract: string; legs: { to: string; amount: string }[]; playsTo?: string; plays?: string; playsMemo?: string; slot?: number }
+/** Every transfer of a per-song payment, in order: the song holders' parts, then the plays (when included). */
+export const sharesLegs = (s: SharesView, memo: string): { to: string; ustx: bigint; memo: string }[] => [
+  ...s.legs.map((l) => ({ to: l.to, ustx: BigInt(l.amount), memo })),
+  ...(s.playsTo && s.plays && s.plays !== '0' && s.playsMemo ? [{ to: s.playsTo, ustx: BigInt(s.plays), memo: s.playsMemo }] : [])
+];
+/** The one argument of `send-many` for a per-song order. */
+export function sharesArgs(s: SharesView, memo: string): ClarityValue[] {
+  return [listCV(sharesLegs(s, memo).map((l) => tupleCV({ to: standardPrincipalCV(l.to), ustx: uintCV(l.ustx), memo: bufferCV(new TextEncoder().encode(l.memo)) })))];
+}
+/** The most parts one per-song payment has: one per song at most (the share follows each song), plus the maker's remainder. */
+export const SHARES_MAX_LEGS = 41;
 export interface SplitView { contract: string; artist: string; artistAmount: string; playsTo: string; plays: string; playsMemo: string; slot: number }
 
 /**

@@ -59,6 +59,35 @@ export interface SongNote { id: number; note: string }
 export interface EditionDraft {
   artist: string; title: string; format: Format; tracks: number[]; cover: number; explicit?: number[]; size: number; notes?: EditionNotes;
   songNotes?: SongNote[]; humanMade?: HumanVersion;
+  /**
+   * `per-song` (claude/listener-umbrella-plan.md, stage 4): songs from more than one of the player's wallets. Each sale,
+   * after the plays share, is split equally by song and paid to whoever holds each song then. Absent: paid to the artist.
+   */
+  payout?: Payout;
+}
+export const PAYOUTS = ['per-song'] as const;
+export type Payout = typeof PAYOUTS[number];
+/** What the artist signs about the payout, word for word (in the edition's signed content). */
+export const PAYOUT_TEXT: Record<Payout, string> = {
+  'per-song': 'Each sale, after the plays share, is split equally by song and paid to whoever holds each song\u2019s master at the time of the sale. A master is for holding, not trading: if any song\u2019s master is listed for sale, sales of this edition pause for everyone until it is back in a wallet, and no share is paid while it is listed.'
+};
+
+/**
+ * The parts of one per-song sale: `price` less `plays`, split equally by song and paid to whoever holds each song
+ * (`holders`, in track order); a wallet holding several songs gets one part for all of them, in the order it first
+ * appears. What is left after an equal split (a few microSTX) goes to the `maker`. Throws when a part would be nothing.
+ */
+export function perSongShares(price: bigint, plays: bigint, holders: string[], maker: string): { to: string; amount: bigint }[] {
+  if (!holders.length) throw new Error('An edition needs at least one song.');
+  const rest = price - plays;
+  const each = rest / BigInt(holders.length);
+  if (each < 1n) throw new Error('That price is too small to split between the songs.');
+  const out: { to: string; amount: bigint }[] = [];
+  const add = (to: string, amount: bigint) => { const p = out.find((x) => x.to === to); if (p) p.amount += amount; else out.push({ to, amount }); };
+  for (const h of holders) add(h, each);
+  const left = rest - each * BigInt(holders.length);
+  if (left > 0n) add(maker, left);
+  return out;
 }
 /** The fixed content: the draft plus what the server worked out, and when it was signed. */
 export interface EditionContent extends EditionDraft {
@@ -151,10 +180,11 @@ export function validateDraft(d: EditionDraft): EditionDraft {
   for (const id of explicit) if (!tracks.includes(id)) throw new Error('An explicit song must be one of the edition’s songs.');
   if (!Number.isSafeInteger(d.size) || d.size < 1 || d.size > SIZE_MAX) throw new Error(`Size: 1 to ${SIZE_MAX.toLocaleString('en-GB')} copies.`);
   if (d.humanMade !== undefined && !isHuman(d.humanMade)) throw new Error('Human made: tick it, or leave it.');
+  if (d.payout !== undefined && !(PAYOUTS as readonly string[]).includes(d.payout)) throw new Error('Unknown way of paying out.');
   const songNotes = validateSongNotes(d.songNotes, tracks);
   return {
     artist: d.artist, title: d.title.trim(), format: d.format, tracks, cover: d.cover, explicit: [...explicit].sort((a, b) => a - b), size: d.size, notes: validateNotes(d.notes),
-    ...(songNotes.length ? { songNotes } : {}), ...(d.humanMade ? { humanMade: d.humanMade } : {})
+    ...(songNotes.length ? { songNotes } : {}), ...(d.humanMade ? { humanMade: d.humanMade } : {}), ...(d.payout ? { payout: d.payout } : {})
   };
 }
 
@@ -181,7 +211,9 @@ export const contentData = (c: EditionContent) => ({
     // Words on the record and "human made": only when used, so editions signed before they existed still verify.
     ...(c.notes.liner ? { liner: stringUtf8CV(c.notes.liner) } : {}),
     ...(c.songNotes?.length ? { 'song-notes': listCV(c.songNotes.map((x) => tupleCV({ id: uintCV(x.id), note: stringUtf8CV(x.note) }))) } : {}),
-    ...(c.humanMade ? { 'human-made': stringUtf8CV(HUMAN_DEFINITIONS[c.humanMade]) } : {})
+    ...(c.humanMade ? { 'human-made': stringUtf8CV(HUMAN_DEFINITIONS[c.humanMade]) } : {}),
+    // Paid per song (stage 4): only when used, so every edition before it still verifies.
+    ...(c.payout ? { payout: stringUtf8CV(PAYOUT_TEXT[c.payout]) } : {})
   })
 });
 /** The edition's fingerprint, and what the artist signs. */

@@ -3,7 +3,8 @@
  * player, its linked wallet and the wallets joined under it, signed by the player alone. Joining a wallet was its consent
  * to this, so no Xverse or Leather is needed: it works on a phone.
  *
- * A walk, one step at a time:
+ * First a choice: a free album to share (this walk), or an edition for the shop (CD or vinyl, copies, a price: Masters,
+ * which presses from the same wallets and pays per song). Then a walk, one step at a time:
  *   1. Pick the songs, in play order, from every wallet (tap again to take one out).
  *   2. Name it: title, "by" (the player's main name to start with), an optional cover.
  *   3. Confirm in the player's box (page.ts lights it up and brings it into view).
@@ -32,11 +33,13 @@ export interface CompileDeps {
   showBox(): void;
   copy(text: string): Promise<boolean>;
   link(id: string): string;
+  /** Open Masters, where editions for the shop are pressed (from the same wallets, paid per song). */
+  openMasters(): void;
   busy(): boolean;
   changed(): void;
 }
 
-type Step = 'pick' | 'name' | 'sign' | 'done';
+type Step = 'kind' | 'pick' | 'name' | 'sign' | 'done';
 type Made = { id: string; title: string; tracks: { id: number }[] };
 const el = (tag: string, text = '', cls = '') => { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; };
 const button = (label: string, run: () => void, cls = 'tiny') => { const b = el('button', label, cls) as HTMLButtonElement; b.type = 'button'; b.onclick = run; return b; };
@@ -76,7 +79,7 @@ export function createCompile(deps: CompileDeps) {
   }
 
   const start = () => {
-    step = 'pick'; picked = []; title = ''; cover = ''; note = ''; result = null; copied = false;
+    step = 'kind'; picked = []; title = ''; cover = ''; note = ''; result = null; copied = false;
     const main = deps.mainWallet();
     by = main ? deps.who(main) : '';
     for (const k of Object.keys(inputs)) inputs[k].value = '';
@@ -106,11 +109,25 @@ export function createCompile(deps: CompileDeps) {
   function walk(root: string): HTMLElement {
     const box = el('div', '', 'ppp-walk');
     const all = deps.songs();
-    const n = { pick: 1, name: 2, sign: 3, done: 3 }[step!];
-    box.append(el('p', step === 'done' ? 'Made ✓' : `Make an album · step ${n} of 3`, 'ppp-walk-step'));
+    const n = { kind: 0, pick: 1, name: 2, sign: 3, done: 3 }[step!];
+    box.append(el('p', step === 'done' ? 'Made ✓' : step === 'kind' ? 'Make an album' : `Free album · step ${n} of 3`, 'ppp-walk-step'));
     const actions = (...b: HTMLElement[]) => { const r = el('div', '', 'ppp-walk-actions'); r.append(...b); return r; };
     const cancel = () => button(step === 'done' ? 'Finished' : 'Cancel', end);
     const songOf = (id: number) => all?.flatMap((w) => w.songs ?? []).find((s) => s.id === id);
+
+    if (step === 'kind') {
+      box.append(el('p', 'What are you making?', 'ppp-walk-title'));
+      const choice = (title: string, text: string, run: () => void, cls: string) => {
+        const b = el('button', '', 'ppp-compile-kind ' + cls) as HTMLButtonElement; b.type = 'button';
+        b.append(el('b', title), el('span', text)); b.onclick = run; return b;
+      };
+      box.append(
+        choice('An edition for the shop', 'CD or vinyl, numbered copies, a price, in the record shop. Each sale is split equally by song between the wallets that hold them. Made in Masters.', () => { step = null; deps.changed(); deps.openMasters(); }, 'is-primary'),
+        choice('A free album to share', 'A link anyone can add to their player for free. Each play pays whichever wallet holds that song. No price, no copies.', () => { step = 'pick'; note = ''; deps.changed(); }, ''),
+        actions(cancel())
+      );
+      return box;
+    }
 
     if (step === 'pick') {
       box.append(el('p', 'Pick the songs', 'ppp-walk-title'),
@@ -208,7 +225,7 @@ export function createCompile(deps: CompileDeps) {
     if (step) return [walk(root)];
     loadMade(root);
     const out: HTMLElement[] = [
-      el('p', 'Put songs from all your wallets together as one album: the player, your linked wallet and every wallet under it. Your player signs it alone, so it works on your phone too.', 'ppp-mute')
+      el('p', 'Put songs from all your wallets together as one album: the player, your linked wallet and every wallet under it. Sell it as an edition in the shop, or share it free. Your player signs it alone, so it works on your phone too.', 'ppp-mute')
     ];
     const go = button('♫ Make an album', start, 'primary ppp-umbrella-add');
     go.disabled = deps.busy();
