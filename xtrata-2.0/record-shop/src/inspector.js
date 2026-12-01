@@ -90,7 +90,7 @@ export function initInspector(app){
     if(app.cd.state!=='none'){app.toast('Another disc is already out ('+app.cd.rel.title+'). Return it to its case first.');return false;}
     if(I.openT<1||it.model.open<.9){I.toggleOpen(true);app.toast('Case opened — take the disc again.');return false;}
     if(app.playback.s.source==='cd-case'&&app.playback.s.rel===it.rel)app.playback.stop();
-    app.cd={state:'carried',rel:it.rel,slot:it.slot};it.model.setDisc(false);app.setCarry({kind:'cd',rel:it.rel,slot:it.slot});app.foley('pull');app.toast('Disc in hand — carry it to the CD Player and press Eject.');render();return true;};
+    app.cd={state:'carried',rel:it.rel,slot:it.slot};it.model.setDisc(false);app.setCarry({kind:'cd',rel:it.rel,slot:it.slot});app.foley('pickcd');app.toast('Disc in hand — carry it to the CD Player and press Eject.');render();return true;};
   I.pickUp=()=>{if(I.item&&I.item.kind==='vinyl'){if(app.carry||app.vinyl.busyWith()){app.toast(app.carry?'Your hands are full.':'Another record is on the listening bench — return it first.');return;}I.close('carry');}};
   I.togglePeek=()=>{I.peekT=I.peekT?0:1;app.foley('slide');};
   // ---------- per-frame ----------

@@ -65,11 +65,11 @@ export function initVinyl(app){
   V.showJacket=(it,vis)=>{it.out=!vis;it.piv.visible=vis&&it.pg===it.lane.page;app.emit('stock');};
   V.jacketWorldPose=it=>{it.mesh.updateWorldMatrix(true,false);const p=new THREE.Vector3(),q=new THREE.Quaternion();it.mesh.getWorldPosition(p);it.mesh.getWorldQuaternion(q);p.y+=.12;return {p,q};};
   V.neighbour=(it,dir)=>{const a=it.lane.items;let i=it.idx;for(let k=0;k<a.length;k++){i=(i+dir+a.length)%a.length;if(!a[i].out&&a[i].pg===it.lane.page)return a[i]===it?null:a[i];}return null;};
-  V.inspect=it=>{if(app.inspector.item||it.out||app.state.mode!=='room')return false;const m=app.models.makeJacket(it.rel,true),w=V.jacketWorldPose(it);m.group.position.copy(w.p);m.group.quaternion.copy(w.q);scene.add(m.group);V.showJacket(it,false);app.foley('slide');app.inspector.open({kind:'vinyl',slot:it,model:m});return true;};
+  V.inspect=it=>{if(app.inspector.item||it.out||app.state.mode!=='room')return false;const m=app.models.makeJacket(it.rel,true),w=V.jacketWorldPose(it);m.group.position.copy(w.p);m.group.quaternion.copy(w.q);scene.add(m.group);V.showJacket(it,false);app.foley('pickrec');app.inspector.open({kind:'vinyl',slot:it,model:m});return true;};
   V.busyWith=()=>B.phase!=='empty'&&B.phase!=='ready';
   V.pickUp=it=>{if(app.carry){app.toast('Your hands are full — return what you are carrying first.');V.showJacket(it,true);return false;}
     if(V.busyWith()){app.toast('“'+B.rel.title+'” is still on the listening bench — return it to its crate first.');V.showJacket(it,true);return false;}
-    V.showJacket(it,false);app.setCarry({kind:'vinyl',rel:it.rel,slot:it});app.foley('pull');app.toast('Sleeve in hand — take it to the Turntable.');return true;};
+    V.showJacket(it,false);app.setCarry({kind:'vinyl',rel:it.rel,slot:it});app.foley('pickrec');app.toast('Sleeve in hand — take it to the Turntable.');return true;};
   V.returnCarried=()=>{const c=app.carry;if(!c||c.kind!=='vinyl')return false;V.showJacket(c.slot,true);app.setCarry(null);if(B.phase==='ready')B.phase='empty';app.foley('slide');app.toast('Sleeve returned to its exact crate slot.');panel();return true;};
   V.highlight=it=>{const L=it.lane;if(L.page!==it.pg)V.setPage(L,it.pg);L.force=it.idx;L.forceT=9;};
 
@@ -200,7 +200,7 @@ export function initVinyl(app){
     await A(.9,t=>{r.position.set(lerp(REST.x,SLEEVE.x,t),lerp(REST.y,SLEEVE.y,smooth(t/.3)),REST.z);});r.visible=false;setPhase('sleeved');return true;};
   V.pickUpSleeve=()=>{if(B.phase!=='sleeved')return false;if(app.carry){app.toast('Your hands are full.');return false;}
     root.remove(B.sleeve.group);B.sleeve.dispose();root.remove(B.rec.group);B.rec.dispose();const c={kind:'vinyl',rel:B.rel,slot:B.slot};B.sleeve=B.rec=null;B.rel=B.slot=null;B.side=0;app.playback.vinylClear();
-    app.setCarry(c);phMat.opacity=1;drawPlaceholder(c.rel);setPhase(app.state.mode==='vinyl'?'ready':'empty');app.foley('pull');return true;};
+    app.setCarry(c);phMat.opacity=1;drawPlaceholder(c.rel);setPhase(app.state.mode==='vinyl'?'ready':'empty');app.foley('pickrec');return true;};
   V.returnAll=async()=>{if(B.g||B.returning)return false;if(B.phase==='ready'||(B.phase==='empty'&&app.carry&&app.carry.kind==='vinyl'))return V.returnCarried();
     if(!['sleeved','loose','parked'].includes(B.phase))return false;B.returning=true;
     try{if(B.phase==='parked'){if(B.arm.state!=='rest')await park();B.motor.on=false;sync();while(B.motor.speed>.25)await app.anim(.1,()=>{});await toRest();}
@@ -251,7 +251,7 @@ export function initVinyl(app){
     else if(h.ctl==='disc'){if(B.phase==='parked'){if(!canLift())return;}else if(B.phase!=='loose')return;
       const p=planeHit(e.clientX,e.clientY,CARRY_Y);if(!p)return;const from=B.phase==='parked'?'platter':'rest';
       if(from==='platter'){root.attach(B.rec.group);B.rec.group.rotation.set(0,B.rec.group.rotation.y,0);B.onPlatter=false;app.playback.vinylClear();}
-      const o=B.rec.group.position.clone();B.g={type:'disc',from,o,gx:o.x-p.x,gz:o.z-p.z,lift:0,engaged:from==='platter',mag:from==='platter'?1:0,ix:o.x,iz:o.z,id:e.pointerId};ring.visible=true;app.beginGesture(e);app.foley('pull');panel();}
+      const o=B.rec.group.position.clone();B.g={type:'disc',from,o,gx:o.x-p.x,gz:o.z-p.z,lift:0,engaged:from==='platter',mag:from==='platter'?1:0,ix:o.x,iz:o.z,id:e.pointerId};ring.visible=true;app.beginGesture(e);app.foley('pickrec');panel();}
     else if(h.ctl==='pitch'){B.g={type:'pitch',id:e.pointerId};app.beginGesture(e,true);V.pointerMove(e);}
   };
   V.pointerMove=e=>{const G=B.g;if(!G){if(!down)V.hover(e.clientX,e.clientY);return;}

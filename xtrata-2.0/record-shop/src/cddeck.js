@@ -71,7 +71,7 @@ export function initDeck(app){
     if(K.load||K.tray==='opening'||K.tray==='closing'){app.toast('The tray is moving.');return false;}
     if(K.tray!=='open'){app.toast('The tray is closed — press Eject to open it.');return false;}
     if(K.disc){if(app.carry){app.toast('Your hands are full.');return false;}
-      app.setCarry({kind:'cd',rel:K.disc,slot:K.slot});app.cd={state:'carried',rel:K.disc,slot:K.slot};if(app.playback.s.source==='cd-deck')app.playback.stop();K.disc=null;K.slot=null;disc.visible=false;app.foley('pull');vfd();panel();return true;}
+      app.setCarry({kind:'cd',rel:K.disc,slot:K.slot});app.cd={state:'carried',rel:K.disc,slot:K.slot};if(app.playback.s.source==='cd-deck')app.playback.stop();K.disc=null;K.slot=null;disc.visible=false;app.foley('pickcd');vfd();panel();return true;}
     if(!app.carry||app.carry.kind!=='cd'){app.toast(app.carry?'That is a record sleeve — the turntable is at the vinyl bench.':'No disc in hand. Open a jewel case and take its CD first.');return false;}
     const c=app.carry;if(discMat)discMat.dispose();discMat=new THREE.MeshStandardMaterial({map:art.disc(c.rel),roughness:.22,metalness:.55,side:THREE.DoubleSide});disc.material=flying.material=discMat;
     const w=app.inspector.carryWorld();const from=d.worldToLocal(w.p.clone());const to=new THREE.Vector3();disc.getWorldPosition(to);d.worldToLocal(to);
