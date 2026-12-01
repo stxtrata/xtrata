@@ -74,7 +74,7 @@ export function initRadio(app){
       if(nx)C.cue(nx.t.id,nx.t.seconds).catch(()=>{});
     }catch(e){R.fails++;if(R.fails>=4){R.state='off-air';retry=45;app.emit('radio');}}
     busy=false;}
-  R.toggle=()=>{if(!R.available){app.toast('The shop radio needs a connection to xtrata.xyz.');return;}R.on=!R.on;app.audioInit();
+  R.toggle=()=>{if(!R.available){app.toast('The shop radio needs a connection to xtrata.xyz.');return;}R.on=!R.on;app.audioInit();app.foley('switch');
     if(!R.on){if(ctx&&master)ramp(master,0,.5);for(const d of decks)setTimeout(()=>{if(!R.on)d.stop();},600);R.state='idle';}else{if(cur)cur.resume().catch(()=>{});started=true;}
     app.toast(R.on?'Shop radio on — playing through the four ceiling speakers.':'Shop radio off.');app.emit('radio');};
   R.start=()=>{started=true;};

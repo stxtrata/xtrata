@@ -1,4 +1,5 @@
 import {clamp} from './util.js';
+import {decodeFoley,playFoley} from '../../src/lib/sounds/foley-samples.js';
 // One authoritative playback state shared by case tiles, CD deck, turntable, monitors and the mini-player.
 export function initPlayback(app){
   const s={rel:null,idx:0,elapsed:0,playing:false,source:null,rate:1,preview:0};
@@ -50,14 +51,18 @@ export function initPlayback(app){
   P.vinylClear=()=>{if(s.source==='vinyl'){if(s.playing){s.playing=false;call('pause');}s.rel=null;s.source=null;s.elapsed=0;s.idx=0;emit();}};
 
   // ---- Web Audio foley (synthesised, starts only after a user gesture) ----
-  let ac=null,noise=null,surf=null,surfGain=null;
+  let ac=null,noise=null,surf=null,surfGain=null;const samples={};P.foleySamples=()=>Object.keys(samples).sort();
+  // recorded foley (src/lib/sounds/foley-samples.js, CC0): picking up a CD case or a record sleeve, and the radio switch
+  const SAMPLE={pickcd:['cdCase',.22],pickrec:['recordSleeve',.32],switch:['radioSwitch',.3]};
   P.ctx=()=>ac;
   app.audioInit=()=>{if(app.chain&&app.chain.unlock)app.chain.unlock();if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return;}try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();
-    noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}catch(e){ac=null;}};
+    noise=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    for(const [k,[name]] of Object.entries(SAMPLE))decodeFoley(ac,name).then(b=>{samples[k]=b;}).catch(()=>{});}catch(e){ac=null;}};
   function burst(dur,freq,q,gain,type='bandpass',f2){const n=ac.createBufferSource();n.buffer=noise;const f=ac.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q;if(f2)f.frequency.linearRampToValueAtTime(f2,ac.currentTime+dur);
     const g=ac.createGain();g.gain.setValueAtTime(gain,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0005,ac.currentTime+dur);n.connect(f).connect(g).connect(ac.destination);n.start(ac.currentTime,Math.random());n.stop(ac.currentTime+dur+.02);}
   function tone(dur,f0,f1,gain,type='sine'){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f1,ac.currentTime+dur);const g=ac.createGain();g.gain.setValueAtTime(gain,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0005,ac.currentTime+dur);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+dur+.02);}
   app.foley=name=>{P.lastFoley=name;if(!ac||ac.state!=='running')return;try{
+    if(SAMPLE[name]){if(samples[name])playFoley(ac,samples[name],SAMPLE[name][1]);else if(name!=='switch')app.foley('click');return;}  // still decoding: a plain click
     if(name==='click')burst(.035,2600,2,.16);else if(name==='slide')burst(.34,900,.7,.07,'bandpass',2400);else if(name==='pull'){burst(.16,1400,.8,.09);tone(.09,110,60,.12);}
     else if(name==='thud')tone(.13,85,42,.26);else if(name==='tray'){tone(.6,95,120,.03,'sawtooth');burst(.03,1800,2,.08);}
     else if(name==='needle'){tone(.09,140,50,.2);burst(.3,5200,.6,.05,'highpass');}}catch(e){}};

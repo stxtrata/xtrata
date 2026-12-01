@@ -130,7 +130,7 @@ export function initStock(app){
     s.out=true;s.hoverT=0;ST.hovering.delete(s);place(s,0,true);
     const model=app.inspector.makeCase(s.rel,s);scene.add(model.group);
     ST.active={slot:s,model,p:s.hover,dir:1,faceYaw:ST.faceYawFor(s),opts};s.hover=0;
-    app.setBusy('extract');app.foley('pull');poseModel();return true;
+    app.setBusy('extract');app.foley('pickcd');poseModel();return true;
   };
   function poseModel(){const a=ST.active;stockPose(a.slot,a.p,a.faceYaw,P);a.model.group.position.set(P.x,P.y,P.z);a.model.group.rotation.set(0,P.rotY,0);}
   ST.cancelExtract=()=>{if(ST.active&&ST.active.dir>0){ST.active.dir=-1;return true;}return false;};

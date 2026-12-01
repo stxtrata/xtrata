@@ -127,6 +127,15 @@ with the wall and the booth sits in an alcove behind it. It teaches forking, reu
 - Sound is synthesised in the browser through the shop's shared AudioContext from a positional source at the console.
   Starting the booth pauses any CD or record, and starting a CD or record stops the booth.
 
+## Sounds
+
+Most handling sounds are synthesised in `src/playback.js` (`app.foley`). Three are short recordings, embedded in
+`../src/lib/sounds/foley-samples.js` (about 45 KB, shared with the main radio) and chosen by Jim on 1 Dec 2026:
+picking up a CD case or a disc (`pickcd`, Kenney UI Audio `click2`), picking up a record sleeve or a record
+(`pickrec`, Kenney RPG Audio `handleSmallLeather`), and the shop radio switch (`switch`, Kenney UI Audio `switch28`).
+All Kenney sounds are CC0 (public domain; credit optional). The main radio (`src/home/radio.js`) uses the same switch
+for on and off instead of its old static sweep.
+
 ## Shop radio
 
 Quiet background (`radioVolume` defaults to 0.09) through four ceiling speakers in the corners. Each speaker is only

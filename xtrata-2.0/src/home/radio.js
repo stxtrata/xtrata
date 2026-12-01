@@ -1,10 +1,11 @@
 import { attachAudibleStart } from '../lib/radio/audible-start.js';
+import { decodeFoley, playFoley } from '../lib/sounds/foley-samples.js';
 import { attachAudibleListen } from '../lib/radio/audible-listen';
 import { createLikeTracker } from '../lib/radio/like-tracker';
 import {EXPLICIT_SONGS,radioArtist,radioTitle} from '../lib/radio/artist-credits.mjs';
 import { audioMime, hiddenTrackRange, linkedAudioId, linkedImageId, webmAudioOnly, HIDDEN_TRAILER_BYTES, MEDIA_HEAD_BYTES } from '../lib/radio/song-sources.mjs';
 // Xtrata Radio — a little embedded radio station for the homepage soundtrack.
-// Toggling on makes a radio-tuning noise (WebAudio, no assets) and then plays a
+// Toggling on plays a recorded switch click (src/lib/sounds/foley-samples.js) and then plays a
 // random rotation of inscribed songs. Tracks are ordinary inscriptions: raw
 // audio ones play directly from /inscription/<id>; HTML player inscriptions
 // (the Opus players) are fetched and their embedded data:audio source is
@@ -374,33 +375,33 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
     noise.stop(at + 0.17);
   };
 
-  // kind: 'on' (full power-up sweep), 'between' (quick squelch retune), 'off'.
+  // On and off are a recorded switch (Kenney UI Audio switch28, CC0; src/lib/sounds/foley-samples.js), chosen by Jim
+  // on 1 Dec 2026 in place of the static sweep and whistle. 'between' keeps the synthesised retune (not used at present).
+  let switchSample = null;
+  const playSwitch = (context) => {
+    const level = 0.5;
+    if (switchSample) { playFoley(context, switchSample, level); return; }
+    decodeFoley(context, 'radioSwitch').then((buffer) => { switchSample = buffer; playFoley(context, buffer, level); })
+      .catch(() => { const master = context.createGain(); master.gain.value = MASTER_LEVEL; master.connect(context.destination); playClick(context, master, context.currentTime, 1); });
+  };
+
+  // kind: 'on' / 'off' (the switch), 'between' (quick squelch retune).
   const playTuning = (direction = 1, kind = 'on') => {
     const context = getContext();
     if (!context) return 0;
+    if (kind === 'on' || kind === 'off') { playSwitch(context); return kind === 'on' ? 0.2 : 0.15; }
     const master = context.createGain();
     master.gain.value = MASTER_LEVEL;
     master.connect(context.destination);
     const now = context.currentTime;
 
-    if (kind === 'off') {
-      playClick(context, master, now, 1);
-      playStaticSweep(context, master, now + 0.02, 0.38, 2800, 300, 0.22);
-      playHeterodyne(context, master, now + 0.02, 0.3, -1);
-      return 0.42;
-    }
     if (kind === 'between') {
       playStaticSweep(context, master, now, 0.4, 700, 2600, 0.3);
       playHeterodyne(context, master, now + 0.05, 0.28, 1);
       playSquelchTail(context, master, now + 0.32);
       return 0.5;
     }
-    // full power-on: clack → warm static sweep with whistle → squelch lock
-    playClick(context, master, now, 1);
-    playStaticSweep(context, master, now + 0.06, 0.85, 350, 3200, 0.34);
-    playHeterodyne(context, master, now + 0.18, 0.5, direction);
-    playSquelchTail(context, master, now + 0.82);
-    return 1.0;
+    return 0;
   };
 
   // --- track resolution ---------------------------------------------------
