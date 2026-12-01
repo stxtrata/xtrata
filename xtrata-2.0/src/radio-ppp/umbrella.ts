@@ -391,6 +391,9 @@ export function createUmbrella(deps: UmbrellaDeps) {
     }
     out.push(list);
     out.push(el('p', `${v.members.length} of ${LISTENER_MAX_WALLETS} wallets joined. Album wallets are part of your player already and never count.`, 'ppp-mute'));
+    out.push(el('p', v.primary?.source === 'chosen'
+      ? `Your plays, likes and awards are credited to ${deps.who(v.primary.wallet)}, your main name. Returns still go only to ${v.linked ? deps.who(v.linked) : 'where the money came from'}.`
+      : 'Choose a main name and your plays, likes and awards are credited to it. Returns never move: they still go only to your linked wallet.', 'ppp-mute'));
 
     if (v.members.length < LISTENER_MAX_WALLETS) {
       const add = button('＋ Add a wallet', () => startWalk(), 'primary ppp-umbrella-add');
@@ -473,6 +476,8 @@ export function createUmbrella(deps: UmbrellaDeps) {
 
   return {
     body, summary, songsByWallet, readSongs, mainWallet: () => view?.primary?.wallet,
+    /** The main name the player CHOSE (stage 2: plays, likes and awards are credited to it), or undefined. */
+    chosenMain: (): string | undefined => { const root = deps.player().root; return root && view?.listener === root && view.primary?.source === 'chosen' ? view.primary.wallet : undefined; },
     /** The player's other wallets (linked, then joined, hidden ones included), or null while not read yet. */
     otherWallets: (): string[] | null => {
       const root = deps.player().root;

@@ -160,3 +160,30 @@ describe('wallets under one player', () => {
     expect((await post({ request: { action: 'join' } })).status).toBe(400);
   });
 });
+
+describe('stage 2: credit goes to the chosen main name', () => {
+  it('a player that chose a main name is credited to it, album wallets too; until then, its linked wallet', async () => {
+    const { mainsFor, ensureSlotTable } = await import('../../lib/radio-listening-wallet');
+    const { listenersCrediting } = await import('../../lib/radio-listener');
+    link(P, LINKED);
+    await ensureSlotTable(env);
+    const album = addr(key());
+    db.prepare('INSERT INTO radio_listening_slots(address, root, slot, issued, root_signature, slot_signature, created_at) VALUES(?,?,?,?,?,?,?)').run(album, addr(P), 1, now, 'x', 'y', now);
+    expect(await mainsFor(env, [addr(P), album])).toEqual([{ listening: addr(P), main: addr(LINKED) }, { listening: album, main: addr(LINKED) }]);
+    await post(signed('join', P, A)); later(7 * DAY);
+    await post(signed('primary', P, A));
+    expect(await mainsFor(env, [addr(P), album])).toEqual([{ listening: addr(P), main: addr(A) }, { listening: album, main: addr(A) }]);
+    expect(await listenersCrediting(env, addr(A))).toEqual([addr(P)]);
+    // The main name leaving: credit goes back to the linked wallet.
+    later(1000); await post(signed('leave', P, A, { wallet: true }));
+    expect((await mainsFor(env, [addr(P)]))[0].main).toBe(addr(LINKED));
+    expect(await listenersCrediting(env, addr(A))).toEqual([]);
+  });
+  it('a player with no linked wallet is credited to its chosen main name', async () => {
+    const { mainsFor } = await import('../../lib/radio-listening-wallet');
+    expect(await mainsFor(env, [addr(Q)])).toEqual([]);
+    await post(signed('join', Q, B)); later(7 * DAY);
+    await post(signed('primary', Q, B));
+    expect(await mainsFor(env, [addr(Q)])).toEqual([{ listening: addr(Q), main: addr(B) }]);
+  });
+});

@@ -1595,7 +1595,13 @@ function start(root: HTMLElement) {
     if (!s.linked) listeningRow();
     // Which main wallet this listening wallet serves: its likes and paid plays count for that wallet.
     if (s.listening && s.step !== 'intro') {
-      if (s.linked) {
+      // A main name chosen under "Your wallets" takes the credit (stage 2); returns still go only to the linked wallet.
+      const chosen = (() => { try { return umbrella.chosenMain(); } catch { return undefined; } })();
+      if (s.linked && chosen && chosen !== s.linked) {
+        rows.push(...fact('Credited to', `${who(chosen)} · plays, likes and awards (your main name)`, 'ppp-ok'));
+        rows.push(...fact('Returns go to', `${who(s.linked)} · your linked wallet`, s.linked === s.main || s.solo ? 'ppp-ok' : 'ppp-warn'));
+        listeningRow();
+      } else if (s.linked) {
         rows.push(...fact('Credited to', `${who(s.linked)} · plays, likes and returns`, s.linked === s.main || s.solo ? 'ppp-ok' : 'ppp-warn'));
         listeningRow();
       } else if (s.solo) {
