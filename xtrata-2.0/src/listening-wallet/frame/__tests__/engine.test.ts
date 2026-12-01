@@ -15,7 +15,7 @@ import { MIN_LIKE_INTERVAL_MS, MIN_PLAY_INTERVAL_MS, TARGET } from '../../../lib
 import { AWARDS_CONTRACT, LIKES_CONTRACT } from '../../../lib/listening-wallet/tx';
 import { buildRecord } from '../../../lib/music-awards/record';
 import { verifyGiveSignature, verifyShelfSignature } from '../../../lib/music-releases/release';
-import { contentHash, termsDigest, verifyContentSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
+import { contentHash, HUMAN_DEFINITIONS, termsDigest, verifyContentSignature, verifyHumanSignature, verifyShopNoteSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
 import { assertNoSecrets } from '../../../lib/wallet/passkey/bridge/protocol';
 import { validateSaved } from '../../../radio-test-wallet/chain';
 
@@ -66,7 +66,7 @@ const play = (balance = '500000', nonce = '0') => ({ core: 3, song: 1234, receip
 describe('listening wallet engine (wallet origin)', () => {
   it('creates a wallet only after two matching PRF results and stores no secrets', async () => {
     const s = setup();
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords'] });
     const r = await s.h['listening.unlock']({ mode: 'create' });
     expect(r.address).toBe(ADDRESS);
     expect(s.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
@@ -89,7 +89,7 @@ describe('listening wallet engine (wallet origin)', () => {
     const other = Uint8Array.from(PRF); other[5] ^= 0xff;
     const s = setup({ outputs: [PRF, other] });
     await expect(s.h['listening.unlock']({ mode: 'create' })).rejects.toThrow(/stable/);
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords'] });
     // No wallet, and no half-made passkey kept either: an unstable passkey is dropped, not picked up again.
     const kept = JSON.parse(s.map.get('xtrata.listening-wallet.v1') ?? '{"wallets":[]}');
     expect(kept.wallets).toEqual([]);
@@ -1205,6 +1205,54 @@ describe('giving a copy on (signGive)', () => {
     const closed = await opened({ cancel: ['give'] });
     await expect(closed.h['listening.signGive']({ release: '0123456789abcdef', to: TO })).rejects.toBeInstanceOf(CancelledError);
     await expect(setup().h['listening.signGive']({ release: '0123456789abcdef', to: TO })).rejects.toThrow(/Unlock/);
+  });
+});
+
+describe('words on the record and "human made" (signEdition, signEditionStatement)', () => {
+  const prepared = { artist: ADDRESS, title: 'Astro Blaster', format: 'vinyl', tracks: [6344], cover: 3648, explicit: [], size: 3, notes: { genre: 'Chiptune', liner: 'One winter.' },
+    songNotes: [{ id: 6344, note: 'The first one.' }], humanMade: 'v1', editionNo: 1, kind: 'single', art: [] };
+  const terms = { price: '0', status: 'on-sale', inShop: true };
+
+  it('prints the words and the declaration into what it signs, and says so in the panel', async () => {
+    const s = setup();
+    await s.h['listening.unlock']({ mode: 'create' });
+    const r = await s.h['listening.signEdition']({ mode: 'create', content: prepared, terms });
+    const c = r.content as EditionContent;
+    expect(c).toMatchObject({ notes: { liner: 'One winter.' }, songNotes: [{ id: 6344, note: 'The first one.' }], humanMade: 'v1' });
+    expect(verifyContentSignature(c, r.signature)).toBe(true);
+    const lines = s.panels.at(-1)!.lines.join(' ');
+    expect(lines).toContain('Printed in it: liner notes and 1 song note.');
+    expect(lines).toContain(`You declare this music human made. ${HUMAN_DEFINITIONS.v1}`);
+  });
+
+  it('declares an edition pressed without it human made, once the full definition is shown; never one pressed with it', async () => {
+    const s = setup();
+    await s.h['listening.unlock']({ mode: 'create' });
+    const plain = await s.h['listening.signEdition']({ mode: 'create', content: { ...prepared, humanMade: undefined, songNotes: undefined, notes: {} }, terms });
+    s.tick(60 * 60_000);
+    const h = await s.h['listening.signEditionStatement']({ kind: 'human', content: plain.content });
+    expect(h.request).toEqual({ artist: ADDRESS, edition: contentHash(plain.content as EditionContent), version: 'v1', issued: s.now() });
+    expect(verifyHumanSignature(h.request as never, h.signature)).toBe(true);
+    expect(s.panels.at(-1)).toMatchObject({ kind: 'edition', title: 'Declare it human made', confirmLabel: 'Declare human made' });
+    expect(s.panels.at(-1)!.lines.join(' ')).toMatch(/never be taken back/);
+    const pressed = await s.h['listening.signEdition']({ mode: 'create', content: { ...prepared, title: 'Other' }, terms });
+    await expect(s.h['listening.signEditionStatement']({ kind: 'human', content: pressed.content })).rejects.toThrow(/pressed human made already/);
+    await expect(s.h['listening.signEditionStatement']({ kind: 'human', content: { ...(plain.content as object), artist: MAIN } })).rejects.toThrow(/different player/);
+  });
+
+  it('signs a shop note (or its removal) for its own edition, showing the note first', async () => {
+    const s = setup();
+    await s.h['listening.unlock']({ mode: 'create' });
+    const made = await s.h['listening.signEdition']({ mode: 'create', content: prepared, terms });
+    const n = await s.h['listening.signEditionStatement']({ kind: 'note', content: made.content, note: ' Two left! ' });
+    expect(n.request).toMatchObject({ artist: ADDRESS, note: 'Two left!', issued: s.now() });
+    expect(verifyShopNoteSignature(n.request as never, n.signature)).toBe(true);
+    expect(s.panels.at(-1)!.lines[0]).toContain('“Two left!”');
+    const gone = await s.h['listening.signEditionStatement']({ kind: 'note', content: made.content, note: '' });
+    expect(gone.request).toMatchObject({ note: '' });
+    expect(s.panels.at(-1)!.title).toBe('Take the shop note away');
+    await expect(s.h['listening.signEditionStatement']({ kind: 'other', content: made.content } as never)).rejects.toThrow(/Unknown edition request/);
+    assertNoSecrets(n);
   });
 });
 

@@ -1270,6 +1270,21 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   .shp-genre{align-self:flex-start;margin:6px 0 0;padding:3px 10px;border-radius:999px;background:#1f2530;font-size:12px;font-weight:600;color:#a9b2bf}
   .shp-words h4{margin:10px 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#a9b2bf}
   .shp-words p{margin:0 0 8px;font-size:15px;line-height:1.5;white-space:pre-line}
+  .shp-hm{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:40px;padding:0 12px;border:1px solid #2c3341;border-radius:999px;font-size:14px;color:#f2efe6;cursor:pointer}
+  .shp-hm input{width:18px;height:18px;accent-color:#8fe0f2}
+  .shp-human{margin:4px 0 0;padding:8px 12px;border-radius:12px;background:#16241d;color:#bff0d2}
+  .shp-human summary{cursor:pointer;font-size:14px;font-weight:700}.shp-human p{margin:6px 0 0;font-size:13.5px;line-height:1.45;color:#a9c9b6}
+  .shp-note{padding:10px 12px;border-left:3px solid #8fe0f2;border-radius:0 10px 10px 0;background:#141a22}
+  .shp-hint{margin:6px 0 0;font-size:13px;color:#a9b2bf}
+  .rk-fc-mark{font-size:11.5px;font-weight:700;color:#7be0a4}
+  .rk-words{width:100%;max-width:560px;padding:14px 16px;border-radius:16px;background:#f4efe3;color:#1c1a16;text-align:left;font-family:Georgia,'Times New Roman',serif}
+  .rk-words-h{margin:0 0 8px;font:600 12px system-ui,-apple-system,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#6d6656}
+  .rk-liner{margin:0 0 10px;font-size:15.5px;line-height:1.55;white-space:pre-line}
+  .rk-snotes{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .rk-snotes b{display:block;font:700 13px system-ui,-apple-system,sans-serif}.rk-snotes p{margin:2px 0 0;font-size:14.5px;line-height:1.5;white-space:pre-line}
+  .rk-snotes li.is-now b{color:#0a7d8c}
+  .mst-human{color:#7be0a4;font-weight:600}
+  .mst-note{margin:6px 0 0;font-size:13.5px;color:#a9b2bf;white-space:pre-line}
   .tabs button[hidden]{display:none}
   .masters{color:#f2efe6}
   .mst-lead{margin:0 0 6px;font-size:15px;line-height:1.5;color:#a9b2bf}
@@ -2050,7 +2065,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=0bf32bfaf322');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=0de3881099bf');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

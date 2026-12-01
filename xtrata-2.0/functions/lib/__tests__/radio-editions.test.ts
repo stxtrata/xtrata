@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { getAddressFromPrivateKey, makeRandomPrivKey, privateKeyToString, TransactionVersion } from '@stacks/transactions';
-import { createEdition, giveCopy, imagesHeld, orderPaid, prepareEdition, releaseView, RESERVE_MS, setTerms, shelfAct, shopEditions, type ReleaseEnv } from '../radio-releases';
+import { createEdition, declareHuman, giveCopy, imagesHeld, setShopNote, orderPaid, prepareEdition, releaseView, RESERVE_MS, setTerms, shelfAct, shopEditions, type ReleaseEnv } from '../radio-releases';
 import { ensureGiftTables, shelfFor, type ChainTransfer, type GiftChain, type GiftDeps, type SplitPayment } from '../radio-gifts';
-import { contentHash, signDigest, termsDigest, type EditionContent, type EditionDraft, type TermsRequest } from '../../../src/lib/music-releases/edition';
+import { contentHash, HUMAN_DEFINITIONS, humanDigest, shopNoteDigest, signDigest, termsDigest, type EditionContent, type EditionDraft, type HumanRequest, type ShopNoteRequest, type TermsRequest } from '../../../src/lib/music-releases/edition';
 import { orderMemo, playsMemo, SEND_MANY, signGiveRequest, signShelfRequest, type ShelfAction } from '../../../src/lib/music-releases/release';
 import { slotHash } from '../../../src/lib/listening-wallet/slots';
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
@@ -482,5 +482,56 @@ describe('giving a copy to another player (claude/player-migration-plan.md)', ()
     await old.ask('add', v.id);
     s.db.sql.prepare('UPDATE radio_release_orders SET plays=1000, plays_to=? WHERE player=?').run(addr(key()), old.player);
     await expect(old.give(v.id, s.listener().player)).rejects.toThrow('album wallet');
+  });
+});
+
+describe('words on the record, and "human made" (claude/radio-shop-tab-plan.md, stage 2)', () => {
+  it('liner notes, song notes and "human made" are printed into the edition and come back with it', async () => {
+    const s = await setup();
+    const v = await s.make({ notes: { genre: 'Chiptune', liner: 'Made in one winter.\n\nThank you.' }, songNotes: [{ id: 6344, note: 'The first one.' }], humanMade: 'v1' });
+    expect(v.edition!.content).toMatchObject({ notes: { liner: 'Made in one winter.\n\nThank you.' }, songNotes: [{ id: 6344, note: 'The first one.' }], humanMade: 'v1' });
+    expect(v.edition!.human).toEqual({ how: 'pressed', version: 'v1', definition: HUMAN_DEFINITIONS.v1 });
+    expect(v.edition!.contentHash).toBe(contentHash(v.edition!.content));
+    // pressed human made: it cannot be declared again
+    const h: HumanRequest = { artist: s.artist, edition: v.edition!.contentHash, version: 'v1', issued: s.now() };
+    await expect(declareHuman(s.env, { request: h, signature: signDigest(humanDigest(h), s.artistKey) }, s.now())).rejects.toThrow('already declared');
+  });
+
+  it('an edition pressed without it can be declared human made later: once, by its artist, for good', async () => {
+    const s = await setup();
+    const v = await s.make();
+    expect(v.edition!.human).toBeUndefined();
+    const h: HumanRequest = { artist: s.artist, edition: v.edition!.contentHash, version: 'v1', issued: s.now() };
+    const other = key();
+    await expect(declareHuman(s.env, { request: { ...h, artist: addr(other) }, signature: signDigest(humanDigest({ ...h, artist: addr(other) }), other) }, s.now())).rejects.toMatchObject({ status: 403 });
+    await expect(declareHuman(s.env, { request: h, signature: signDigest(humanDigest(h), other) }, s.now())).rejects.toMatchObject({ status: 403 });
+    s.tick(5000);
+    const done = await declareHuman(s.env, { request: h, signature: signDigest(humanDigest(h), s.artistKey) }, s.now());
+    expect(done.edition!.human).toMatchObject({ how: 'declared', version: 'v1', at: s.now(), issued: h.issued, definition: HUMAN_DEFINITIONS.v1 });
+    // the content itself is untouched: its fingerprint is the same
+    expect(done.edition!.contentHash).toBe(v.edition!.contentHash);
+    s.tick(1000);
+    const again = { ...h, issued: s.now() };
+    await expect(declareHuman(s.env, { request: again, signature: signDigest(humanDigest(again), s.artistKey) }, s.now())).rejects.toThrow('already declared');
+  });
+
+  it('the shop note: its artist sets it, a newer one replaces it, an older one is refused, an empty one takes it away', async () => {
+    const s = await setup();
+    const v = await s.make();
+    const note = (text: string, at = s.now()): { request: ShopNoteRequest; signature: string } => {
+      const request: ShopNoteRequest = { artist: s.artist, edition: v.edition!.contentHash, note: text, issued: at };
+      return { request, signature: signDigest(shopNoteDigest(request), s.artistKey) };
+    };
+    const first = note('Pressed this morning.');
+    s.tick(1000);
+    expect((await setShopNote(s.env, first, s.now())).edition!.shopNote).toMatchObject({ text: 'Pressed this morning.', issued: first.request.issued });
+    const second = note('Two left!');
+    expect((await setShopNote(s.env, second, s.now())).edition!.shopNote?.text).toBe('Two left!');
+    await expect(setShopNote(s.env, first, s.now())).rejects.toThrow('A newer note');
+    s.tick(1000);
+    expect((await setShopNote(s.env, note(''), s.now())).edition!.shopNote).toBeUndefined();
+    const other = key();
+    const theirs: ShopNoteRequest = { artist: addr(other), edition: v.edition!.contentHash, note: 'Mine now', issued: s.now() };
+    await expect(setShopNote(s.env, { request: theirs, signature: signDigest(shopNoteDigest(theirs), other) }, s.now())).rejects.toMatchObject({ status: 403 });
   });
 });

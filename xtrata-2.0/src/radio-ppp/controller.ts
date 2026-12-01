@@ -16,7 +16,7 @@ import {
   type BalanceState, type ReturnMode
 } from '../lib/listening-wallet/policy';
 import { AWARDS_CONTRACT, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
-import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
+import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
 import type { BindSlotResult, MoveResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
 import type { Entry } from '../radio-test-wallet/model';
 
@@ -1420,11 +1420,26 @@ export function createPppController(deps: PppDeps) {
       if (status?.state !== 'unlocked') throw new Error('Unlock your player first (under You), then try again.');
       if (walletLacks('edition')) throw new Error('The listening wallet box needs an update before it can sign editions. Try again shortly.');
       if (terms.plays && terms.plays !== '0' && walletLacks('playsIncluded')) throw new Error('The listening wallet box needs an update before it can include plays. Try again shortly.');
+      // An older box would leave liner notes, song notes or "human made" out of what it signs: never let it.
+      const c = (content ?? {}) as { notes?: { liner?: string }; songNotes?: unknown[]; humanMade?: string };
+      if ((c.notes?.liner || c.songNotes?.length || c.humanMade) && walletLacks('editionWords')) throw new Error('The listening wallet box needs an update before it can print words or “human made” into an edition. Try again shortly.');
       if (busy) throw new Error('Your player is busy. Try again in a moment.');
       busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
       try {
         const b = await ensureBridge();
         return await b.request<SignEditionResult>('listening.signEdition', { mode, content, terms } satisfies SignEditionParams);
+      } finally { busy = null; deps.changed(); }
+    },
+
+    /** A statement about an edition this player made: "human made" (once, for good) or its shop note. Shown in the box first. */
+    signEditionStatement: async (kind: SignEditionStatementParams['kind'], content: unknown, note?: string): Promise<SignEditionStatementResult> => {
+      if (status?.state !== 'unlocked') throw new Error('Unlock your player first (under You), then try again.');
+      if (walletLacks('editionWords')) throw new Error('The listening wallet box needs an update before it can sign this. Try again shortly.');
+      if (busy) throw new Error('Your player is busy. Try again in a moment.');
+      busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
+      try {
+        const b = await ensureBridge();
+        return await b.request<SignEditionStatementResult>('listening.signEditionStatement', { kind, content, ...(note !== undefined ? { note } : {}) } satisfies SignEditionStatementParams);
       } finally { busy = null; deps.changed(); }
     },
 

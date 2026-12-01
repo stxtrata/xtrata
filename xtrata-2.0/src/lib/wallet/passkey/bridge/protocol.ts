@@ -55,6 +55,8 @@ export type WalletMethod =
   | 'listening.signGive'
   /** Sign an edition (its fixed content and first sale terms) or new sale terms, shown and confirmed inside the frame; moves nothing. */
   | 'listening.signEdition'
+  /** Sign a statement about an edition this player made: "human made" (once, for good) or its shop note; shown first, moves nothing. */
+  | 'listening.signEditionStatement'
   /** Show the listener their backup words inside the frame; the page learns only that it was done. */
   | 'listening.backup'
   /** The second passkey check a `quick` starter player skipped; nothing is signed. */
@@ -114,6 +116,7 @@ export const WALLET_METHODS: readonly WalletMethod[] = [
   'listening.signShelf',
   'listening.signGive',
   'listening.signEdition',
+  'listening.signEditionStatement',
   'listening.approveSession',
   'listening.signPlay',
   'listening.signLike',

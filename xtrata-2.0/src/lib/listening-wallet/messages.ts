@@ -62,6 +62,8 @@ export interface StatusResult {
  * `award` (listening.signAward: claim a Music Hero record from the one award contract the box knows),
  * `sendRecord` (listening.signSendRecord: send an inscription the player holds to an address confirmed in the box),
  * `shelf` (listening.signShelf: sign a request about the albums this player keeps; no panel, moves nothing),
+ * `editionWords` (signEdition prints liner notes, song notes and a "human made" declaration into an edition, and
+ *   listening.signEditionStatement signs a later "human made" declaration or a shop note; claude/radio-shop-tab-plan.md),
  * `give` (listening.signGive: give this player's copy of an edition to another player, recipient confirmed in a panel; moves no money),
  * `edition` (listening.signEdition: sign an edition or its sale terms, shown in a panel; moves nothing),
  * `playsIncluded` (signEdition also signs a plays share: part of each copy's price that funds the buyer's plays),
@@ -70,7 +72,7 @@ export interface StatusResult {
  * `likeFee` (listening.signLike accepts the 0.0003 STX like fee; a box without it signs likes at 0.0002 only),
  * `phrase` (new players have a 24-word backup phrase that opens in other Stacks wallets; listening.backup shows it in the box).
  */
-export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give'] as const;
+export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords'] as const;
 
 /** `listening.status`: the connected main wallet, if any, so the box answers for that address's listening wallet. */
 export interface StatusParams {
@@ -271,6 +273,13 @@ export interface SignEditionResult {
  */
 export interface SignGiveParams { release: string; to: string; title?: string; copy?: number }
 export interface SignGiveResult { request: { release: string; from: string; to: string; issued: number }; signature: string }
+/**
+ * `listening.signEditionStatement`: a statement about an edition this player made, after pressing. `human`: declare its
+ * music human made (once, for good). `note`: its shop note ("" takes it away). `content` is the edition's content, passed
+ * whole so the box itself works out which edition it is about. A signature, shown first: moves nothing.
+ */
+export interface SignEditionStatementParams { kind: 'human' | 'note'; content: unknown; note?: string }
+export interface SignEditionStatementResult { request: { artist: string; edition: string; issued: number; version?: string; note?: string }; signature: string }
 export interface SignShelfResult { request: { action: string; release: string; player: string; issued: number }; signature: string }
 
 export interface MoveResult extends SignedResult {

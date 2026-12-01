@@ -1,6 +1,6 @@
 import { GiftError, hiroGiftChain, type GiftDeps } from '../../lib/radio-gifts';
 import { checkSongsNow } from '../../lib/radio-metadata';
-import { createEdition, createRelease, giveCopy, hiroHeld, imagesHeld, orderPaid, orderStatus, prepareEdition, releasesBy, releasesConfig, releasesEnabled, releaseView, setPrice, setTerms, shelfAct, shopEditions, songsHeld, type ReleaseEnv } from '../../lib/radio-releases';
+import { createEdition, createRelease, declareHuman, giveCopy, setShopNote, hiroHeld, imagesHeld, orderPaid, orderStatus, prepareEdition, releasesBy, releasesConfig, releasesEnabled, releaseView, setPrice, setTerms, shelfAct, shopEditions, songsHeld, type ReleaseEnv } from '../../lib/radio-releases';
 
 /**
  * Artists release their own music (functions/lib/radio-releases.ts, docs/music/ARTIST-RELEASES.md). Off unless
@@ -42,17 +42,19 @@ export async function onRequest({ request, env, params }: Ctx) {
       if (action === 'images') return reply(await imagesHeld(env, url.searchParams.get('wallet'), hiroHeld(env)));
       return reply(await songsHeld(env, url.searchParams.get('wallet'), hiroHeld(env)));
     }
-    if (['create', 'shelf', 'give', 'price', 'paid', 'edition/prepare', 'edition/create', 'edition/terms'].includes(action)) {
+    if (['create', 'shelf', 'give', 'price', 'paid', 'edition/prepare', 'edition/create', 'edition/terms', 'edition/human', 'edition/note'].includes(action)) {
       if (request.method !== 'POST') return reply({ error: 'POST required' }, 405);
       const origin = request.headers.get('origin');
       if (!origin || origin !== url.origin || request.headers.get('sec-fetch-site') === 'cross-site') return reply({ error: 'Same origin required' }, 403);
       const text = await request.text();
-      if (text.length > 20_000) return reply({ error: 'Too large' }, 413);
+      if (text.length > 64_000) return reply({ error: 'Too large' }, 413); // an edition's words: liner notes and a note per song
       let body: any;
       try { body = JSON.parse(text || '{}'); } catch { return reply({ error: 'Invalid JSON' }, 400); }
       if (action === 'shelf') return reply(await shelfAct(env, body ?? {}, Date.now(), hiroGiftChain(env)));
       if (action === 'give') return reply(await giveCopy(env, body ?? {}, Date.now()));
       if (action === 'edition/terms') return reply(await setTerms(env, body ?? {}, hiroGiftChain(env), Date.now()));
+      if (action === 'edition/human') return reply(await declareHuman(env, body ?? {}, Date.now()));
+      if (action === 'edition/note') return reply(await setShopNote(env, body ?? {}, Date.now()));
       if (action === 'price') return reply(await setPrice(env, body ?? {}, Date.now()));
       if (action === 'paid') return reply(await orderPaid(env, body ?? {}, hiroGiftChain(env), Date.now()));
       const deps: GiftDeps = { chain: hiroGiftChain(env), now: Date.now(), checkSongs: (ids) => checkSongsNow(env, ids) };

@@ -42,6 +42,11 @@ export interface RackAlbum {
   /** The shop's line under a cover facing out ("1 STX · 4 left"), and a badge over it ("Sold out"). */
   tag?: string;
   badge?: string;
+  /** A small mark under a cover facing out ("Human made"). */
+  mark?: string;
+  /** Words printed in the edition: liner notes, and a note per song (by song id). Shown open, under the album. */
+  liner?: string;
+  songNotes?: Record<number, string>;
 }
 export interface RackDeps {
   albums(): RackAlbum[];
@@ -262,7 +267,7 @@ export function createRack(deps: RackDeps) {
       [a.title, a.by, a.format === 'vinyl' ? 'vinyl' : 'CD', a.tag, a.badge].filter(Boolean).join(', '));
     const art = cover(a, 'rk-fc-art');
     if (a.badge) art.append(el('span', 'rk-fc-badge', a.badge));
-    b.append(art, el('b', 'rk-fc-t', a.title), ...(a.by ? [el('span', 'rk-fc-b', a.by)] : []), ...(a.tag ? [el('span', 'rk-fc-tag', a.tag)] : []));
+    b.append(art, el('b', 'rk-fc-t', a.title), ...(a.by ? [el('span', 'rk-fc-b', a.by)] : []), ...(a.tag ? [el('span', 'rk-fc-tag', a.tag)] : []), ...(a.mark ? [el('span', 'rk-fc-mark', a.mark)] : []));
     b.setAttribute('aria-haspopup', 'dialog');
     return b;
   }
@@ -407,6 +412,25 @@ export function createRack(deps: RackDeps) {
       out.push(chips);
     }
     out.push(row, el('p', 'rk-tip', 'Drag to turn it · pinch or double-tap to zoom'));
+    // Opened (the booklet) or the record out (the inner sleeve): the words printed in it, to read in full.
+    const inside = cd ? view === 'open' : view === 'out';
+    const notes = a.songs.filter((x) => a.songNotes?.[x.id]);
+    if (inside && (a.liner || notes.length)) {
+      const w = el('div', 'rk-words');
+      w.append(el('h4', 'rk-words-h', cd ? 'In the booklet' : 'On the inner sleeve'));
+      if (a.liner) for (const para of a.liner.split(/\n{2,}/)) w.append(el('p', 'rk-liner', para));
+      if (notes.length) {
+        const ol = el('ol', 'rk-snotes');
+        for (const x of notes) {
+          const li = el('li');
+          li.dataset.song = String(x.id);
+          li.append(el('b', '', `${pad2(a.songs.indexOf(x) + 1)} · ${x.title}`), el('p', '', a.songNotes![x.id]));
+          ol.append(li);
+        }
+        w.append(ol);
+      }
+      out.push(w);
+    }
     return out;
   }
 
@@ -431,7 +455,7 @@ export function createRack(deps: RackDeps) {
     const box = root.querySelector('.rk-out') as HTMLElement | null;
     if (!box) return;
     box.dataset.view = view; box.dataset.part = part;
-    box.querySelectorAll('.rk-parts, .rk-acts, .rk-tip').forEach((n) => n.remove());
+    box.querySelectorAll('.rk-parts, .rk-acts, .rk-tip, .rk-words').forEach((n) => n.remove());
     const close = box.querySelector('.rk-detail') ?? box.querySelector('.rk-close');
     for (const n of actions(a)) box.insertBefore(n, close);
     syncNow();
@@ -479,7 +503,7 @@ export function createRack(deps: RackDeps) {
   function draw(force = false) {
     const all = deps.albums();
     const out1 = pulled ? all.find((a) => a.key === pulled) : undefined;
-    const key = JSON.stringify([all.map((a) => [a.key, a.archived, a.playing, a.copy, a.format, a.tag, a.badge, !!deps.art(a)]), pulled, out1?.songs.map((x) => !!deps.songArt(x.id)), showArchived, deps.note(), deps.busy(), all.length ? '' : deps.empty?.() ?? '']);
+    const key = JSON.stringify([all.map((a) => [a.key, a.archived, a.playing, a.copy, a.format, a.tag, a.badge, a.mark, !!a.liner, a.songNotes ? Object.keys(a.songNotes).length : 0, !!deps.art(a)]), pulled, out1?.songs.map((x) => !!deps.songArt(x.id)), showArchived, deps.note(), deps.busy(), all.length ? '' : deps.empty?.() ?? '']);
     const stamp = deps.stamp?.() ?? '';
     if (!force && key === drawn) {
       // Only the deal card changed (a price, copies left, a payment under way): swap it, leave the album where it is.

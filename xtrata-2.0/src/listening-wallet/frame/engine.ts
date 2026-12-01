@@ -19,10 +19,10 @@ import {
 import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
 import { signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
-import { contentHash, editionLabel, playsFor, signDigest, termsDigest, validateContent, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
+import { contentHash, editionLabel, HUMAN_DEFINITIONS, HUMAN_NOW, humanDigest, playsFor, shopNoteDigest, signDigest, termsDigest, validateContent, validateHuman, validateShopNote, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
-  SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
+  SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
 } from '../../lib/listening-wallet/messages';
 import { LISTENING_FEATURES } from '../../lib/listening-wallet/messages';
 
@@ -957,7 +957,9 @@ export function createListeningEngine(deps: {
         lines: create ? [
           `${kinds[content.kind]} · ${content.tracks.length} ${content.tracks.length === 1 ? 'song' : 'songs'} · ${content.size.toLocaleString('en')} ${content.size === 1 ? 'copy' : 'copies'}, numbered 1 to ${content.size.toLocaleString('en')}.`,
           `Price: ${price}. ${state}. ${terms.inShop ? 'Listed in the Xtrata record shop.' : 'Not listed in the record shop.'}`,
-          'Once signed, its songs, cover, format, size and notes are fixed for good. Only the price, pausing and ending can change later.',
+          ...(content.notes.liner || content.songNotes?.length ? [`Printed in it: ${[content.notes.liner ? 'liner notes' : '', content.songNotes?.length ? `${content.songNotes.length} song ${content.songNotes.length === 1 ? 'note' : 'notes'}` : ''].filter(Boolean).join(' and ')}.`] : []),
+          ...(content.humanMade ? [`You declare this music human made. ${HUMAN_DEFINITIONS[content.humanMade]}`] : []),
+          'Once signed, its songs, cover, format, size, notes and words are fixed for good. Only the price, pausing and ending can change later.',
           'This is a signature, not a payment: nothing is spent or moved.'
         ] : [
           `Price: ${price}.`, `${state}.`, terms.inShop ? 'Listed in the Xtrata record shop.' : 'Not listed in the record shop.',
@@ -970,6 +972,58 @@ export function createListeningEngine(deps: {
         ...(create ? { content, signature: signDigest(hash, me.privateKey) } : {}),
         terms, termsSignature: signDigest(termsDigest(terms), me.privateKey)
       };
+    }),
+
+    /**
+     * A statement about an edition this player made, after pressing (claude/radio-shop-tab-plan.md): "human made" (once,
+     * for good, with the definition shown in full) or its shop note. The box works out WHICH edition from the content it
+     * is given, fills in this player and the time, and signs only once the listener confirms. Structured data: moves nothing.
+     */
+    'listening.signEditionStatement': (params: unknown): Promise<SignEditionStatementResult> => interact(async () => {
+      const open = requireUnlocked();
+      const me = root ?? open;
+      const p = params as SignEditionStatementParams | undefined;
+      if (p?.kind !== 'human' && p?.kind !== 'note') throw new Error('Unknown edition request. Nothing was signed.');
+      const at = now();
+      let content: EditionContent;
+      try {
+        const given = (p.content ?? {}) as EditionContent;
+        if (given.artist !== me.address) throw new Error('That edition was made by a different player.');
+        content = validateContent(given, at, false);
+      } catch (e) { throw new Error((e as Error).message.replace(/Nothing was signed\.?$/, '').trim() + ' Nothing was signed.'); }
+      const edition = contentHash(content);
+      if (p.kind === 'human') {
+        if (content.humanMade) throw new Error('This edition was pressed human made already. Nothing was signed.');
+        const request = validateHuman({ artist: me.address, edition, version: HUMAN_NOW, issued: at }, at);
+        await deps.ui.act({
+          kind: 'edition',
+          title: 'Declare it human made',
+          summary: editionLabel(content),
+          lines: [
+            `You declare the music of this edition human made. ${HUMAN_DEFINITIONS[request.version]}`,
+            'This is for good: once declared, it can never be taken back. The shop shows it as declared after pressing, with the date.',
+            'This is a signature, not a payment: nothing is spent or moved.'
+          ],
+          confirmLabel: 'Declare human made'
+        }, async () => undefined);
+        if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before it was signed.');
+        return { request, signature: signDigest(humanDigest(request), me.privateKey) };
+      }
+      let request;
+      try { request = validateShopNote({ artist: me.address, edition, note: typeof p.note === 'string' ? p.note : '', issued: at }, at); }
+      catch (e) { throw new Error((e as Error).message + ' Nothing was signed.'); }
+      await deps.ui.act({
+        kind: 'edition',
+        title: request.note ? 'Sign your shop note' : 'Take the shop note away',
+        summary: editionLabel(content),
+        lines: [
+          ...(request.note ? [`Shown beside it in the shop: “${request.note.length > 300 ? request.note.slice(0, 300) + '…' : request.note}”`] : ['The note beside it in the shop is taken away.']),
+          'You can change it again any time. This is a signature, not a payment: nothing is spent or moved.'
+        ],
+        confirmLabel: 'Sign'
+      }, async () => undefined);
+      if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before it was signed.');
+      return { request, signature: signDigest(shopNoteDigest(request), me.privateKey) };
     }),
 
     /**
