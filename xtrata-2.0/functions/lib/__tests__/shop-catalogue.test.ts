@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { buildCatalogue, editionRelease, ESTIMATED_SECONDS, loadCatalogue, reportLength, SHOP_CONTRACT } from '../shop-catalogue';
+import { HUMAN_DEFINITIONS, PAYOUT_TEXT } from '../../../src/lib/music-releases/edition';
 
 // GET /radio/release/shop as it answered on 30 Nov 2026: the first real edition ("Test Pressing", 3 vinyl copies, free).
 const LIVE = JSON.parse(readFileSync(new URL('./fixtures/shop-editions.sample.json', import.meta.url), 'utf8')).editions;
@@ -186,5 +187,54 @@ describe('artist editions', () => {
     const c = await loadCatalogue({ DB: db } as any, now, { editions: async () => { throw new Error('down'); } });
     expect(c.editions).toBeNull();
     expect(c.singles).toEqual([]);
+  });
+});
+
+describe('edition words: human made, the shop note, paid per song, liner and song notes', () => {
+  const withWords = (f: (e: any, x: any) => void) => { const x = clone(LIVE[0]); f(x.edition, x); return editionRelease(x, new Map())!; };
+
+  it('passes "human made" pressed into the edition, with the definition the artist signed', () => {
+    const r = withWords((e) => { e.human = { how: 'pressed', version: 'v1', definition: 'something else' }; });
+    expect(r.edition.human).toEqual({ how: 'pressed', definition: HUMAN_DEFINITIONS.v1, at: null });
+  });
+
+  it('passes "human made" declared later, with when', () => {
+    const r = withWords((e) => { e.human = { how: 'declared', version: 'v1', definition: HUMAN_DEFINITIONS.v1, at: 1796100000000, issued: 1, signature: 'ab' }; });
+    expect(r.edition.human).toEqual({ how: 'declared', definition: HUMAN_DEFINITIONS.v1, at: 1796100000000 });
+    expect(JSON.stringify(r.edition)).not.toContain('signature');
+  });
+
+  it('leaves out a declaration it cannot read rather than guessing', () => {
+    expect(withWords((e) => { e.human = { how: 'maybe', version: 'v1' }; }).edition.human).toBeUndefined();
+    expect(withWords((e) => { e.human = { how: 'pressed', version: 'v9', definition: '' }; }).edition.human).toBeUndefined();
+    expect(withWords(() => {}).edition.human).toBeUndefined();
+  });
+
+  it('passes the shop note as plain text with its paragraphs, capped at 1000', () => {
+    expect(withWords((e) => { e.shopNote = { text: 'Hello <b>you</b>\r\n\r\n\r\nSecond line', issued: 5, signature: 'ab' }; }).edition.shopNote).toBe('Hello  b you /b\n\nSecond line');
+    expect(withWords((e) => { e.shopNote = { text: 'x'.repeat(5000), issued: 5, signature: 'ab' }; }).edition.shopNote).toHaveLength(1000);
+    expect(withWords((e) => { e.shopNote = { text: '   ', issued: 5, signature: 'ab' }; }).edition.shopNote).toBeUndefined();
+  });
+
+  it('marks an edition paid per song with the signed wording; others are paid to the artist as before', () => {
+    const r = withWords((e) => { e.content.payout = 'per-song'; });
+    expect(r.edition).toMatchObject({ payout: 'per-song', payoutText: PAYOUT_TEXT['per-song'] });
+    expect(withWords(() => {}).edition.payout).toBeUndefined();
+    expect(withWords((e) => { e.content.payout = 'to-me'; }).edition.payout).toBeUndefined();
+  });
+
+  it('keeps a per-song edition on sale while a master is listed (the radio refuses the order, the shop shows no made-up pause)', () => {
+    expect(withWords((e) => { e.content.payout = 'per-song'; }).edition.status).toBe('on-sale');
+  });
+
+  it('passes liner notes (paragraphs, 4000) and song notes for the edition\'s own songs, in song order', () => {
+    const r = withWords((e, x) => {
+      e.content.tracks = [6344, 6345]; x.tracks.push({ id: 6345, title: 'Second', artist: 'Xtrata Arcade' });
+      e.content.notes = { liner: 'Recorded at home.\n\nThanks to everyone.' + 'y'.repeat(5000) };
+      e.content.songNotes = [{ id: 6345, note: 'B-side' }, { id: 6344, note: 'A-side' }, { id: 999, note: 'not in it' }, { id: 6344, note: 'twice' }];
+    });
+    expect(r.edition.notes.liner!.startsWith('Recorded at home.\n\nThanks to everyone.')).toBe(true);
+    expect(r.edition.notes.liner).toHaveLength(4000);
+    expect(r.edition.songNotes).toEqual([{ id: 6344, note: 'A-side' }, { id: 6345, note: 'B-side' }]);
   });
 });

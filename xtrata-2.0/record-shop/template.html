@@ -48,7 +48,12 @@ body[data-mode=inspect] .toast:not(:last-child){display:none}
 .ed{margin:8px 0;padding:8px 10px;border:1px solid rgba(88,215,232,.45);border-left:4px solid var(--cyan);border-radius:8px;background:rgba(88,215,232,.06);font-size:12.5px}
 .ed p{margin:3px 0}.ed-label{color:var(--cyan);font-weight:700;font-size:13px}.ed-price{color:var(--gold)}.ed-out,.ed-state{color:#ffb38a;font-weight:700}
 .ed-notes{margin-top:4px;font-size:12px;color:#d9cdb8}.ed-notes span{margin-right:10px}.ed-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px!important}
-.ed-why{margin:6px 0 12px 18px;padding:0;font-size:13px;line-height:1.5}.res .ed{margin:6px 0 2px}
+.ed-why{margin:6px 0 12px 18px;padding:0;font-size:13px;line-height:1.5}
+.ed-fold{margin:5px 0;border-top:1px dashed rgba(88,215,232,.3);padding-top:4px}.ed-fold summary{cursor:pointer;font-size:12.5px;color:#d9cdb8}.ed-fold summary::marker{color:var(--cyan)}
+.ed-fold p,.ed-fold blockquote{font-size:12px;line-height:1.45;margin:4px 0}.ed-fold blockquote{margin:4px 0 4px 6px;padding-left:8px;border-left:3px solid var(--cyan);color:#efe6d6}
+.ed-human{display:inline-block;padding:1px 8px;border-radius:999px;background:#f4ead8;color:#0f6f7d;font-weight:800;font-size:12px}.ed-pay{color:var(--gold);font-weight:700}
+.ed-shopnote{margin:6px 0;padding:6px 9px;border-radius:6px;background:rgba(242,184,75,.1);border-left:3px solid var(--gold);font-size:12.5px}.ed-shopnote p{margin:3px 0}
+.ed-paper[open]{background:#efe6d3;color:#2a2420;border-radius:6px;padding:6px 9px}.ed-paper[open] summary{color:#2a2420}.res .ed{margin:6px 0 2px}
 .trk{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:4px}.trk button{width:100%;display:flex;gap:8px;align-items:center;text-align:left;padding:4px 6px}.trk img{width:36px;height:36px;border-radius:4px}.trk b{display:block;font-size:13px}.trk i{font-style:normal;font-size:11px;color:var(--dim)}.trk li.on button{border-color:var(--gold);background:rgba(242,184,75,.16)}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .bgrid{display:flex;flex-direction:column;gap:3px;margin:6px 0}.br{display:grid;grid-template-columns:38px repeat(16,1fr);gap:2px;align-items:stretch}.br button{min-height:20px;padding:0;border-radius:3px}

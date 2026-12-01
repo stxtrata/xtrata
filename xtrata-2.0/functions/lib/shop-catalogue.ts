@@ -18,6 +18,7 @@
 import { queryAll, run, type Env } from './db';
 import { radioArtist, radioTitle, isExplicitSong } from '../../src/lib/radio/artist-credits.mjs';
 import { kindOf } from '../../src/lib/music-releases/kind';
+import { HUMAN_DEFINITIONS, PAYOUT_TEXT } from '../../src/lib/music-releases/edition';
 import { shopEditions, type ReleaseView } from './radio-releases';
 
 export const SHOP_CONTRACT = 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v3-2-3';
@@ -33,8 +34,16 @@ export type ShopEditionInfo = {
   release: string; name: string; label: string; format: 'cd' | 'vinyl'; editionNo: number; size: number;
   price: string; status: 'on-sale' | 'paused' | 'ended'; endedReason: 'artist' | 'sold-out' | 'master-moved' | null;
   sold: number; reserved: number; remaining: number; soldOut: boolean;
-  seller: string; notes: { description?: string; credits?: string; genre?: string; released?: string };
+  seller: string; notes: { description?: string; credits?: string; genre?: string; released?: string; liner?: string };
   contentHash: string; issued: number;
+  /** The artist declared the music human made: printed into the edition (`pressed`), or later, once (`declared`, `at`). */
+  human?: { how: 'pressed' | 'declared'; definition: string; at: number | null };
+  /** The artist's changeable note beside the work (signed again each time it changes). Read fresh; never baked in. */
+  shopNote?: string;
+  /** Paid per song (claude/listener-umbrella-plan.md, stage 4a), with the signed wording. Absent: paid to the artist. */
+  payout?: 'per-song'; payoutText?: string;
+  /** Printed into the edition: a note per song, in song order (edition songs only). */
+  songNotes?: { id: number; note: string }[];
 };
 export type ShopEditionRelease = ShopRelease & { edition: ShopEditionInfo };
 export type ShopCatalogue = {
@@ -92,6 +101,20 @@ export function buildCatalogue(songs: SongRow[], lengths: LengthRow[], now = Dat
 
 const count = (v: unknown) => (Number.isSafeInteger(Number(v)) && Number(v) >= 0 ? Number(v) : null);
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, max) : '');
+/** Like `text`, but keeps line breaks (at most one blank line in a row): liner notes and the shop note have paragraphs. */
+const longText = (v: unknown, max: number) => (typeof v === 'string'
+  ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f<>]/g, ' ').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, max) : '');
+const isVersion = (v: unknown): v is keyof typeof HUMAN_DEFINITIONS => typeof v === 'string' && Object.prototype.hasOwnProperty.call(HUMAN_DEFINITIONS, v);
+
+/** The artist's human-made declaration, as the shop shows it. The words come from the definition the artist signed. */
+function humanOf(h: unknown): ShopEditionInfo['human'] | undefined {
+  const x = h as { how?: unknown; version?: unknown; definition?: unknown; at?: unknown } | undefined;
+  if (!x || (x.how !== 'pressed' && x.how !== 'declared')) return undefined;
+  const definition = isVersion(x.version) ? HUMAN_DEFINITIONS[x.version] : text(x.definition, 600);
+  if (!definition) return undefined;
+  const at = Number(x.at);
+  return { how: x.how, definition, at: x.how === 'declared' && Number.isSafeInteger(at) && at > 0 ? at : null };
+}
 
 /**
  * One artist edition, as the shop lists it, or null when it must not appear: not in the shop, or ended by the artist or
@@ -119,6 +142,15 @@ export function editionRelease(v: ReleaseView, len: Map<number, number>): ShopEd
   const cover = Number(c.cover);
   const notes: ShopEditionInfo['notes'] = {};
   for (const [k, max] of [['description', 1000], ['credits', 1000], ['genre', 40], ['released', 10]] as const) { const t = text(c.notes?.[k], max); if (t) notes[k] = t; }
+  const liner = longText(c.notes?.liner, 4000);
+  if (liner) notes.liner = liner;
+  const inEdition = new Set(ids), songNotes: { id: number; note: string }[] = [];
+  for (const sn of Array.isArray(c.songNotes) ? c.songNotes : []) {
+    const id = Number(sn?.id), note = longText(sn?.note, 500);
+    if (inEdition.has(id) && note && !songNotes.some((x) => x.id === id)) songNotes.push({ id, note });
+  }
+  songNotes.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  const human = humanOf(e.human), shopNote = longText(e.shopNote?.text, 1000), perSong = c.payout === 'per-song';
   return {
     id: 'ed_' + v.id, type: kind, artist, title: clean(c.title) || clean(v.title) || 'Untitled', trust: 'artist',
     minutes: Math.round(tracks.reduce((a, t) => a + t.seconds, 0) / 6) / 10,
@@ -127,7 +159,10 @@ export function editionRelease(v: ReleaseView, len: Map<number, number>): ShopEd
       release: v.id, name: clean(e.name) || 'Edition', label: clean(e.label), format: c.format, editionNo: count(c.editionNo) || 1, size,
       price: /^\d{1,15}$/.test(String(e.terms.price)) ? String(e.terms.price) : '0', status: e.terms.status, endedReason: e.terms.endedReason ?? null,
       sold, reserved, remaining, soldOut: e.soldOut === true || remaining === 0,
-      seller: clean(c.artist || v.artist), notes, contentHash: clean(e.contentHash), issued: Number(c.issued) || 0
+      seller: clean(c.artist || v.artist), notes, contentHash: clean(e.contentHash), issued: Number(c.issued) || 0,
+      ...(human ? { human } : {}), ...(shopNote ? { shopNote } : {}),
+      ...(perSong ? { payout: 'per-song' as const, payoutText: PAYOUT_TEXT['per-song'] } : {}),
+      ...(songNotes.length ? { songNotes } : {})
     }
   };
 }

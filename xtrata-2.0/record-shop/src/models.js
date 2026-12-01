@@ -31,10 +31,18 @@ export function initModels(app){
     return {group:g,disc:d,label:l,labelMat:lm,size,radius:REC.R*s,dispose(){lm.dispose();}};
   };
   // Vinyl jacket standing in XY plane, front cover +Z, opening on +X edge.
+  // a round sticker for editions the artist declared human made (claude/radio-shop-tab-plan.md, stage 2)
+  let stickerTex=null;
+  X.humanSticker=(d)=>{if(!stickerTex)stickerTex=art.panel(256,256,(x,w,h)=>{x.clearRect(0,0,w,h);x.beginPath();x.arc(w/2,h/2,w/2-6,0,Math.PI*2);x.fillStyle='#f4ead8';x.fill();
+      x.lineWidth=10;x.strokeStyle='#0f6f7d';x.stroke();x.textAlign='center';x.textBaseline='middle';x.fillStyle='#0f6f7d';x.font='800 64px system-ui,sans-serif';x.fillText('HUMAN',w/2,h/2-30);x.fillText('MADE',w/2,h/2+38);});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(d,d),new THREE.MeshBasicMaterial({map:stickerTex,transparent:true,alphaTest:.5,toneMapped:false}));m.userData.part='sticker';m.renderOrder=4;return m;};
+  const stick=(rel,parent,x,y,z,d)=>{if(rel&&rel.edition&&rel.edition.human){const s=X.humanSticker(d);s.position.set(x,y,z);parent.add(s);}};
+  X.stick=stick;
   X.makeJacket=(rel,withRecord)=>{
     const j=JK[rel.vinyl],g=new THREE.Group();
     const front=new THREE.MeshStandardMaterial({map:art.cover(rel).tex,roughness:.6}),back=new THREE.MeshStandardMaterial({map:art.jacketBack(rel),roughness:.7});
     const geo=new THREE.BoxGeometry(j.s,j.s,j.t);geo.clearGroups();geo.addGroup(0,24,0);geo.addGroup(24,6,1);geo.addGroup(30,6,2);const body=new THREE.Mesh(geo,[jEdge,front,back]);body.castShadow=true;g.add(body);
+    stick(rel,body,j.s/2-j.s*.13,j.s/2-j.s*.13,j.t/2+.0008,j.s*.2);
     let rec=null;
     if(withRecord){rec=X.makeRecord(rel.vinyl,art.cover(rel).tex);rec.group.rotation.x=Math.PI/2;rec.group.position.z=0;rec.group.scale.y=.6;g.add(rec.group);rec.group.visible=false;}
     return {group:g,body,rel,size:rel.vinyl,dim:j,rec,picks:[body],
@@ -58,6 +66,7 @@ export function initModels(app){
     const lid=new THREE.Group();lid.position.set(-W/2,0,T/2-T*.2);g.add(lid);
     const pl=mesh(new THREE.BoxGeometry(W,H,T*.4),plastic,lid);pl.position.x=W/2;pl.renderOrder=3;pl.userData.part='lid';
     const cover=mesh(new THREE.PlaneGeometry(W*.97,H*.97),mm({map:art.cover(rel).tex,roughness:.35}),lid);cover.position.set(W/2,0,T*.2+.0005);cover.userData.part='front';
+    stick(rel,lid,W-.026,H/2-.026,T*.2+.0014,.04);
     const bc=art.mkCanvas(1024,900),bt=art.mkTex(bc);
     const book=mesh(new THREE.PlaneGeometry(W*.97,H*.97),mm({map:bt,emissiveMap:bt,emissive:0xffffff,emissiveIntensity:.18,roughness:.75}),lid);book.rotation.y=Math.PI;book.position.set(W/2,0,-T*.2-.0005);book.userData.part='booklet';
     const tiles=[];
