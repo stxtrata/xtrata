@@ -336,3 +336,81 @@ describe('Masters across the wallets under a player (claude/listener-umbrella-pl
     expect(t.mount.textContent).toContain('Songs in 100littlereasons.btc could not be read just now.');
   });
 });
+
+describe('choosing songs for an edition: grouped, searchable, in a running order', () => {
+  const W = 'SP3JB6BCKV14CG25NF017CR7KRVSM8RAGHB52DWHX';
+  const settle = async () => { for (let i = 0; i < 8; i++) await flush(); };
+  function harness() {
+    const mount = document.createElement('div');
+    document.body.append(mount);
+    let changed = () => {};
+    const m = createMasters(mount, {
+      json: async (url) => {
+        const wallet = new URL('https://x' + url).searchParams.get('wallet');
+        if (url.startsWith('/radio/release/songs')) return wallet === W ? { songs: [{ id: 3580, title: 'Sahara', artist: 'melophonic' }, { id: 3581, title: '', artist: 'melophonic' }] } : SONGS;
+        if (url.startsWith('/radio/release/images')) return { images: [9001] };
+        if (url.startsWith('/radio/release/by')) return { releases: [] };
+        if (url.startsWith('/radio/release/config')) return {};
+        if (url.startsWith('/radio/counts')) return COUNTS;
+        throw new Error('404 ' + url);
+      },
+      play: () => {}, changed: () => changed(), now: () => Date.now(),
+      signEdition: async () => ({ terms: {}, termsSignature: '' }),
+      others: () => [W], who: (a) => (a === W ? 'melophonic.btc' : a.slice(0, 6))
+    });
+    changed = () => m.render(ME);
+    const q = (k: string) => mount.querySelector(`[data-k="${k}"]`) as HTMLElement;
+    return { mount, m, q };
+  }
+
+  it('lists the songs by wallet, the player’s own open, with a running order that moves and takes out', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    // Masters itself: one fold per wallet.
+    expect([...t.mount.querySelectorAll('.mst-grp > summary')].map((x) => x.textContent)).toEqual(['This player · 2 songs', 'melophonic.btc · 2 songs']);
+    t.q('new').click(); await settle();
+    const groups = [...t.mount.querySelectorAll('.mst-pickbox .mst-grp')] as HTMLDetailsElement[];
+    expect(groups.map((g) => [g.querySelector('summary')!.textContent, g.open])).toEqual([['This player · 2 songs', true], ['melophonic.btc · 2 songs', false]]);
+    expect(t.mount.querySelector('[data-k="pick-3581"]')!.textContent).toContain('Untitled #3581'); // a song with no title is never blank
+    t.q('pick-3645').click(); t.q('pick-3580').click(); t.q('pick-3646').click();
+    const order = () => [...t.mount.querySelectorAll('.mst-ord b')].map((b) => b.textContent);
+    expect(order()).toEqual(['Pocket Full of Quarters', 'Sahara', 'Continue Screen']);
+    expect(t.mount.querySelector('.mst-ord small')!.textContent).toBe('Xtrata Arcade');
+    expect([...t.mount.querySelectorAll('.mst-ord small')][1].textContent).toBe('melophonic · in melophonic.btc');
+    t.q('ord-up-3646').click();
+    expect(order()).toEqual(['Pocket Full of Quarters', 'Continue Screen', 'Sahara']);
+    t.q('ord-out-3645').click();
+    expect(order()).toEqual(['Continue Screen', 'Sahara']);
+    expect((t.q('ord-up-3646') as HTMLButtonElement).disabled).toBe(true);
+    // A wallet with a song picked opens; the summary says how many are picked.
+    expect((t.mount.querySelectorAll('.mst-pickbox .mst-grp')[1] as HTMLDetailsElement).open).toBe(true);
+    expect(t.mount.querySelectorAll('.mst-pickbox .mst-grp summary')[1].textContent).toBe('melophonic.btc · 2 songs · 1 picked');
+  });
+
+  it('search finds across every wallet by title, artist, wallet or number', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    t.q('new').click(); await settle();
+    const search = (v: string) => { const i = t.q('song-search') as HTMLInputElement; i.value = v; i.dispatchEvent(new Event('input')); };
+    const shown = () => [...t.mount.querySelectorAll('.mst-pickbox .mst-pk b')].map((b) => b.textContent);
+    search('sahara'); expect(shown()).toEqual(['Sahara']);
+    search('#3646'); expect(shown()).toEqual(['Continue Screen']);
+    search('melophonic.btc'); expect(shown()).toEqual(['Sahara', 'Untitled #3581']);
+    search('nothing like this'); expect(t.mount.querySelector('.mst-pickbox')!.textContent).toContain('No songs match “nothing like this”.');
+    search(''); expect(shown()).toHaveLength(4);
+  });
+
+  it('a redraw keeps the song box where it was scrolled and never scrolls the page to the last tap', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    t.q('new').click(); await settle();
+    t.q('pick-3645').click();
+    const box = t.mount.querySelector('.mst-pickbox') as HTMLElement;
+    box.scrollTop = 120;
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    t.q('pick-3580').click();
+    expect((t.mount.querySelector('.mst-pickbox') as HTMLElement).scrollTop).toBe(box.scrollTop);
+    expect(focus.mock.calls.every(([o]) => (o as FocusOptions | undefined)?.preventScroll === true)).toBe(true);
+    focus.mockRestore();
+  });
+});
