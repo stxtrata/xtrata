@@ -15,6 +15,7 @@ import { ARRIVAL_GRACE_MS, createPppController, OUT_OF_LIKES, TOP_UP_PLAYS, type
 import { showSteps, stagesFor, stageOf, type StageView } from './stages';
 import { findFunder } from '../lib/listening-wallet/funder';
 import { readHistory } from '../lib/listening-wallet/ledger';
+import { asSignedBackup } from '../lib/listening-wallet/backup';
 import { hasInstalledStacksWallet } from '../lib/wallet/installed';
 import { resolvePrimaryBnsName } from '../lib/bns/primary';
 import { createNameCache } from '../lib/bns/name-cache';
@@ -135,6 +136,11 @@ function start(root: HTMLElement) {
     // A gifted wallet returns to whoever paid for the gift (the gift record), else to its first funder.
     funder: (listening) => gifts.funder(listening, () => findFunder(listening, api), !!ppp.snapshot().gate?.gifts?.enabled),
     // Was this wallet gifted, and with which album? A failed request throws: it is never read as "not a gift".
+    // Backup proofs (claude/radio-backup-proof.md): kept by the server so another device's wallet box can take one back.
+    backups: {
+      get: async (player) => asSignedBackup((await json('/radio/listening-wallet/backup?player=' + encodeURIComponent(player)))?.backup),
+      save: async (proof) => { await json('/radio/listening-wallet/backup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(proof) }); }
+    },
     giftInfo: async (listening) => {
       const r = await json('/radio/gift/for?wallet=' + encodeURIComponent(listening));
       const g = r?.gift;

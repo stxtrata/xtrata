@@ -19,9 +19,10 @@ import {
 import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
 import { signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
+import { asSignedBackup, signBackupProof, validateBackupProof, verifyBackupProof } from '../../lib/listening-wallet/backup';
 import { contentHash, editionLabel, HUMAN_DEFINITIONS, HUMAN_NOW, humanDigest, playsFor, shopNoteDigest, signDigest, termsDigest, validateContent, validateHuman, validateShopNote, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
-  BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
+  BackupProofResult, BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
   SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
 } from '../../lib/listening-wallet/messages';
 import { LISTENING_FEATURES } from '../../lib/listening-wallet/messages';
@@ -686,7 +687,7 @@ export function createListeningEngine(deps: {
      * then three of them asked back. The words are never stored, never sent and never returned to the page: the
      * answer is only that it was done. Version 2 players only (a version 1 player has no phrase).
      */
-    'listening.backup': (): Promise<{ backedUp: true }> => interact(async () => {
+    'listening.backup': (): Promise<{ backedUp: true; proof?: BackupProofResult }> => interact(async () => {
       if (!identity || !credentialId || !root) throw new Error('Unlock the listening wallet first.');
       const id0 = credentialId, rootAddress = root.address;
       if (record(id0)?.v !== 2) throw new Error('This player was made before backup words existed, so it has none. Its passkey is its only key.');
@@ -732,10 +733,50 @@ export function createListeningEngine(deps: {
       }
       if (credentialId !== id0) throw new Error('The wallet was locked before the backup was checked. Nothing was recorded.');
       const s = load();
-      s.wallets = s.wallets.map((w) => (w.credentialId === id0 ? { ...w, backedUp: now() } : w));
+      const at = now();
+      s.wallets = s.wallets.map((w) => (w.credentialId === id0 ? { ...w, backedUp: at } : w));
       save(s);
-      return { backedUp: true as const };
+      // Signed with the player's own key, so another device's box can take it back (claude/radio-backup-proof.md).
+      const proof = validateBackupProof({ player: rootAddress, at }, at);
+      return { backedUp: true as const, proof: { ...proof, signature: signBackupProof(proof, root!.privateKey) } };
     }),
+
+    /**
+     * The signed proof that this player's backup words were checked, for a player backed up on this device (before
+     * proofs existed, or to send again). No panel: it says only that the backup happened, and can move nothing.
+     */
+    'listening.backupProof': async (): Promise<BackupProofResult> => {
+      requireUnlocked();
+      if (!root || !credentialId) throw new Error('Unlock the listening wallet first.');
+      const r = record(credentialId);
+      if (r?.v !== 2 || !r.backedUp) throw new Error('This player has not been backed up on this device.');
+      const proof = validateBackupProof({ player: root.address, at: r.backedUp }, now());
+      return { ...proof, signature: signBackupProof(proof, root.privateKey) };
+    },
+
+    /**
+     * A backup proof from another device (kept by the server). Taken only when this player's OWN key signed it, for
+     * this player: the server can neither make one up nor move one from another player. Then this device knows the
+     * words were written down, and holding more than 1 STX is allowed here too. No panel: nothing is signed or moved.
+     */
+    'listening.restoreBackup': async (params: unknown): Promise<{ backedUp: true }> => {
+      requireUnlocked();
+      if (!root || !credentialId) throw new Error('Unlock the listening wallet first.');
+      const id0 = credentialId;
+      const r = record(id0);
+      if (r?.v !== 2) throw new Error('This player was made before backup words existed, so it has none.');
+      const given = asSignedBackup(params);
+      if (!given || given.player !== root.address) throw new Error('That backup proof is for a different player.');
+      let proof;
+      try { proof = validateBackupProof(given, now()); } catch (e) { throw new Error((e as Error).message); }
+      if (!verifyBackupProof(proof, given.signature)) throw new Error('That backup proof was not signed by this player.');
+      if (!r.backedUp) {
+        const s = load();
+        s.wallets = s.wallets.map((w) => (w.credentialId === id0 ? { ...w, backedUp: proof.at } : w));
+        save(s);
+      }
+      return { backedUp: true as const };
+    },
 
     'listening.approveSession': (params: unknown): Promise<SessionSummary> => interact(async () => {
       requireUnlocked();

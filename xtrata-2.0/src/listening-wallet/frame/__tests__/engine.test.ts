@@ -15,6 +15,7 @@ import { MIN_LIKE_INTERVAL_MS, MIN_PLAY_INTERVAL_MS, TARGET } from '../../../lib
 import { AWARDS_CONTRACT, LIKES_CONTRACT } from '../../../lib/listening-wallet/tx';
 import { buildRecord } from '../../../lib/music-awards/record';
 import { verifyGiveSignature, verifyShelfSignature } from '../../../lib/music-releases/release';
+import { verifyBackupProof } from '../../../lib/listening-wallet/backup';
 import { contentHash, HUMAN_DEFINITIONS, termsDigest, verifyContentSignature, verifyHumanSignature, verifyShopNoteSignature, verifyTermsSignature, type EditionContent } from '../../../lib/music-releases/edition';
 import { assertNoSecrets } from '../../../lib/wallet/passkey/bridge/protocol';
 import { validateSaved } from '../../../radio-test-wallet/chain';
@@ -66,7 +67,7 @@ const play = (balance = '500000', nonce = '0') => ({ core: 3, song: 1234, receip
 describe('listening wallet engine (wallet origin)', () => {
   it('creates a wallet only after two matching PRF results and stores no secrets', async () => {
     const s = setup();
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof'] });
     const r = await s.h['listening.unlock']({ mode: 'create' });
     expect(r.address).toBe(ADDRESS);
     expect(s.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
@@ -89,7 +90,7 @@ describe('listening wallet engine (wallet origin)', () => {
     const other = Uint8Array.from(PRF); other[5] ^= 0xff;
     const s = setup({ outputs: [PRF, other] });
     await expect(s.h['listening.unlock']({ mode: 'create' })).rejects.toThrow(/stable/);
-    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords'] });
+    expect(await s.h['listening.status']()).toEqual({ state: 'none', session: null, features: ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof'] });
     // No wallet, and no half-made passkey kept either: an unstable passkey is dropped, not picked up again.
     const kept = JSON.parse(s.map.get('xtrata.listening-wallet.v1') ?? '{"wallets":[]}');
     expect(kept.wallets).toEqual([]);
@@ -973,7 +974,9 @@ describe('players with a backup phrase, and the original players beside them', (
     await s.h['listening.unlock']({ mode: 'create' });
     const before = s.evaluations();
     const r = await s.h['listening.backup']();
-    expect(r).toEqual({ backedUp: true });
+    // Only that it was done, and the player's own signed proof of it (claude/radio-backup-proof.md): never the words.
+    expect(r).toEqual({ backedUp: true, proof: { player: ADDRESS, at: s.now(), signature: expect.stringMatching(/^[0-9a-f]{130}$/) } });
+    expect(verifyBackupProof({ player: ADDRESS, at: s.now() }, r.proof!.signature)).toBe(true);
     assertNoSecrets(r);
     expect(s.evaluations()).toBe(before + 1); // a fresh passkey tap before anything is shown
     const kinds = s.panels.map((p) => p.kind).slice(-5);
@@ -990,6 +993,31 @@ describe('players with a backup phrase, and the original players beside them', (
     expect(await s.h['listening.status']()).toMatchObject({ hasBackup: true, backedUp: true });
     await s.h['listening.lock']();
     expect(await s.h['listening.status']()).toMatchObject({ state: 'known', hasBackup: true, backedUp: true });
+  });
+
+  it('a backup proof: signed by a player backed up on this device, and taken back on another only when it is its own', async () => {
+    const a = setup({ onPanel: answering() });
+    await a.h['listening.unlock']({ mode: 'create' });
+    await expect(a.h['listening.backupProof']()).rejects.toThrow(/not been backed up on this device/);
+    await a.h['listening.backup']();
+    const proof = await a.h['listening.backupProof']();
+    expect(proof).toMatchObject({ player: ADDRESS, at: a.now() });
+    expect(verifyBackupProof(proof, proof.signature)).toBe(true);
+    assertNoSecrets(proof);
+    // The same passkey on a device with no record of the backup.
+    const b = setup({ handle: a.handle() });
+    await b.h['listening.unlock']({ mode: 'unlock', anyPasskey: true });
+    expect((await b.h['listening.status']()).backedUp).toBeUndefined();
+    // A made-up proof, or one moved from another player, is refused; nothing is recorded.
+    await expect(b.h['listening.restoreBackup']({ ...proof, at: proof.at + 1 })).rejects.toThrow(/not signed by this player/);
+    await expect(b.h['listening.restoreBackup']({ ...proof, player: MAIN })).rejects.toThrow(/different player/);
+    await expect(b.h['listening.restoreBackup']({ player: ADDRESS })).rejects.toThrow(/different player/);
+    expect((await b.h['listening.status']()).backedUp).toBeUndefined();
+    expect(await b.h['listening.restoreBackup'](proof)).toEqual({ backedUp: true });
+    expect(await b.h['listening.status']()).toMatchObject({ hasBackup: true, backedUp: true });
+    // Locked, nothing is taken.
+    await b.h['listening.lock']();
+    await expect(b.h['listening.restoreBackup'](proof)).rejects.toThrow(/Unlock/);
   });
 
   it('a wrong answer is asked again and records nothing; closing the box part-way records nothing', async () => {

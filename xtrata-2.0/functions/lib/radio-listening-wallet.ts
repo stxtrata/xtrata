@@ -17,6 +17,7 @@ import { isRadioHost, radioHost, type RadioHostEnv } from './radio-host';
 import { isMainnetStandardAddress, validateLinkRequest, verifyLinkSignature, type LinkRequest } from '../../src/lib/listening-wallet/link';
 import { DEFAULT_PLAY_FEE, DEFAULT_RETURN_FEE, MAX_SESSION_PLAYS } from '../../src/lib/listening-wallet/policy';
 import { validateSlotBinding, verifySlotSignature, type SlotBinding } from '../../src/lib/listening-wallet/slots';
+import { asSignedBackup, validateBackupProof, verifyBackupProof, type SignedBackup } from '../../src/lib/listening-wallet/backup';
 
 export type PppEnv = RadioHostEnv & { RADIO_PPP_ENABLED?: string; RADIO_PPP_ALLOWLIST?: string; RADIO_PPP_PASSKEY_ONLY?: string; RADIO_LISTENING_WALLET_ORIGIN?: string };
 
@@ -138,4 +139,28 @@ export async function mainsFor(env: PppEnv, listening: string[]) {
 export async function linksFor(env: PppEnv, main: string) {
   const rows = (await queryAll(env, 'SELECT listening, issued, main_signature FROM radio_listening_wallets WHERE main=? ORDER BY issued DESC LIMIT ?', [main, MAX_LINKS_PER_MAIN])).results as { listening: string; issued: number; main_signature: string }[];
   return rows.map((r) => ({ listening: r.listening, issued: r.issued, mainSignature: r.main_signature }));
+}
+
+/**
+ * Backup proofs (claude/radio-backup-proof.md): a player's own signed statement that its 24 backup words were written
+ * down and checked. Kept here so another device's wallet box can take it back (the box checks the signature itself:
+ * it never trusts this server for it). Public: it says only that a backup happened. The first proof stays.
+ */
+export async function ensureBackupTable(env: PppEnv) {
+  await run(env, 'CREATE TABLE IF NOT EXISTS radio_player_backups(player TEXT PRIMARY KEY, at INTEGER NOT NULL, signature TEXT NOT NULL, saved_at INTEGER NOT NULL)');
+}
+export async function saveBackup(env: PppEnv, body: unknown, now = Date.now()): Promise<SignedBackup> {
+  const given = asSignedBackup(body);
+  if (!given) throw Object.assign(new Error('A backup proof needs the player, the time and its signature.'), { status: 400 });
+  let proof;
+  try { proof = validateBackupProof(given, now); } catch (e) { throw Object.assign(new Error((e as Error).message), { status: 400 }); }
+  if (!verifyBackupProof(proof, given.signature)) throw Object.assign(new Error('That backup proof was not signed by this player.'), { status: 403 });
+  await ensureBackupTable(env);
+  await run(env, 'INSERT OR IGNORE INTO radio_player_backups(player, at, signature, saved_at) VALUES(?, ?, ?, ?)', [proof.player, proof.at, given.signature, now]);
+  return (await backupFor(env, proof.player))!;
+}
+export async function backupFor(env: PppEnv, player: string): Promise<SignedBackup | null> {
+  await ensureBackupTable(env);
+  const rows = (await queryAll(env, 'SELECT player, at, signature FROM radio_player_backups WHERE player=?', [player])).results as { player: string; at: number; signature: string }[];
+  return rows[0] ? { player: rows[0].player, at: Number(rows[0].at), signature: rows[0].signature } : null;
 }

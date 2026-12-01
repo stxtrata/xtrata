@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { createStacksPrivateKey, getAddressFromPrivateKey, makeRandomPrivKey, privateKeyToString, signMessageHashRsv, TransactionVersion } from '@stacks/transactions';
 import { onRequest as config } from '../listening-wallet/config';
 import { onRequest as link } from '../listening-wallet/link';
+import { onRequest as backup } from '../listening-wallet/backup';
+import { signBackupProof } from '../../../src/lib/listening-wallet/backup';
 import { ensureSlotTable } from '../../lib/radio-listening-wallet';
 import { onRequest as chainLikes, mergeLinkedRows } from '../chain-likes';
 import { resetChainReadState } from '../../lib/radio-chain-likes';
@@ -153,5 +155,33 @@ describe('listening-wallet actions credited to the main wallet', () => {
       expect(r.rows).toEqual([{ id: 7, liked: true, total: '1', by: [MAIN] }, { id: 8, liked: true, total: '1', by: [LISTENING] }]);
       expect(r.linked).toEqual([LISTENING]);
     } finally { vi.unstubAllGlobals(); resetChainReadState(); }
+  });
+});
+
+describe('backup proofs (claude/radio-backup-proof.md)', () => {
+  const send = (body: unknown, headers: Record<string, string> = {}, host = 'radio.xtrata.test') =>
+    backup({ env, request: new Request(`https://${host}/radio/listening-wallet/backup`, { method: 'POST', headers: { origin: `https://${host}`, 'content-type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) }) });
+  const read = async (player: string) => (await (await backup({ env, request: get('/radio/listening-wallet/backup?player=' + player) })).json()).backup;
+  const proof = (at = NOW - 60_000, k = listeningKey) => ({ player: addr(k), at, signature: signBackupProof({ player: addr(k), at }, k) });
+
+  it('keeps a proof signed by the player itself, and anyone can read it; the first proof stays', async () => {
+    expect(await read(LISTENING)).toBeNull();
+    const p = proof();
+    const r = await send(p);
+    expect(r.status).toBe(200);
+    expect(await read(LISTENING)).toEqual(p);
+    await send(proof(NOW - 1000));
+    expect(await read(LISTENING)).toEqual(p);
+  });
+
+  it('refuses a proof signed by anyone else, a made-up time, another site, and a bad request', async () => {
+    const p = proof();
+    expect((await send({ ...p, signature: proof(NOW - 60_000, key()).signature })).status).toBe(403);
+    expect((await send({ ...p, at: NOW + 3_600_000, signature: signBackupProof({ player: LISTENING, at: NOW + 3_600_000 }, listeningKey) })).status).toBe(400);
+    expect((await send({ player: LISTENING })).status).toBe(400);
+    expect((await send(p, { origin: 'https://evil.test' })).status).toBe(403);
+    expect((await send('not json')).status).toBe(400);
+    expect((await backup({ env, request: get('/radio/listening-wallet/backup?player=nope') })).status).toBe(400);
+    expect(await read(LISTENING)).toBeNull();
   });
 });

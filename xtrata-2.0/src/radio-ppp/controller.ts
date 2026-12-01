@@ -17,7 +17,7 @@ import {
 } from '../lib/listening-wallet/policy';
 import { AWARDS_CONTRACT, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
 import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
-import type { BindSlotResult, MoveResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
+import type { BackupProofResult, BindSlotResult, MoveResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
 import type { Entry } from '../radio-test-wallet/model';
 
 export interface GateConfig {
@@ -124,6 +124,11 @@ export interface PppDeps {
   awardNote?(player: string, name: 'auto' | 'none'): Promise<{ cls: number; number: number; plays: number; record: string; signature: string; name: string | null }>;
   /** Every inbound (and outgoing) STX transfer of the listening wallet, or `{ok:false}` when the list is not complete. */
   history?(listening: string, withOutgoing: boolean): Promise<History>;
+  /**
+   * Backup proofs kept by the server (claude/radio-backup-proof.md): a player's own signed statement that its backup
+   * words were checked. `get` resolves null when there is none and rejects when it could not be asked.
+   */
+  backups?: { get(player: string): Promise<BackupProofResult | null>; save(proof: BackupProofResult): Promise<void> };
 }
 
 /**
@@ -899,6 +904,8 @@ export function createPppController(deps: PppDeps) {
         status = await readStatus(bridge!);
       }
       if (main && gate.allowed) await lookupServerLink(main);
+      if (status?.state !== 'unlocked') backupAsked.clear(); // a fresh unlock asks at once
+      await syncBackup().catch(() => undefined);
       await refreshBalance(force);
       await lookupFunder();
       await lookupCredited();
@@ -921,6 +928,39 @@ export function createPppController(deps: PppDeps) {
     deps.changed();
     // A confirmation may have freed the wallet for songs waiting to be paid.
     if (queue.length && !draining) void drain();
+  }
+
+  // ---------------------------------------------------------------- backup proofs (claude/radio-backup-proof.md)
+  // "Backed up" used to live only in the wallet box on one device. Now the box signs a proof with the player's own key
+  // and the server keeps it: this device sends it once, and a device that does not know takes it back (the box checks
+  // the signature is its own player's, never trusting the server). So the 1 STX limit does not come back.
+  const backupSentKey = (player: string) => key('backup-sent', player);
+  // When the server was last asked for a player's proof and had none: asked again after a while (a backup made on
+  // another device meanwhile is found), never on every check.
+  const backupAsked = new Map<string, number>();
+  const BACKUP_ASK_MS = 10 * 60_000;
+  async function syncBackup() {
+    if (!deps.backups || status?.state !== 'unlocked' || !status.hasBackup || walletLacks('backupProof') || !bridge) return;
+    const player = status.root ?? status.address;
+    if (!player) return;
+    if (status.backedUp) {
+      if (deps.store.get(backupSentKey(player)) === '1') return;
+      await deps.backups.save(await bridge.request<BackupProofResult>('listening.backupProof'));
+      deps.store.set(backupSentKey(player), '1');
+      return;
+    }
+    if (deps.now() - (backupAsked.get(player) ?? -Infinity) < BACKUP_ASK_MS) return;
+    backupAsked.set(player, deps.now());
+    try {
+      const found = await deps.backups.get(player);
+      if (!found) return;
+      await bridge.request('listening.restoreBackup', found);
+      status = await readStatus(bridge);
+      if (status.backedUp) {
+        deps.store.set(backupSentKey(player), '1');
+        message = 'Your 24 backup words were checked on another device ✓ This player can hold more than 1 STX here too.';
+      }
+    } catch (e) { backupAsked.delete(player); throw e; } // not answered: asked again on the next check
   }
 
   /**
@@ -1396,8 +1436,11 @@ export function createPppController(deps: PppDeps) {
     backup: () => task('Showing your backup words in the box…', async () => {
       if (!status?.hasBackup) throw new Error('This player was made before backup words existed, so it has none.');
       const b = await ensureBridge();
-      await b.request('listening.backup');
+      const r = await b.request<{ backedUp: true; proof?: BackupProofResult }>('listening.backup');
       status = await readStatus(b);
+      // Kept by the server, so this player stays backed up on every device (best effort: sent again on the next check).
+      const player = status.root ?? status.address;
+      if (r?.proof && player && deps.backups) await deps.backups.save(r.proof).then(() => deps.store.set(backupSentKey(player), '1'), () => undefined);
       say('Backed up ✓ Keep those 24 words somewhere safe and private.');
     }),
 
