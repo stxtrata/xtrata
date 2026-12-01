@@ -16,14 +16,14 @@ import { isMainnetStandardAddress, signLink, verifyLinkSignature } from '../../l
 import {
   costPerPlay, LIKE_FEE, MOVE_FEE_CAP, MOVE_MIN, RESERVE, returnPlan, SessionLedger, stx, TARGET, validateSessionTerms, type SessionTerms
 } from '../../lib/listening-wallet/policy';
-import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
+import { AWARDS_DROP, awardClaimOptions, inscriptionSendOptions, likeCallOptions, moveTransferOptions, playCallOptions, PURCHASE_FEE_CAP, purchaseSplitOptions, purchaseTransferOptions, returnTransferOptions } from '../../lib/listening-wallet/tx';
 import { AWARD_CLASS, AWARD_CLASS_NAME, parseRecord } from '../../lib/music-awards/record';
-import { signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
+import { isOrderId, orderMemo, playsMemo as playsMemoOf, PRICE_MAX, SEND_MANY, signGiveRequest, signShelfRequest, validateGiveRequest, validateShelfRequest, type ShelfAction } from '../../lib/music-releases/release';
 import { asSignedBackup, signBackupProof, validateBackupProof, verifyBackupProof } from '../../lib/listening-wallet/backup';
 import { contentHash, editionLabel, HUMAN_DEFINITIONS, HUMAN_NOW, humanDigest, playsFor, shopNoteDigest, signDigest, termsDigest, validateContent, validateHuman, validateShopNote, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BackupProofResult, BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
-  SendRecordParams, SendRecordResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
+  SendRecordParams, SendRecordResult, SignPurchaseParams, SignPurchaseResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
 } from '../../lib/listening-wallet/messages';
 import { LISTENING_FEATURES } from '../../lib/listening-wallet/messages';
 
@@ -61,7 +61,7 @@ export interface PasskeyPort {
 }
 
 export interface Panel {
-  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record' | 'give' | 'edition';
+  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record' | 'give' | 'edition' | 'purchase';
   title: string;
   /**
    * One or two plain lines shown above the button. When set, `lines` and `warnings` fold into a
@@ -1065,6 +1065,66 @@ export function createListeningEngine(deps: {
       }, async () => undefined);
       if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before it was signed.');
       return { request, signature: signDigest(shopNoteDigest(request), me.privateKey) };
+    }),
+
+    /**
+     * Buy an edition with the player's own STX (claude/radio-pay-from-player.md). Paid by the passkey's own wallet,
+     * whichever album is open. What the page hands over is checked here: the memo must be the order's, the amount within
+     * a price's range, and with plays included the plays share must go into an album wallet of THIS passkey, whose address
+     * the box works out from its number (a page cannot point it anywhere else). The listener reads the full artist
+     * address, the amounts and the fee in the box's own panel. The transaction can move exactly the price and nothing else.
+     */
+    'listening.signPurchase': (params: unknown): Promise<SignPurchaseResult> => interact(async () => {
+      const open = requireUnlocked();
+      const payer = root ?? open;
+      const p = params as SignPurchaseParams | undefined;
+      const fail = (m: string): never => { throw new Error(`${m} Nothing was paid.`); };
+      if (!isOrderId(p?.order)) fail('That is not an order.');
+      if (p!.memo !== orderMemo(p!.order)) fail('That payment does not carry its order’s memo.');
+      const to = typeof p!.to === 'string' ? p!.to.trim() : '';
+      if (!isMainnetStandardAddress(to)) fail('The artist’s address is not a standard mainnet address.');
+      if (to === payer.address) fail('This player cannot buy from itself.');
+      const amount = bigintParam(p!.amount, 'amount'), fee = bigintParam(p!.fee, 'fee'), nonce = bigintParam(p!.nonce, 'nonce'), balance = bigintParam(p!.balance, 'balance');
+      if (amount < 1n || amount > PRICE_MAX) fail('That price is not allowed.');
+      if (fee < 1n || fee > PURCHASE_FEE_CAP) fail('That network fee is not allowed.');
+      if (balance < amount + fee) fail(`This player has ${stxs(balance)} STX: not enough for ${stxs(amount)} STX and the ${stxs(fee)} STX network fee.`);
+      let split: { artistAmount: bigint; plays: bigint; playsTo: string; slot: number } | null = null;
+      if (p!.split) {
+        const sp = p!.split;
+        if (sp.contract !== SEND_MANY) fail('That is not the payment contract this box knows.');
+        if (sp.playsMemo !== playsMemoOf(p!.order)) fail('The plays share does not carry its order’s memo.');
+        const artistAmount = bigintParam(sp.artistAmount, 'artist share'), plays = bigintParam(sp.plays, 'plays share');
+        if (artistAmount < 1n || plays < 1n || artistAmount + plays !== amount) fail('The two parts do not add up to the price.');
+        if (!base || !isSlot(sp.slot) || sp.slot < 1) fail('That album wallet is not one of this player’s.');
+        const own = await slotOf(base!, sp.slot);
+        if (own.address !== sp.playsTo) fail('The plays are not going into an album wallet of this player.');
+        split = { artistAmount, plays, playsTo: own.address, slot: sp.slot };
+      }
+      const title = typeof p!.title === 'string' ? p!.title.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+      await deps.ui.act({
+        kind: 'purchase',
+        title: title ? `Buy “${title}”` : 'Buy this album',
+        lines: [
+          `Pay ${stxs(amount)} STX from this player.`,
+          ...(split ? [
+            `${stxs(split.artistAmount)} STX goes straight to the artist: ${to}`,
+            `${stxs(split.plays)} STX goes into a new album wallet of this player (No. ${split.slot}), as plays of this album. Both parts are paid together, or neither.`
+          ] : [`Paid straight to the artist: ${to}`]),
+          `Network fee ${stxs(fee)} STX. Left in this player: ${stxs(balance - amount - fee)} STX.`,
+          'Xtrata takes nothing and never holds the money. A payment cannot be undone: check the artist’s address.'
+        ],
+        confirmLabel: `Pay ${stxs(amount)} STX`
+      }, async () => undefined);
+      if (identity !== open || (root ?? open) !== payer) throw new Error('Wallet locked before the payment was signed. Nothing was paid.');
+      if (signing) throw new Error('Still signing. Try again in a moment.');
+      signing = true;
+      try {
+        const tx = split
+          ? await makeContractCall({ ...purchaseSplitOptions(payer.address, payer.publicKey, { contract: SEND_MANY, artist: to, artistAmount: split.artistAmount, memo: p!.memo, playsTo: split.playsTo, plays: split.plays, playsMemo: p!.split!.playsMemo, fee, nonce }), senderKey: payer.privateKey })
+          : await makeSTXTokenTransfer({ ...purchaseTransferOptions(to, amount, p!.memo, fee, nonce), senderKey: payer.privateKey });
+        refreshIdle();
+        return { raw: toHex(tx.serialize()), txid: '0x' + tx.txid(), from: payer.address, to, amount: amount.toString(), fee: fee.toString() };
+      } finally { signing = false; }
     }),
 
     /**

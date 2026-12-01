@@ -1834,6 +1834,37 @@ describe('backup proofs: backed up once, backed up on every device (claude/radio
   });
 });
 
+describe('buying an edition from the player (claude/radio-pay-from-player.md)', () => {
+  const ARTIST = 'SP10W2EEM757922QTVDZZ5CSEW55JEFNN30J69TM7';
+  const order = { order: 'aaaaaaaaaaaaaaaa', to: ARTIST, amount: '1000000', memo: 'buy aaaaaaaaaaaaaaaa' };
+  const player = async (balance: bigint) => {
+    const s = setup({ passkeyOnly: true }); s.setMain(undefined);
+    await s.ppp.forceRefresh(); await s.ppp.create();
+    s.chain.balance = balance;
+    await s.ppp.forceRefresh();
+    return s;
+  };
+
+  it('pays the artist exactly, from the player, after the box shows it; the page sends what was signed', async () => {
+    const s = await player(1_500_000n);
+    expect(s.ppp.canPayFromPlayer()).toBe(true);
+    expect(s.ppp.ownBalance()).toBe(1_500_000n);
+    const txid = await s.ppp.payFromPlayer(order, 'Test Press');
+    expect(txid).toMatch(/^0x[0-9a-f]{64}$/);
+    expect(s.chain.broadcasts).toHaveLength(1);
+    const tx = deserializeTransaction(s.chain.broadcasts[0]) as any;
+    expect(cvToJSON(tx.payload.recipient).value).toBe(ARTIST);
+    expect(String(tx.payload.amount)).toBe('1000000');
+  });
+
+  it('not enough in the player says so plainly, and nothing is signed or sent', async () => {
+    const s = await player(400_000n);
+    await expect(s.ppp.payFromPlayer(order, 'Test Press')).rejects.toThrow('Your player has 0.4 STX: this costs 1 STX plus a 0.003 STX network fee. Add plays under You, or pay from a Stacks wallet.');
+    expect(s.chain.broadcasts).toHaveLength(0);
+    expect(s.requests.some(([m]) => m === 'listening.signPurchase')).toBe(false);
+  });
+});
+
 describe('over 1 STX', () => {
   it('stops a player that is not backed up, exactly as before', async () => {
     const s = setup({ passkeyOnly: true }); s.setMain(undefined);

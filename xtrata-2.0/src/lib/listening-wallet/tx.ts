@@ -170,3 +170,29 @@ export function inscriptionSendOptions(address: string, publicKey: string, p: { 
     postConditions: [makeStandardNonFungiblePostCondition(address, NonFungibleConditionCode.Sends, createAssetInfo(contractAddress, contractName, CORE_ASSET), Cl.uint(p.inscription))]
   };
 }
+
+// ---------------------------------------------------------------- buying an edition from the player (claude/radio-pay-from-player.md)
+/** The most a purchase's network fee may be (a send-many call is a little bigger than a transfer). */
+export const PURCHASE_FEE_CAP = 20_000n;
+/** An edition bought from the player: one STX transfer straight to the artist, with the order's memo. */
+export function purchaseTransferOptions(artist: string, amount: bigint, memo: string, fee: bigint, nonce: bigint) {
+  return { recipient: artist, amount, fee, nonce, network: new StacksMainnet(), memo, anchorMode: AnchorMode.Any };
+}
+/**
+ * An edition with plays included, bought from the player: ONE call to the public send-many contract with exactly two
+ * legs (the artist's share with the order's memo, and the plays share into the buyer's own album wallet with its memo),
+ * both or neither. Deny mode: the player can send exactly the total and nothing else.
+ */
+export function purchaseSplitOptions(address: string, publicKey: string, p: {
+  contract: string; artist: string; artistAmount: bigint; memo: string; playsTo: string; plays: bigint; playsMemo: string; fee: bigint; nonce: bigint;
+}) {
+  const [contractAddress, contractName] = p.contract.split('.');
+  const leg = (to: string, ustx: bigint, memo: string) => Cl.tuple({ to: Cl.standardPrincipal(to), ustx: Cl.uint(ustx), memo: Cl.buffer(new TextEncoder().encode(memo)) });
+  return {
+    contractAddress, contractName, functionName: 'send-many',
+    functionArgs: [Cl.list([leg(p.artist, p.artistAmount, p.memo), leg(p.playsTo, p.plays, p.playsMemo)])],
+    publicKey, fee: p.fee, nonce: p.nonce, network: new StacksMainnet(), anchorMode: AnchorMode.Any,
+    postConditionMode: PostConditionMode.Deny,
+    postConditions: [makeStandardSTXPostCondition(address, FungibleConditionCode.Equal, p.artistAmount + p.plays)]
+  };
+}

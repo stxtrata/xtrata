@@ -66,6 +66,8 @@ export interface StatusResult {
  *   listening.signEditionStatement signs a later "human made" declaration or a shop note; claude/radio-shop-tab-plan.md),
  * `backupProof` (listening.backup also returns a signed proof that the words were checked; listening.backupProof signs
  *   one for a player backed up before; listening.restoreBackup takes one back on another device: claude/radio-backup-proof.md),
+ * `payFromPlayer` (listening.signPurchase: buy an edition with the player's own STX, shown and confirmed in a panel;
+ *   claude/radio-pay-from-player.md),
  * `give` (listening.signGive: give this player's copy of an edition to another player, recipient confirmed in a panel; moves no money),
  * `edition` (listening.signEdition: sign an edition or its sale terms, shown in a panel; moves nothing),
  * `playsIncluded` (signEdition also signs a plays share: part of each copy's price that funds the buyer's plays),
@@ -74,7 +76,7 @@ export interface StatusResult {
  * `likeFee` (listening.signLike accepts the 0.0003 STX like fee; a box without it signs likes at 0.0002 only),
  * `phrase` (new players have a 24-word backup phrase that opens in other Stacks wallets; listening.backup shows it in the box).
  */
-export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof'] as const;
+export const LISTENING_FEATURES = ['cancel', 'like', 'standalone', 'multi', 'partial', 'slots', 'rootLike', 'move', 'phrase', 'award', 'sendRecord', 'shelf', 'another', 'forget', 'likeFee', 'edition', 'playsIncluded', 'rootPlay', 'give', 'editionWords', 'backupProof', 'payFromPlayer'] as const;
 
 /** `listening.status`: the connected main wallet, if any, so the box answers for that address's listening wallet. */
 export interface StatusParams {
@@ -284,6 +286,18 @@ export interface SignEditionStatementParams { kind: 'human' | 'note'; content: u
 export interface SignEditionStatementResult { request: { artist: string; edition: string; issued: number; version?: string; note?: string }; signature: string }
 /** A signed proof that this player's 24 backup words were written down and checked (src/lib/listening-wallet/backup.ts). */
 export interface BackupProofResult { player: string; at: number; signature: string }
+/**
+ * `listening.signPurchase`: buy an edition with the player's own STX (the passkey's own wallet pays, whichever album
+ * is open). `to`, `amount` and `memo` are the order's; with plays included, `split` names the album wallet by NUMBER and
+ * the box works out its address itself, so the plays can only land in this listener's own album wallet. `title` is only
+ * shown. `balance` and `nonce` are the paying wallet's.
+ */
+export interface SignPurchaseParams {
+  order: string; title?: string; to: string; amount: string; memo: string;
+  split?: { contract: string; artistAmount: string; playsTo: string; plays: string; playsMemo: string; slot: number };
+  fee: string; nonce: string; balance: string;
+}
+export interface SignPurchaseResult extends SignedResult { from: string; to: string; amount: string; fee: string }
 export interface SignShelfResult { request: { action: string; release: string; player: string; issued: number }; signature: string }
 
 export interface MoveResult extends SignedResult {
