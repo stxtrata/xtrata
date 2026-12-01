@@ -114,6 +114,9 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
   let address: string | undefined;
   let songs: MasterSong[] | null = null, releases: MasterRelease[] | null = null, images: number[] | null = null;
   let songsFailed = false, releasesFailed = false, countsFailed = false, imagesFailed = false;
+  // Choosing songs: what is searched for, and which wallets' lists are open (by wallet; unset: the default).
+  let search = '';
+  const groupOpen = new Map<string, boolean>();
   // The other wallets read with this player (stage 4), and those whose songs could not be read.
   let othersKey = '', othersFailed: string[] = [];
   const otherWallets = (a: string) => (deps.others?.() ?? []).filter((w, i, all) => w !== a && all.indexOf(w) === i);
@@ -435,6 +438,86 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     return g;
   }
 
+  const titleOf = (s: MasterSong | undefined, id: number) => (s?.title || '').trim() || `Untitled #${id}`;
+  /** The songs by wallet: the player's own first, then its other wallets in their order. */
+  function groups(): { wallet: string; songs: MasterSong[] }[] {
+    const order = [address!, ...otherWallets(address!)];
+    const out = order.map((w) => ({ wallet: w, songs: (songs ?? []).filter((s) => (s.holder ?? address) === w) }));
+    return out.filter((g) => g.songs.length);
+  }
+  const label = (w: string) => (w === address ? 'This player' : whoIs(w));
+  const toggle = (id: number) => {
+    const at = draft.tracks.indexOf(id);
+    draft.tracks = at >= 0 ? draft.tracks.filter((x) => x !== id) : [...draft.tracks, id];
+    if (draft.cover !== null && !draft.tracks.includes(draft.cover) && !(images ?? []).includes(draft.cover)) draft.cover = null;
+    if (draft.cover === null && draft.tracks.length && !(images ?? []).length) draft.cover = draft.tracks[0];
+    problem = ''; bump();
+  };
+  const move = (i: number, by: number) => {
+    const j = i + by;
+    if (j < 0 || j >= draft.tracks.length) return;
+    const t = [...draft.tracks]; [t[i], t[j]] = [t[j], t[i]]; draft.tracks = t; bump();
+  };
+
+  /** The running order (move up, down, take out), a search, and the songs by wallet in a scrolling box of their own. */
+  function songPicker(): HTMLElement {
+    const wrap = el('div', 'mst-picker');
+    if (draft.tracks.length) {
+      const order = el('ol', 'mst-order');
+      draft.tracks.forEach((id, i) => {
+        const s = songs?.find((x) => x.id === id), w = elsewhere(id);
+        const li = el('li', 'mst-ord');
+        const txt = el('span', 'mst-ordt');
+        txt.append(el('b', '', titleOf(s, id)), el('small', '', [s?.artist, w ? `in ${whoIs(w)}` : ''].filter(Boolean).join(' · ')));
+        const up = btn('mst-ordb', '↑', () => move(i, -1), `ord-up-${id}`); up.disabled = i === 0; up.setAttribute('aria-label', `Move ${titleOf(s, id)} up`);
+        const down = btn('mst-ordb', '↓', () => move(i, 1), `ord-down-${id}`); down.disabled = i === draft.tracks.length - 1; down.setAttribute('aria-label', `Move ${titleOf(s, id)} down`);
+        const out = btn('mst-ordb', '✕', () => toggle(id), `ord-out-${id}`); out.setAttribute('aria-label', `Take ${titleOf(s, id)} out`);
+        li.append(el('span', 'mst-no', String(i + 1)), art(id), txt, up, down, out);
+        order.append(li);
+      });
+      wrap.append(el('p', 'mst-sub', `Running order · ${count(draft.tracks.length, 'song')}`), order);
+    }
+    const find = el('input', 'mst-in mst-search') as HTMLInputElement;
+    find.type = 'search'; find.placeholder = 'Search by title, artist, wallet or #number'; find.value = search; find.dataset.k = 'song-search';
+    find.setAttribute('aria-label', 'Search your songs');
+    find.oninput = () => { search = find.value; bump(); };
+    wrap.append(find);
+    const q = search.trim().toLowerCase().replace(/^#/, '');
+    const box = el('div', 'mst-pickbox');
+    box.dataset.scroll = 'songs';
+    let shown = 0;
+    const all = groups();
+    for (const [n, g] of all.entries()) {
+      const match = (s: MasterSong) => !q || `${titleOf(s, s.id)} ${s.artist} ${label(g.wallet)} ${s.id}`.toLowerCase().includes(q);
+      const list = g.songs.filter(match);
+      if (!list.length) continue;
+      shown += list.length;
+      const picked = g.songs.filter((s) => draft.tracks.includes(s.id)).length;
+      const d = el('details', 'mst-grp') as HTMLDetailsElement;
+      d.dataset.g = g.wallet;
+      // Searching opens every wallet with a match; otherwise as the artist left it (the first wallet, or one with songs picked, open).
+      d.open = q ? true : groupOpen.get(g.wallet) ?? (n === 0 || picked > 0 || all.length === 1);
+      d.ontoggle = () => { if (!q) groupOpen.set(g.wallet, d.open); };
+      const sum = el('summary', 'mst-grph');
+      sum.append(el('b', '', label(g.wallet)), el('span', '', ` · ${count(g.songs.length, 'song')}${picked ? ` · ${picked} picked` : ''}`));
+      const pick = el('ol', 'mst-pick');
+      for (const s of list) {
+        const at = draft.tracks.indexOf(s.id);
+        const b = btn(`mst-pk${at >= 0 ? ' on' : ''}`, '', () => toggle(s.id), `pick-${s.id}`);
+        b.setAttribute('aria-pressed', String(at >= 0));
+        const t = el('span', 'mst-pkt');
+        t.append(el('b', '', titleOf(s, s.id)), el('small', '', [s.artist, `#${s.id}`].filter(Boolean).join(' · ')));
+        b.append(el('span', 'mst-no', at >= 0 ? String(at + 1) : '+'), art(s.id), t);
+        const li = el('li'); li.append(b); pick.append(li);
+      }
+      d.append(sum, pick);
+      box.append(d);
+    }
+    if (!shown) box.append(el('p', 'mst-mute', q ? `No songs match “${search.trim()}”.` : 'No songs to choose from.'));
+    wrap.append(box);
+    return wrap;
+  }
+
   function builder(): HTMLElement {
     const box = el('section', 'mst-make');
     box.setAttribute('aria-label', 'Make an edition');
@@ -470,32 +553,16 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       return box;
     }
     box.append(el('h4', 'mst-mh', 'New edition'));
-    // Songs, in the order they will play.
-    const pick = el('ol', 'mst-pick');
-    for (const s of songs ?? []) {
-      const at = draft.tracks.indexOf(s.id);
-      const b = btn(`mst-pk${at >= 0 ? ' on' : ''}`, '', () => {
-        draft.tracks = at >= 0 ? draft.tracks.filter((x) => x !== s.id) : [...draft.tracks, s.id];
-        if (draft.cover !== null && !draft.tracks.includes(draft.cover) && !(images ?? []).includes(draft.cover)) draft.cover = null;
-        if (draft.cover === null && draft.tracks.length && !(images ?? []).length) draft.cover = draft.tracks[0];
-        problem = ''; bump();
-      }, `pick-${s.id}`);
-      b.setAttribute('aria-pressed', String(at >= 0));
-      const w = elsewhere(s.id);
-      const label = el('span', 'mst-pkt', s.title);
-      if (w) label.append(el('small', 'mst-in', ` · in ${whoIs(w)}`));
-      b.append(el('span', 'mst-no', at >= 0 ? String(at + 1) : '+'), art(s.id), label);
-      const li = el('li'); li.append(b); pick.append(li);
-    }
-    const fromOthers = draft.tracks.some((id) => elsewhere(id));
-    box.append(field('Songs', fromOthers
-      ? 'Tap them in the order they play. With songs from your other wallets, each sale is split equally by song between the wallets that hold them. Masters are for holding: listing one for sale pauses this edition.'
-      : 'Tap them in the order they play. Tap again to take one out.', pick));
+    // Songs: the running order chosen so far, then every song to choose from, by wallet, with a search.
+    box.append(field('Songs', draft.tracks.some((id) => elsewhere(id))
+      ? 'Tap songs below to add them in the order they play. With songs from your other wallets, each sale is split equally by song between the wallets that hold them. Masters are for holding: listing one for sale pauses this edition.'
+      : 'Tap songs below to add them in the order they play.', songPicker()));
     if (othersFailed.length) box.append(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now, so they are not offered.`));
     box.append(field('Title', '', textInput('title', 60, 'Name of the release')));
     box.append(field('Format', 'CD and vinyl are separate editions, each numbered on its own.', seg<Format>('format', [['vinyl', 'Vinyl'], ['cd', 'CD']])));
     // Cover: an image this player holds, or a chosen song's own artwork.
     const covers = el('div', 'mst-covers');
+    covers.dataset.scroll = 'covers';
     const choices = [...new Set([...draft.tracks, ...(images ?? [])])];
     for (const id of choices) {
       const b = btn(`mst-cv${draft.cover === id ? ' on' : ''}`, '', () => { draft.cover = id; problem = ''; bump(); }, `cover-${id}`);
@@ -588,6 +655,10 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     const focusKey = active && mount.contains(active) ? active.dataset.k : undefined;
     const sel = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? [active.selectionStart, active.selectionEnd] : null;
     const openFolds = [...mount.querySelectorAll('details[data-k]')].filter((d) => (d as HTMLDetailsElement).open).map((d) => (d as HTMLElement).dataset.k);
+    const closedFolds = [...mount.querySelectorAll('details[data-k]')].filter((d) => !(d as HTMLDetailsElement).open).map((d) => (d as HTMLElement).dataset.k);
+    // Scrolling boxes (the songs to choose from, the covers) keep where they were scrolled to.
+    const scrolled = new Map([...mount.querySelectorAll('[data-scroll]')].map((n) => [(n as HTMLElement).dataset.scroll!, (n as HTMLElement).scrollTop] as const));
+    const pageY = window.scrollY;
 
     const parts: HTMLElement[] = [];
     parts.push(el('p', 'mst-lead', 'You hold the master of these songs. Every play of them, by anyone on Xtrata, pays this player.'));
@@ -596,10 +667,22 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       p.append(btn('mst-again', 'Try again', reload));
       parts.push(p);
     } else if (songs) {
-      const list = el('ol', 'mst-songs');
-      for (const s of songs) list.append(songRow(s));
       if (othersFailed.length) parts.push(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now.`));
-      parts.push(el('h3', 'mst-h', `Your masters · ${songs.length.toLocaleString()}`), list);
+      parts.push(el('h3', 'mst-h', `Your masters · ${songs.length.toLocaleString()}`));
+      const all = groups();
+      if (all.length <= 1) { const list = el('ol', 'mst-songs'); for (const s of songs) list.append(songRow(s)); parts.push(list); }
+      else for (const [n, g] of all.entries()) {
+        // One fold per wallet (its state is kept across redraws by its data-k); the player's own starts open.
+        const d = el('details', 'mst-grp') as HTMLDetailsElement;
+        d.dataset.k = `mg-${g.wallet}`;
+        d.open = n === 0;
+        const sum = el('summary', 'mst-grph');
+        sum.append(el('b', '', label(g.wallet)), el('span', '', ` · ${count(g.songs.length, 'song')}`));
+        const list = el('ol', 'mst-songs');
+        for (const s of g.songs) list.append(songRow(s));
+        d.append(sum, list);
+        parts.push(d);
+      }
     }
     parts.push(el('h3', 'mst-h', 'Your editions'));
     if (working) parts.push(el('p', 'mst-work', working));
@@ -634,9 +717,14 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     }
     mount.replaceChildren(...parts);
     for (const k of openFolds) { const m = mount.querySelector(`details[data-k="${k}"]`) as HTMLDetailsElement | null; if (m) m.open = true; }
+    for (const k of closedFolds) { const m = mount.querySelector(`details[data-k="${k}"]`) as HTMLDetailsElement | null; if (m) m.open = false; }
+    for (const [k, top] of scrolled) { const m = mount.querySelector(`[data-scroll="${k}"]`) as HTMLElement | null; if (m) m.scrollTop = top; }
+    // And the page stays where it was (a redraw can briefly change the height and let the browser move it).
+    if (Math.abs(window.scrollY - pageY) > 1) window.scrollTo({ top: pageY });
     if (focusKey) {
       const again = mount.querySelector(`[data-k="${CSS.escape(focusKey)}"]`) as HTMLElement | null;
-      again?.focus();
+      // Never scroll the page to it: a redraw (artwork arriving, say) must not pull the page back to the last tap.
+      again?.focus({ preventScroll: true });
       if (sel && (again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement)) { try { again.setSelectionRange(sel[0], sel[1]); } catch { /* a field without a cursor */ } }
     }
   }
