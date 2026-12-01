@@ -500,8 +500,12 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   html[data-view=album][data-sheet] .ppp-fold{display:none}
   html[data-view=album][data-sheet=music] .ppp-shelf:not([hidden]),html[data-view=album][data-sheet=gifts] .ppp-gifts:not([hidden]),
   html[data-view=album][data-sheet=device] .ppp-wallets:not([hidden]),html[data-view=album][data-sheet=device] .ppp-recent:not([hidden]),
-  html[data-view=album][data-sheet=device] .ppp-more:not([hidden]),html[data-view=album][data-sheet=device] .ppp-move:not([hidden]){display:block}
+  html[data-view=album][data-sheet=device] .ppp-more:not([hidden]),html[data-view=album][data-sheet=device] .ppp-move:not([hidden]),html[data-view=album][data-sheet=device] .ppp-umbrella:not([hidden]){display:block}
   .ppp-move-body p{margin:6px 0}.ppp-move-body code{word-break:break-all}.ppp-move-body p>button{margin-left:6px}
+  .ppp-umbrella-body p{margin:6px 0}.ppp-umbrella-body code{word-break:break-all;display:block;font-size:11px;opacity:.7;margin:-4px 0 6px}.ppp-umbrella-body p>button{margin-left:6px}
+  .ppp-umbrella-warn{border:1px solid #6b5a1e;background:rgba(255,196,0,.07);border-radius:10px;padding:4px 10px;margin:6px 0}
+  .ppp-umbrella-ack{display:flex;align-items:center;gap:6px;margin:6px 0;color:var(--fg,#e8ecf2);cursor:pointer}
+  .ppp-umbrella-songs{margin:2px 0 8px;padding-left:18px;max-height:220px;overflow:auto}.ppp-umbrella-songs li{margin:1px 0}
   .album,.albumlist{color:#f2f0ea;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
   .album button,.albumlist button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
   .album button:disabled,.albumlist button:disabled{cursor:default;opacity:.4}
@@ -2065,7 +2069,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=43f94c79accf');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=c73d2c11a75b');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

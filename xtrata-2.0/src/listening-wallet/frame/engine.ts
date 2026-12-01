@@ -23,9 +23,10 @@ import { asSignedBackup, signBackupProof, validateBackupProof, verifyBackupProof
 import { contentHash, editionLabel, HUMAN_DEFINITIONS, HUMAN_NOW, humanDigest, playsFor, shopNoteDigest, signDigest, termsDigest, validateContent, validateHuman, validateShopNote, validateTerms, type EditionContent } from '../../lib/music-releases/edition';
 import type {
   BackupProofResult, BindSlotParams, BindSlotResult, LinkParams, LinkResult, MoveParams, MoveResult, OpenSlotResult, ReturnParams, ReturnResult, SessionSummary, SignedResult, SignLikeParams,
-  SendRecordParams, SendRecordResult, SignPurchaseParams, SignPurchaseResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
+  SendRecordParams, SendRecordResult, SignPurchaseParams, SignPurchaseResult, SignListenerParams, SignListenerResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfParams, SignShelfResult, SignAwardParams, SignAwardResult, SignPlayParams, SlotAddressResult, SlotParams, StatusParams, StatusResult, TermsParams, UnlockParams, UnlockResult
 } from '../../lib/listening-wallet/messages';
 import { LISTENING_FEATURES } from '../../lib/listening-wallet/messages';
+import { signListenerStatement, validateListenerStatement, type ListenerStatement } from '../../lib/listening-wallet/listener';
 
 
 export interface PasskeyPort {
@@ -61,7 +62,7 @@ export interface PasskeyPort {
 }
 
 export interface Panel {
-  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record' | 'give' | 'edition' | 'purchase';
+  kind: 'forget' | 'create' | 'confirm-passkey' | 'verify-passkey' | 'unlock' | 'session' | 'return' | 'link' | 'backup' | 'phrase' | 'phrase-check' | 'award' | 'send-record' | 'give' | 'edition' | 'purchase' | 'listener';
   title: string;
   /**
    * One or two plain lines shown above the button. When set, `lines` and `warnings` fold into a
@@ -1132,6 +1133,63 @@ export function createListeningEngine(deps: {
      * giving player (the passkey's own wallet) and the time, shows the FULL recipient, and signs only once the listener
      * confirms. Structured data under the shelf domain, not a transaction: it moves no money, only who keeps the copy.
      */
+    /**
+     * The player's side of a statement about a Stacks wallet under it (claude/listener-umbrella-plan.md). The box fills in
+     * the player (the passkey's own wallet) and the time, and shows the FULL wallet address: the page only names it.
+     */
+    'listening.signListener': (params: unknown): Promise<SignListenerResult> => interact(async () => {
+      const open = requireUnlocked();
+      const me = root ?? open;
+      const p = params as SignListenerParams | undefined;
+      if (!['join', 'leave', 'primary', 'hide', 'show'].includes(p?.action as string)) throw new Error('Unknown request about your wallets. Nothing was signed.');
+      // A join or a main name is signed by the wallet first: the page passes that statement's time so both sign the same one.
+      const at = now();
+      const issued = Number.isSafeInteger(p!.issued) && Math.abs(at - (p!.issued as number)) < 10 * 60_000 ? p!.issued as number : at;
+      let request: ListenerStatement;
+      try { request = validateListenerStatement({ action: p!.action, listener: me.address, wallet: p!.wallet, issued }, at); }
+      catch (e) { throw new Error((e as Error).message + ' Nothing was signed.'); }
+      const name = typeof p!.name === 'string' && /^[a-z0-9._-]{1,64}$/i.test(p!.name) ? ` (${p!.name})` : '';
+      const w = request.wallet;
+      const panel = {
+        join: { title: 'Add a wallet to your player', confirmLabel: 'Add it', lines: [
+          `Add this wallet${name}: ${w}`,
+          'Check every character. Add only a wallet of yours, or of someone you make music with.',
+          'Its songs count as this player’s, and this player can sign compilations of them. Either side can take it out at any time; nothing made before is undone.',
+          'This is a signature, not a payment: nothing is spent or moved.'
+        ], warnings: ['Anyone can see that this wallet and this player belong together (you can hide it from the list later).'] },
+        leave: { title: 'Take a wallet out', confirmLabel: 'Take it out', lines: [
+          `Take this wallet${name} out of your player: ${w}`,
+          'Its songs stop counting as this player’s for anything new. Anything made before stays as it is. It can join again later, signed again by both.',
+          'This is a signature, not a payment: nothing is spent or moved.'
+        ] },
+        primary: { title: 'Make it your main name', confirmLabel: 'Make it the main name', lines: [
+          `Show your player under this wallet’s name${name}: ${w}`,
+          'The main name can change once a week, and the old one is shown beside it for 7 days.',
+          'This is a signature, not a payment: nothing is spent or moved.'
+        ] },
+        hide: { title: 'Hide a wallet', confirmLabel: 'Hide it', lines: [
+          `Take this wallet${name} off your player’s public list: ${w}`,
+          'It stays yours under this player, and its songs still count. You can show it again any time.',
+          'This is a signature, not a payment: nothing is spent or moved.'
+        ] },
+        show: { title: 'Show a wallet', confirmLabel: 'Show it', lines: [
+          `List this wallet${name} publicly with your player again: ${w}`,
+          'This is a signature, not a payment: nothing is spent or moved.'
+        ] }
+      }[request.action as SignListenerParams['action']];
+      await deps.ui.act({ kind: 'listener', ...panel }, async () => undefined);
+      if (identity !== open || (root ?? open) !== me) throw new Error('Wallet locked before it was signed. Nothing was signed.');
+      return { request, signature: signListenerStatement(request, me.privateKey) };
+    }),
+
+    /** The player's own read of the wallets under it, hidden ones included. No panel: it changes nothing and grants nothing. */
+    'listening.listenerRead': async (): Promise<SignListenerResult> => {
+      const open = requireUnlocked();
+      const me = root ?? open;
+      const request = validateListenerStatement({ action: 'read', listener: me.address, wallet: me.address, issued: now() }, now());
+      return { request, signature: signListenerStatement(request, me.privateKey) };
+    },
+
     'listening.signGive': (params: unknown): Promise<SignGiveResult> => interact(async () => {
       const open = requireUnlocked();
       const me = root ?? open;

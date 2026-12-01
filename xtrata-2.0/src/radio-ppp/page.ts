@@ -30,6 +30,7 @@ import { createAwardWalk, type AwardScreen } from './award-view';
 import { createReleases } from './releases';
 import { createReplace } from './replace';
 import { createMove } from './move';
+import { createUmbrella } from './umbrella';
 import { createShop, type ShopEdition } from './shop';
 import type { PlayerView } from '../lib/listening-wallet/gift-players';
 import { copyButton, copyText } from './feedback';
@@ -96,7 +97,7 @@ function start(root: HTMLElement) {
       const client = new WalletBridgeClient({ walletOrigin: origin, frame, timeoutMs: 30 * 60_000 });
       // Every request that shows a panel and waits for a tap belongs here: anything else is cut off after 10 seconds.
       const INTERACTIVE = new Set(['listening.unlock', 'listening.link', 'listening.prove', 'listening.backup', 'listening.signAward', 'listening.approveSession', 'listening.prepareReturn', 'listening.signEdition',
-        'listening.signSendRecord', 'listening.signGive', 'listening.signEditionStatement', 'listening.signPurchase', 'listening.forget']);
+        'listening.signSendRecord', 'listening.signGive', 'listening.signEditionStatement', 'listening.signPurchase', 'listening.forget', 'listening.signListener']);
       const request = <T,>(method: string, params?: unknown) => INTERACTIVE.has(method)
         ? client.request<T>(method as never, params)
         : Promise.race([
@@ -372,6 +373,21 @@ function start(root: HTMLElement) {
       get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
       set: (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* best effort */ } }
     }
+  });
+  // Other Stacks wallets under this player (umbrella.ts, claude/listener-umbrella-plan.md).
+  const umbrella = createUmbrella({
+    json,
+    player: () => { const s = ppp.snapshot(); const root = s.slot === 0 ? s.listening : s.root; const unlocked = !!root && ['ready', 'fund', 'over', 'link'].includes(s.step); return { root, unlocked, canSign: unlocked && ppp.canListener() }; },
+    connected: () => { const s = sessionStore.load(); return s.isConnected && s.network === 'mainnet' ? s.address : undefined; },
+    hasStacksWallet: () => hasInstalledStacksWallet(),
+    signWallet: (wallet, data) => requestStructuredSignature({ ...data, network: 'mainnet', stxAddress: wallet }),
+    signListener: (action, wallet, name, issued) => ppp.signListener(action, wallet, name, issued),
+    readOwn: () => ppp.listenerRead(),
+    nameOf: (address) => nameOf(address) ?? undefined,
+    who: (address) => who(address),
+    busy: () => !!ppp.snapshot().busy,
+    changed: () => render(ppp.snapshot()),
+    now: () => Date.now()
   });
   /** The albums a player shows: the ones every player comes loaded with, then the releases this player has added. */
   const loadedAlbums = (): PlayerView[] => { const seen = new Set(featured.map((p) => p.id)); return [...featured, ...releases.albums().filter((p) => !seen.has(p.id))].filter((p) => !releases.isArchived(p.id)); };
@@ -1234,6 +1250,28 @@ function start(root: HTMLElement) {
     if (body.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT') return;
     body.replaceChildren(...(out ?? []));
   }
+  /** "Your wallets" (umbrella.ts): a fold of its own under "This device", after "Move to another player". */
+  function renderUmbrella(s: Snapshot) {
+    let fold = root.querySelector('.ppp-umbrella') as HTMLDetailsElement | null;
+    if (!fold) {
+      const after = root.querySelector('.ppp-move') ?? root.querySelector('.ppp-wallets');
+      if (!after) return;
+      fold = document.createElement('details');
+      fold.className = 'ppp-fold ppp-umbrella';
+      fold.append(el('summary', '👥 Your wallets'), el('div', '', 'ppp-umbrella-body'));
+      after.after(fold);
+    }
+    fold.ontoggle ??= () => render(ppp.snapshot());
+    const shown = s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step);
+    fold.hidden = !shown;
+    if (!shown) return;
+    const body = fold.querySelector('.ppp-umbrella-body') as HTMLElement;
+    const out = umbrella.body(fold.open);
+    // Never pull an address field out from under someone typing in it.
+    const a = document.activeElement as HTMLInputElement | null;
+    if (a && body.contains(a) && a.tagName === 'INPUT' && a.type === 'text') return;
+    body.replaceChildren(...(out ?? []));
+  }
   function returnPicker(s: Snapshot): HTMLElement {
     const box = el('div', '', 'ppp-pick');
     if (s.funderMultiple && s.returnToKind === 'funder')
@@ -1921,6 +1959,7 @@ function start(root: HTMLElement) {
     renderPaid(s);
     $('.ppp-wallets').hidden = !(facts.childElementCount || more.length);
     renderMove(s);
+    renderUmbrella(s);
     $('.ppp-more').hidden = !lines.length;
     const history = $('.ppp-history');
     history.hidden = !s.entries.length;

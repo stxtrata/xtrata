@@ -65,6 +65,10 @@ export type WalletMethod =
   | 'listening.restoreBackup'
   /** Buy an edition from the player: shown and confirmed inside the frame; pays the artist (and the buyer's own album wallet) exactly. */
   | 'listening.signPurchase'
+  /** Join, take out, hide or show a Stacks wallet under this player, or make it the main name: shown first, moves nothing. */
+  | 'listening.signListener'
+  /** The player's own read of the wallets under it (hidden ones included): no panel, changes nothing. */
+  | 'listening.listenerRead'
   /** The second passkey check a `quick` starter player skipped; nothing is signed. */
   | 'listening.prove'
   /** Ask the listener (inside the frame) to approve session spending terms. */
@@ -120,6 +124,8 @@ export const WALLET_METHODS: readonly WalletMethod[] = [
   'listening.backupProof',
   'listening.restoreBackup',
   'listening.signPurchase',
+  'listening.signListener',
+  'listening.listenerRead',
   'listening.signAward',
   'listening.signSendRecord',
   'listening.signShelf',
