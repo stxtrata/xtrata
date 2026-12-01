@@ -95,6 +95,8 @@ export function createShop(deps: ShopDeps) {
   let humanOnly = deps.store.get(HUMAN_KEY) === '1';
   let wanted: string | null = (() => { try { const u = new URLSearchParams(location.search); const id = u.get('release'); return id && u.get('buy') === '1' ? id : null; } catch { return null; } })();
   const byKey = new Map<string, ShopEdition>();
+  /** The edition that was out when the tab was left: taken out again on return. */
+  let resume: string | null = null;
 
   async function load() {
     if (loading) return;
@@ -249,7 +251,9 @@ export function createShop(deps: ShopDeps) {
 
   /** The shop, up to date. `visible`: the Shop tab is on screen (only then is the list read, and a sheet kept open). */
   function render(visible: boolean): HTMLElement {
-    if (!visible) { if (rack.current()) rack.takeOut(null); return root; }
+    // Leaving the tab puts the edition back on the shelf; coming back (from paying in the wallet box under You, say) takes it out again.
+    if (!visible) { const out = rack.current(); if (out) { resume = out; rack.takeOut(null); } return root; }
+    if (resume) { const key = resume; resume = null; if (byKey.has(key) || shown().some((e) => 'e:' + e.id === key)) { rack.render(); rack.takeOut(key); } }
     if (!loading && Date.now() - list.at > (list.error ? 15_000 : STALE_MS)) void load();
     // A link from the 3D shop (?release=…&buy=1): open on that edition once the list has it.
     if (wanted && list.items) {
