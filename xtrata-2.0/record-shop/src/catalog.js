@@ -79,6 +79,11 @@ function normEdition(r,ids){
   if(!(Number.isSafeInteger(e.size)&&e.size>0)||!nat(e.sold)||!nat(e.reserved)||!nat(e.remaining)||!/^\d{1,15}$/.test(String(e.price)))throw new Error('edition: bad counts for '+r.id);
   const o={...r,flags:Array.isArray(r.flags)?r.flags:[],trust:'artist',tracks:r.tracks.map((t,i)=>({...t,n:i+1}))};
   o.edition={...e,notes:e.notes&&typeof e.notes==='object'?e.notes:{},soldOut:e.soldOut===true||e.remaining===0};
+  // words: "human made", the artist's shop note, paid per song, song notes. Anything malformed is dropped, never guessed.
+  const h=e.human;o.edition.human=h&&(h.how==='pressed'||h.how==='declared')&&typeof h.definition==='string'&&h.definition?{how:h.how,definition:h.definition,at:Number.isSafeInteger(h.at)?h.at:null}:null;
+  o.edition.shopNote=typeof e.shopNote==='string'&&e.shopNote.trim()?e.shopNote:null;
+  o.edition.payout=e.payout==='per-song'?'per-song':null;o.edition.payoutText=o.edition.payout&&typeof e.payoutText==='string'?e.payoutText:null;
+  const ids2=new Set(o.tracks.map(t=>t.id));o.edition.songNotes=Array.isArray(e.songNotes)?e.songNotes.filter(x=>x&&ids2.has(x.id)&&typeof x.note==='string'&&x.note):[];
   o.seconds=o.tracks.reduce((a,t)=>a+t.seconds,0);
   o.vinyl=o.type==='single'?7:12;o.isEdition=true;
   return o;

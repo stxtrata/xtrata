@@ -80,6 +80,18 @@ Numbered, limited runs an artist signed in the radio's Masters tab and put "in t
   is replaced). The radio reserves, numbers on confirmed payment and keeps one copy per player. The shop never
   numbers, takes payments or holds money, and editions never go in the crate (baskets come with the split contract).
 - **Play:** an edition's songs play like any CD (30 s preview) or record (full), in the edition's track order.
+- **Words with an edition** (radio stage 2 and 4a, passed through by `editionRelease`):
+  - **Human made** (`edition.human`: pressed, or declared later with its date): a round "HUMAN MADE" sticker on the
+    case or sleeve (on the wall and in the hand), "✋ Human made" on the shelf tag and in the panel; tapping shows the
+    definition the artist signed and "Xtrata does not check it". Find has a "Human made" filter and the editions list a
+    "Human made only" switch.
+  - **The artist's shop note** (`edition.shopNote`): "From the artist" in the panel. It can change, so it is only ever
+    read from the catalogue (cached 30 s), never stored in the page.
+  - **Paid per song** (`edition.payout: 'per-song'`): "Paid per song: each sale is split equally between the wallets
+    that hold its songs" in the panel, with the signed wording (`PAYOUT_TEXT`) on tap. Buying is the same hand-off to
+    the radio, which builds and checks the one payment that pays every song's holder. While a master is listed on a
+    marketplace the radio refuses orders with its own message; the edition stays on sale, so the shop shows no pause.
+  - **Liner notes and song notes** (printed into the edition): folded "Liner notes" and "Song notes" in the panel.
 
 ## What it reads from the network
 

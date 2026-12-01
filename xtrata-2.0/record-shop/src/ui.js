@@ -46,19 +46,38 @@ export function initUI(app){
     return `<div class="ed" data-ed="${esc(rel.id)}"><p class="ed-label">${esc(d.label)}</p>
 <p class="ed-facts"><span class="ed-kind">${esc(d.kind)}</span> · ${esc(formatName(e.format))} · ${rel.tracks.length} track${rel.tracks.length>1?'s':''} · <b class="ed-price">${esc(d.price)}</b></p>
 <p class="ed-count"><b>${esc(d.sold)}</b> · <b class="${e.soldOut?'ed-out':''}">${esc(d.left)}</b> · edition of ${e.size}</p>
-<p class="ed-by">Released by <b>${esc(d.by)}</b></p>${notes?'<div class="ed-notes">'+notes+'</div>':''}
+<p class="ed-by">Released by <b>${esc(d.by)}</b></p>${U.edWords(rel)}${notes?'<div class="ed-notes">'+notes+'</div>':''}
 <p class="ed-act">${d.state.can?`<button data-${o.attr||'a'}="buy${o.attr==='m'?':'+esc(rel.id):''}" class="gold ed-buy">Buy · ${esc(d.price)}</button><span class="dim small">Opens the order page. Your copy is numbered once it is paid for.</span>`:`<span class="ed-state">${esc(d.state.text)}</span>`}</p></div>`;};
-  U.openEditions=()=>{const ED=app.editions,list=ED?ED.list:[];
+  // the words with an edition: "human made", the artist's note, paid per song, liner and song notes. Folded parts keep
+  // their open / closed state across re-renders of the panel (it redraws while a song plays).
+  const opened=new Set();document.addEventListener('toggle',e=>{const k=e.target&&e.target.dataset&&e.target.dataset.fold;if(k){if(e.target.open)opened.add(k);else opened.delete(k);}},true);
+  const fold=(k,summary,body,cls)=>`<details class="${cls}" data-fold="${esc(k)}"${opened.has(k)?' open':''}><summary>${summary}</summary>${body}</details>`;
+  const paras=t=>String(t).split(/\n{2,}/).map(p=>'<p>'+esc(p).replace(/\n/g,'<br>')+'</p>').join('');
+  const day=ms=>{try{return new Date(ms).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}catch(e){return 'unavailable';}};
+  U.edWords=rel=>{const e=rel.edition,id=rel.id;let h='';
+    if(e.human)h+=fold(id+':human','<span class="ed-human">✋ Human made</span>'+(e.human.how==='declared'?` <span class="dim small">· declared later, on ${esc(e.human.at?day(e.human.at):'unavailable')}</span>`:''),
+      `<p>${esc(e.human.definition)}</p><p class="dim small">The artist’s own declaration${e.human.how==='declared'?', made after the edition was pressed, for good':', printed into the edition'}. Xtrata does not check it.</p>`,'ed-fold');
+    if(e.shopNote)h+=`<div class="ed-shopnote"><b>From the artist</b>${paras(e.shopNote)}</div>`;
+    if(e.payout==='per-song')h+=fold(id+':pay','<span class="ed-pay">Paid per song:</span> each sale is split equally between the wallets that hold its songs',
+      `<p class="small">What the artist signed:</p><blockquote>${esc(e.payoutText||'unavailable')}</blockquote>`,'ed-fold');
+    const n=e.notes||{};if(n.liner)h+=fold(id+':liner','Liner notes',paras(n.liner),'ed-fold ed-paper');
+    if(e.songNotes&&e.songNotes.length){const title=sid=>{const t=rel.tracks.find(x=>x.id===sid);return t?t.n+'. '+t.title:'#'+sid;};
+      h+=fold(id+':songs','Song notes',e.songNotes.map(x=>`<p><b>${esc(title(x.id))}</b><br>${esc(x.note).replace(/\n/g,'<br>')}</p>`).join(''),'ed-fold ed-paper');}
+    return h;};
+  let humanOnly=false;
+  U.openEditions=()=>{const ED=app.editions,all=ED?ED.list:[],list=humanOnly?all.filter(r=>r.edition.human):all;
     const intro=`<h2>Artist editions</h2><p>Most of this shop is the open catalogue: every song released on Xtrata Music shows up here on its own, on CD and vinyl. <b>Artist editions</b>, on the shelves along the right-hand wall, are different:</p>
 <ul class="ed-why"><li><b>Released by the artist.</b> They chose the songs, the order, the cover and the format, and put it in the shop.</li>
 <li><b>Numbered and limited.</b> Each edition is a fixed run of copies. Yours gets its number when it is paid for.</li>
 <li><b>Fixed for good.</b> Songs, cover and size never change. Only the price of unsold copies can.</li>
-<li><b>Paid straight to the artist.</b> The artist sets the price and you pay them directly.</li>
+<li><b>Paid straight to the artist.</b> The artist sets the price and you pay them directly. Some editions are <b>paid per song</b>: each sale is shared equally between whoever holds each song.</li>
+<li><b>✋ Human made</b> marks music the artist declared made by people. It is their own word; Xtrata does not check it.</li>
 <li><b>CD and vinyl are separate editions</b>, each numbered on its own. Either way, the songs go into your player.</li></ul>`;
     const body=list.length?list.map(rel=>`<div class="res"><img alt="" src="${art.thumb(art.cover(rel))}"><div><b>${esc(rel.title)}</b><span>${esc(rel.artist)}</span>${U.editionHTML(rel,{attr:'m'})}</div><div class="rb"><button data-m="go:${esc(rel.id)}">Go to it</button></div></div>`).join('')
-      :`<p class="ed-state">${ED&&ED.state==='ok'?'No artist editions in the shop yet.':'Artist editions can’t be shown right now. Please come back a little later.'}</p>`;
-    U.modal('editions',intro+body,{wide:true,label:'Artist editions'});
-    handler=m=>{const [k,id]=m.split(/:(.*)/),rel=app.relById[id];if(!rel)return;if(k==='buy')return app.editions.buy(rel);U.closeModal();app.shop.openRelease(rel);};};
+      :`<p class="ed-state">${ED&&ED.state!=='ok'?'Artist editions can’t be shown right now. Please come back a little later.':humanOnly&&all.length?'No artist editions marked human made yet.':'No artist editions in the shop yet.'}</p>`;
+    const toggle=all.length?`<p><button data-m="humanonly" class="${humanOnly?'gold':''}" aria-pressed="${humanOnly}">✋ Human made only${humanOnly?' ✓':''}</button></p>`:'';
+    U.modal('editions',intro+toggle+body,{wide:true,label:'Artist editions'});
+    handler=m=>{if(m==='humanonly'){humanOnly=!humanOnly;U.openEditions();return;}const [k,id]=m.split(/:(.*)/),rel=app.relById[id];if(!rel)return;if(k==='buy')return app.editions.buy(rel);U.closeModal();app.shop.openRelease(rel);};};
   // ---------- finder ----------
   U.openFinder=(q='',filter='all')=>{let cur=filter;
     U.modal('finder',`<h2>Find a release</h2><p class="dim small">Search titles, artists, formats, release IDs, origins and every track title or ID. Use <b>#digits</b> for an exact inscription ID.</p>

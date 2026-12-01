@@ -35,7 +35,7 @@ export function initEditions(app){
   const strip=new THREE.MeshBasicMaterial({color:0xcff6ff});box(g,.03,.012,LEN-.2,strip,FRONT-.03,2.06,ZC,{cast:false});
   const lamp=new THREE.PointLight(0xe6f7ff,6,4.2,1.7);lamp.position.set(FRONT-.45,2.15,ZC);scene.add(lamp);
   // header sign: what makes these different, in plain words
-  const head=art.neon('ARTIST EDITIONS','Released by the artists · numbered · limited · paid straight to the artist','#58d7e8',1536,170);
+  const head=art.neon('ARTIST EDITIONS','Released by the artists · numbered · limited · paid straight to the artists','#58d7e8',1536,170);
   box(g,.03,.28,LEN-.12,M.black,FRONT-.012,2.205,ZC,{cast:false});
   const hp=plane(g,LEN-.16,.26,basic(head),FRONT-.03,2.205,ZC,RY);
   app.addPick(hp,{id:'sign:editions',title:'Artist editions',sub:'Signed, numbered, limited runs',hint:'Click to read how artist editions work',reach:7,click:()=>app.ui.openEditions()});
@@ -43,7 +43,7 @@ export function initEditions(app){
   // free-standing board at the end of the unit, readable from the middle of the shop
   const board=art.panel(512,400,(x,w,h)=>{x.fillStyle='#0d0b0a';x.fillRect(0,0,w,h);x.strokeStyle='#58d7e8';x.lineWidth=6;x.strokeRect(8,8,w-16,h-16);
     x.textAlign='center';x.fillStyle='#58d7e8';x.font='800 50px system-ui,sans-serif';x.fillText('NEW',w/2,72);x.fillStyle='#f4ead8';x.font='800 46px system-ui,sans-serif';x.fillText('ARTIST EDITIONS',w/2,130);
-    x.font='500 27px system-ui,sans-serif';x.fillStyle='#d9cdb8';['Limited runs released by the','artists themselves. Every copy','is numbered. The artist sets','the price and is paid directly.'].forEach((l,i)=>x.fillText(l,w/2,188+i*38));
+    x.font='500 27px system-ui,sans-serif';x.fillStyle='#d9cdb8';['Limited runs released by the','artists themselves. Every copy','is numbered. Artists set the','price and are paid directly.'].forEach((l,i)=>x.fillText(l,w/2,188+i*38));
     x.fillStyle='#f2b84b';x.font='700 26px system-ui,sans-serif';x.fillText('Tap to read more ▸',w/2,h-30);});
   const SX=6.95,SZ=Z0-.32;app.cyl(g,.16,.2,.04,M.dark,SX,.02,SZ);app.cyl(g,.014,.014,1.06,M.black,SX,.55,SZ,8);
   const TH=Math.atan2(-1,.55),bt=basic(board);                                           // faces the middle of the shop and the entrance
@@ -57,7 +57,7 @@ export function initEditions(app){
   function tagFor(rel){const e=rel.edition;return art.panel(320,96,(x,w,h)=>{const s=editionState(e);x.fillStyle=s.can?'#f4ead8':'#2a2522';x.fillRect(0,0,w,h);
     x.fillStyle=s.can?'#0f6f7d':'#f2b84b';x.fillRect(0,0,10,h);x.textAlign='left';x.textBaseline='middle';
     x.fillStyle=s.can?'#17120f':'#f4ead8';x.font='800 30px system-ui,sans-serif';x.fillText(fitText(x,(s.can?priceText(e.price)+' · ':'')+s.text,w-30),22,30);
-    x.font='600 21px system-ui,sans-serif';x.fillStyle=s.can?'#4a4038':'#c9bca6';x.fillText(fitText(x,e.name+' · '+formatName(e.format)+' · '+e.sold+' of '+e.size+' sold',w-30),22,70);});}
+    x.font='600 21px system-ui,sans-serif';x.fillStyle=s.can?'#4a4038':'#c9bca6';x.fillText(fitText(x,(e.human?'✋ Human made · ':'')+e.name+' · '+formatName(e.format)+' · '+e.sold+' of '+e.size+' sold',w-30),22,70);});}
   const tags=new Map();
 
   // looking at an edition starts loading its first song, so pressing play (or picking it up) starts at once
@@ -76,6 +76,7 @@ export function initEditions(app){
     for(const rel of row.items){const w=widthOf(rel),zc=z+w/2;z+=w;const y=row.y;
       if(rel.edition.format==='cd'){
         const m=new THREE.Mesh(ST.geo(rel),ST.caseMats(rel));m.castShadow=true;g.add(m);
+        app.models.stick(rel,m,CD.W/2-.036,CD.H/2-.036,(rel.type==='single'?CD.TS:CD.TA)/2+.0008,.062);   // "human made" sticker
         const s=ST.addSlot({fixture:'edition',kind:'face',own:true,rel,row:row.R,mesh:m,pos:new THREE.Vector3(FRONT+.035+CD.TA/2,y+.02+CD.H/2,zc),rotY:RY,normal:new THREE.Vector3(-1,0,0),z0:zc-w/2,z1:zc+w/2});
         row.R.slots.push(s);ST.primary[rel.id]=s;ED.cd.push(s);ST.place(s,0,false);
         const pm=new THREE.Mesh(new THREE.PlaneGeometry(CD.W+.02,CD.H+.02),M.pick);pm.position.set(FRONT-.03,s.pos.y,zc);pm.rotation.y=RY;g.add(pm);
@@ -83,7 +84,7 @@ export function initEditions(app){
       }else{
         const size=rel.vinyl===7?7:12,j=JK[size];
         const piv=new THREE.Group();piv.rotation.order='YXZ';piv.position.set(FRONT+.1,y+.02,zc);piv.rotation.y=RY;piv.rotation.x=-.14;g.add(piv);
-        const m=V.makeJacketMesh(rel,size);m.position.y=j.s/2;piv.add(m);
+        const m=V.makeJacketMesh(rel,size);m.position.y=j.s/2;piv.add(m);app.models.stick(rel,m,j.s/2-j.s*.13,j.s/2-j.s*.13,j.t/2+.0008,j.s*.2);
         const it={id:'edlane-'+lane.items.length,rel,lane,idx:lane.items.length,pos:lane.items.length,pg:0,out:false,piv,mesh:m,ang:-.14,lift:0,edition:true};
         lane.items.push(it);V.items.push(it);if(!V.primary[rel.id])V.primary[rel.id]=it;ED.vinyl.push(it);
         const pm=new THREE.Mesh(new THREE.PlaneGeometry(j.s+.02,j.s+.02),M.pick);pm.position.set(FRONT-.03,y+.02+j.s/2,zc);pm.rotation.y=RY;g.add(pm);

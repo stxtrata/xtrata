@@ -59,13 +59,13 @@ export function initShop(app){
     plaques.forEach((pl,i)=>{const s=dup[i];if(!s){pl.m.visible=false;return;}pl.m.position.set(-7.316,s.row.lipTop-.03,s.pos.z);const x=pl.t.userData.canvas.getContext('2d');x.fillStyle=i%2?'#58d7e8':'#f2b84b';x.fillRect(0,0,256,56);x.fillStyle='#14100d';x.textAlign='center';let fs=26;x.font=`800 ${fs}px ${F}`;const tx=TAGS[i].toUpperCase();while(x.measureText(tx).width>240){fs-=1;x.font=`800 ${fs}px ${F}`;}x.fillText(tx,128,37);pl.t.needsUpdate=true;pl.t.userData.redraw=()=>{x.fillStyle=i%2?'#58d7e8':'#f2b84b';x.fillRect(0,0,256,56);x.fillStyle='#14100d';x.textAlign='center';x.font=`800 ${fs}px ${F}`;x.fillText(tx,128,37);};});
     if(!quiet){app.toast('Displays shuffled · seed '+S.seed.toString(36).toUpperCase());app.foley('slide');}app.emit('shuffle');};
   // ---------- finder ----------
-  const FILTERS={all:()=>true,editions:r=>!!r.isEdition,'cd-albums':r=>!r.isEdition&&r.type!=='single','cd-singles':r=>!r.isEdition&&r.type==='single',v12:r=>!r.isEdition&&r.vinyl===12,v7:r=>!r.isEdition&&r.vinyl===7};
-  S.filters={all:'Everything',editions:'Artist editions','cd-albums':'CD bay · Albums & EPs','cd-singles':'CD bay · Singles',v12:'12-inch crates',v7:'7-inch crates'};
+  const FILTERS={all:()=>true,editions:r=>!!r.isEdition,human:r=>!!(r.isEdition&&r.edition.human),'cd-albums':r=>!r.isEdition&&r.type!=='single','cd-singles':r=>!r.isEdition&&r.type==='single',v12:r=>!r.isEdition&&r.vinyl===12,v7:r=>!r.isEdition&&r.vinyl===7};
+  S.filters={all:'Everything',editions:'Artist editions',human:'Human made','cd-albums':'CD bay · Albums & EPs','cd-singles':'CD bay · Singles',v12:'12-inch crates',v7:'7-inch crates'};
   S.search=(q,filter='all')=>{q=String(q||'').trim().toLowerCase();const out=[],f=FILTERS[filter]||FILTERS.all;
     const exact=/^#(\d+)$/.exec(q);
     for(const r of cat.all){if(!f(r))continue;let tracks=[];
       if(exact){tracks=r.tracks.filter(t=>String(t.id)===exact[1]);if(!tracks.length)continue;}
-      else if(q){const hay=[r.title,r.artist,typeName(r.type),r.type,r.id,r.from||'',r.flags.join(' '),r.isEdition?'artist edition numbered limited '+r.edition.label+' '+r.edition.format:'','cd compact disc vinyl record '+r.vinyl+'-inch '+r.vinyl+'" '+(r.vinyl===7?'45 single seven':'33 lp twelve')].join(' \n ').toLowerCase();
+      else if(q){const hay=[r.title,r.artist,typeName(r.type),r.type,r.id,r.from||'',r.flags.join(' '),r.isEdition?'artist edition numbered limited '+r.edition.label+' '+r.edition.format+(r.edition.human?' human made':'')+(r.edition.payout?' paid per song':''):'','cd compact disc vinyl record '+r.vinyl+'-inch '+r.vinyl+'" '+(r.vinyl===7?'45 single seven':'33 lp twelve')].join(' \n ').toLowerCase();
         const toks=q.split(/\s+/);let ok=true;for(const tk of toks){const t2=tk.replace(/^#/,'');const tm=r.tracks.filter(t=>t.title.toLowerCase().includes(tk)||String(t.id)===t2||('#'+t.id)===tk);if(tm.length){for(const t of tm)if(!tracks.includes(t))tracks.push(t);}else if(!hay.includes(tk)){ok=false;break;}}
         if(!ok)continue;}
       out.push({rel:r,tracks});}
