@@ -143,3 +143,56 @@ describe('the Shop tab', () => {
     expect(s.deps.json).not.toHaveBeenCalled();
   });
 });
+
+describe('human made, the shop note and the words on the record', () => {
+  const withWords = (o: Parameters<typeof raw>[0], extra: Record<string, unknown>) => { const r = raw(o); Object.assign(r.edition, extra); return r; };
+  const list = [
+    withWords({ id: 'cccccccccccccccc', title: 'Pressed Human', format: 'cd', at: 3 }, { human: { how: 'pressed', version: 'v1', definition: 'Human made: from people.' } }),
+    withWords({ id: 'dddddddddddddddd', title: 'Declared Later', format: 'cd', at: 2 }, { human: { how: 'declared', version: 'v1', definition: 'Human made: from people.', at: Date.UTC(2026, 11, 1) }, shopNote: { text: 'Two left!', issued: 1 } }),
+    withWords({ id: 'eeeeeeeeeeeeeeee', title: 'Not Declared', format: 'cd', at: 1 }, {})
+  ];
+  (list[0].edition.content as any).notes.liner = 'One winter.\n\nThank you.';
+  (list[0].edition.content as any).songNotes = [{ id: 6344, note: 'The first one.' }];
+
+  it('marks human-made editions on the shelf, and "Human made only" leaves the rest out (remembered)', async () => {
+    const s = setup(list);
+    let root = await s.open();
+    expect(s.faces(root).map((f) => f.querySelector('.rk-fc-mark')?.textContent ?? '')).toEqual(['Human made', 'Human made', '']);
+    const box = root.querySelector('.shp-hm input') as HTMLInputElement;
+    box.checked = true; box.dispatchEvent(new Event('change'));
+    root = s.shop.render(true);
+    expect(s.faces(root).map((f) => f.querySelector('.rk-fc-t')?.textContent)).toEqual(['Pressed Human', 'Declared Later']);
+    expect(s.text(root.querySelector('.shp-fmt') as HTMLElement)).toBe('CDs · 2Vinyl · 0');
+    (root.querySelector('.shp-fmt-b[data-f=vinyl]') as HTMLButtonElement).click();
+    root = s.shop.render(true);
+    expect(s.text(root)).toContain('No vinyl declared human made yet');
+    // a new visit on this device keeps the filter
+    const again = createShop({ ...s.deps });
+    again.render(true); await flush();
+    expect((again.render(true).querySelector('.shp-hm input') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('the deal says who declared it and when, shows the artist’s shop note, and the words are read with the case open', async () => {
+    const s = setup(list);
+    const root = await s.open();
+    s.faces(root)[1].click();
+    let deal = s.text(root.querySelector('.shp-deal') as HTMLElement);
+    expect(deal).toContain('✋ Human made · declared later, 1 Dec 2026');
+    expect(deal).toContain('Declared and signed by the artist. Human made: from people.');
+    expect(deal).toContain('From the artist');
+    expect(deal).toContain('Two left!');
+    (root.querySelector('.rk-close') as HTMLButtonElement).click();
+    s.faces(root)[0].click();
+    deal = s.text(root.querySelector('.shp-deal') as HTMLElement);
+    expect(deal).toContain('✋ Human made');
+    expect(deal).not.toContain('declared later');
+    expect(deal).toContain('Open the case to read the words in its booklet.');
+    expect(root.querySelector('.rk-words')).toBeNull();
+    const open = [...root.querySelectorAll('.rk-out button')].find((b) => b.textContent === 'Open case') as HTMLButtonElement;
+    open.click();
+    const words = root.querySelector('.rk-words') as HTMLElement;
+    expect(words.querySelector('.rk-words-h')?.textContent).toBe('In the booklet');
+    expect([...words.querySelectorAll('.rk-liner')].map((p) => p.textContent)).toEqual(['One winter.', 'Thank you.']);
+    expect(s.text(words.querySelector('.rk-snotes') as HTMLElement)).toContain('01 · Astro Blaster in the SkyThe first one.');
+  });
+});

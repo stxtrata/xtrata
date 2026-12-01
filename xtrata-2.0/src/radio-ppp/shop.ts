@@ -21,9 +21,13 @@ export interface ShopEdition extends ReleaseView {
   createdAt: number;
   edition: {
     name: string; label: string;
-    content: { format: 'cd' | 'vinyl'; size: number; kind?: string; notes?: { description?: string; credits?: string; genre?: string; released?: string } };
+    content: { format: 'cd' | 'vinyl'; size: number; kind?: string; notes?: { description?: string; credits?: string; genre?: string; released?: string; liner?: string }; songNotes?: { id: number; note: string }[] };
     terms: { price: string; status: 'on-sale' | 'paused' | 'ended'; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; plays?: string; playsApprox?: number };
     sold: number; reserved: number; remaining: number; soldOut: boolean;
+    /** The artist's declaration that the music is human made: at pressing, or declared later. */
+    human?: { how: 'pressed' | 'declared'; definition?: string; at?: number };
+    /** The artist's note beside the work, which they can change. */
+    shopNote?: { text: string; issued?: number };
   };
 }
 export interface ShopDeps {
@@ -52,6 +56,7 @@ export interface ShopDeps {
 type Sort = 'new' | 'price' | 'left';
 const SORTS: [Sort, string][] = [['new', 'Newest'], ['price', 'Price'], ['left', 'Fewest left']];
 const FMT_KEY = 'xtrata.radio.shop.format.v1';
+const HUMAN_KEY = 'xtrata.radio.shop.human.v1';
 const STALE_MS = 60_000;
 const KIND: Record<string, string> = { single: 'Single', ep: 'EP', album: 'Album' };
 
@@ -87,6 +92,7 @@ export function createShop(deps: ShopDeps) {
   let fmt: 'cd' | 'vinyl' = deps.store.get(FMT_KEY) === 'vinyl' ? 'vinyl' : 'cd';
   let q = '';
   let sort: Sort = 'new';
+  let humanOnly = deps.store.get(HUMAN_KEY) === '1';
   let wanted: string | null = (() => { try { const u = new URLSearchParams(location.search); const id = u.get('release'); return id && u.get('buy') === '1' ? id : null; } catch { return null; } })();
   const byKey = new Map<string, ShopEdition>();
 
@@ -106,7 +112,7 @@ export function createShop(deps: ShopDeps) {
   const shown = (): ShopEdition[] => {
     const all = list.items ?? [];
     const needle = q.trim().toLowerCase();
-    return sortEditions(all.filter((e) => e.edition.content.format === fmt && (!needle || needle.split(/\s+/).every((w) => words(e).includes(w)))), sort);
+    return sortEditions(all.filter((e) => e.edition.content.format === fmt && (!humanOnly || !!e.edition.human) && (!needle || needle.split(/\s+/).every((w) => words(e).includes(w)))), sort);
   };
 
   const badge = (e: ShopEdition): string | undefined => {
@@ -126,7 +132,10 @@ export function createShop(deps: ShopDeps) {
       ...(typeof mine === 'number' ? { copy: `No. ${mine} of ${size.toLocaleString()}` } : {}),
       removable: false, archived: false, playing: deps.playing(e),
       tag: priceText(e) + (playsOf(e) > 0n ? ' · plays incl.' : ''),
-      ...(badge(e) ? { badge: badge(e) } : {})
+      ...(badge(e) ? { badge: badge(e) } : {}),
+      ...(e.edition.human ? { mark: 'Human made' } : {}),
+      ...(e.edition.content.notes?.liner ? { liner: e.edition.content.notes.liner } : {}),
+      ...(e.edition.content.songNotes?.length ? { songNotes: Object.fromEntries(e.edition.content.songNotes.map((x) => [x.id, x.note])) } : {})
     };
   };
   const albums = (): RackAlbum[] => { byKey.clear(); return shown().map((e) => { byKey.set('e:' + e.id, e); return toAlbum(e); }); };
@@ -140,6 +149,12 @@ export function createShop(deps: ShopDeps) {
     box.append(el('p', [ed.name, ed.content.format === 'vinyl' ? 'Vinyl' : 'CD', KIND[ed.content.kind ?? ''] ?? ''].filter(Boolean).join(' · '), 'shp-ed'));
     box.append(el('h3', e.title, 'shp-t'));
     box.append(el('p', `Released by ${e.subtitle ? `${e.subtitle} · ` : ''}${deps.who(e.artist)}`, 'shp-by'));
+    if (ed.human) {
+      const h = el('details', '', 'shp-human') as HTMLDetailsElement;
+      const when = ed.human.how === 'declared' && ed.human.at ? ` · declared later, ${new Date(ed.human.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+      h.append(el('summary', `✋ Human made${when}`), el('p', `Declared and signed by the artist. ${ed.human.definition ?? ''} Xtrata does not check it: it is the artist’s own word, signed for good.`.trim()));
+      box.append(h);
+    }
     const price = el('p', '', 'shp-price');
     price.append(el('b', priceText(e)));
     if (playsOf(e) > 0n) price.append(el('span', ` + about ${(ed.terms.playsApprox ?? 0).toLocaleString()} plays of it included`));
@@ -155,9 +170,11 @@ export function createShop(deps: ShopDeps) {
       box.append(buy);
     }
     const n = ed.content.notes ?? {};
+    if (ed.shopNote?.text) { const d = el('div', '', 'shp-words shp-note'); d.append(el('h4', 'From the artist'), ...ed.shopNote.text.split(/\n{2,}/).map((t) => el('p', t))); box.append(d); }
     if (n.genre) box.append(el('p', n.genre, 'shp-genre'));
     if (n.description) { const d = el('div', '', 'shp-words'); d.append(el('h4', 'About it'), ...n.description.split(/\n{2,}/).map((t) => el('p', t))); box.append(d); }
     if (n.credits) { const d = el('div', '', 'shp-words'); d.append(el('h4', 'Credits'), ...n.credits.split(/\n+/).map((t) => el('p', t))); box.append(d); }
+    if (n.liner || ed.content.songNotes?.length) box.append(el('p', ed.content.format === 'vinyl' ? 'Take the record out to read the words on its inner sleeve.' : 'Open the case to read the words in its booklet.', 'shp-hint'));
     return box;
   }
 
@@ -179,7 +196,8 @@ export function createShop(deps: ShopDeps) {
     empty: () => {
       if (!list.items) return list.error || 'Opening the shop…';
       if (list.error) return list.error;
-      if (q.trim()) return `Nothing on the ${fmt === 'cd' ? 'CD' : 'vinyl'} shelves matches “${q.trim()}”.`;
+      if (q.trim()) return `Nothing on the ${fmt === 'cd' ? 'CD' : 'vinyl'} shelves matches “${q.trim()}”${humanOnly ? ' and is human made' : ''}.`;
+      if (humanOnly) return `No ${fmt === 'cd' ? 'CDs' : 'vinyl'} declared human made yet. Turn “Human made only” off to see everything.`;
       return fmt === 'cd' ? 'No CDs in the shop yet.' : 'No vinyl in the shop yet.';
     }
   });
@@ -208,16 +226,22 @@ export function createShop(deps: ShopDeps) {
   sel.setAttribute('aria-label', 'Sort');
   for (const [v, label] of SORTS) { const o = el('option', label) as HTMLOptionElement; o.value = v; sel.append(o); }
   sel.onchange = () => { sort = (SORTS.find(([v]) => v === sel.value)?.[0] ?? 'new'); deps.changed(); };
+  const hmLabel = el('label', '', 'shp-hm');
+  const hm = el('input') as HTMLInputElement;
+  hm.type = 'checkbox'; hm.checked = humanOnly;
+  hm.onchange = () => { humanOnly = hm.checked; deps.store.set(HUMAN_KEY, humanOnly ? '1' : null); rack.takeOut(null); sync(); deps.changed(); };
+  hmLabel.append(hm, document.createTextNode(' Human made only'));
+  hmLabel.title = 'Only editions whose artist declared and signed that the music is human made';
   find.append(input, sel);
   const walk = el('a', 'Walk into the 3D record shop ↗', 'shp-walk') as HTMLAnchorElement;
   walk.href = deps.walkUrl; walk.target = '_blank'; walk.rel = 'noopener';
-  top.append(intro, fmts, find);
+  top.append(intro, fmts, find, hmLabel);
   const body = el('div', '', 'shp-body');
   root.append(top, body, walk);
 
   function sync() {
     const all = list.items ?? [];
-    const n = (f: string) => all.filter((e) => e.edition.content.format === f).length;
+    const n = (f: string) => all.filter((e) => e.edition.content.format === f && (!humanOnly || !!e.edition.human)).length;
     cdB.textContent = list.items ? `CDs · ${n('cd')}` : 'CDs';
     lpB.textContent = list.items ? `Vinyl · ${n('vinyl')}` : 'Vinyl';
     for (const b of [cdB, lpB]) b.setAttribute('aria-selected', String(b.dataset.f === fmt));

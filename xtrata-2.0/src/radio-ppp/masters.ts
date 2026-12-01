@@ -13,7 +13,7 @@
  * A read that fails says so: never an empty list or a zero.
  */
 import { onArt, thumb } from './art';
-import { FORMAT_NAME, NOTE_LIMITS, PLAYS_MIN, SIZE_MAX, playsFor, type EditionContent, type Format } from '../lib/music-releases/edition';
+import { FORMAT_NAME, HUMAN_DEFINITIONS, HUMAN_NOW, NOTE_LIMITS, PLAYS_MIN, SHOP_NOTE_MAX, SIZE_MAX, SONG_NOTE_MAX, playsFor, type EditionContent, type Format } from '../lib/music-releases/edition';
 import { PRICE_MAX, PRICE_MIN } from '../lib/music-releases/release';
 
 export interface MasterSong { id: number; title: string; artist: string }
@@ -21,6 +21,8 @@ export interface EditionInfo {
   content: EditionContent; contentHash: string; name: string; label: string;
   terms: { price: string; status: 'on-sale' | 'paused' | 'ended'; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; plays?: string };
   sold: number; reserved: number; remaining: number; soldOut: boolean;
+  human?: { how: 'pressed' | 'declared'; at?: number };
+  shopNote?: { text: string; issued: number };
 }
 export interface MasterRelease {
   id: string; title: string; subtitle: string; tracks: { id: number }[]; cover: number | null;
@@ -39,6 +41,8 @@ export interface MastersDeps {
   signEdition?(mode: 'create' | 'terms', content: unknown, terms: EditionTerms): Promise<{ content?: unknown; signature?: string; terms: unknown; termsSignature: string }>;
   /** Show a tab: the player's box (under You) while it asks to sign, then Masters again. */
   show?(tab: 'you' | 'masters'): void;
+  /** The player's wallet box signs a statement about an edition it made: "human made" (once, for good) or its shop note. */
+  signStatement?(kind: 'human' | 'note', content: unknown, note?: string): Promise<{ request: unknown; signature: string }>;
 }
 
 const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
@@ -89,8 +93,12 @@ interface Draft {
   free: boolean; price: string; genre: string; description: string; credits: string; inShop: boolean; start: 'on-sale' | 'paused';
   /** Plays included: part of each copy's price goes into the buyer's player as plays of this album. */
   withPlays: boolean; plays: string;
+  /** Words on the record: liner notes, and a note per song (by song). */
+  liner: string; songNotes: Record<number, string>;
+  /** The artist declares the music human made (never ticked for them). */
+  human: boolean;
 }
-const blank = (): Draft => ({ tracks: [], title: '', format: 'vinyl', cover: null, size: '100', free: false, price: '1', genre: '', description: '', credits: '', inShop: true, start: 'on-sale', withPlays: false, plays: '0.1' });
+const blank = (): Draft => ({ tracks: [], title: '', format: 'vinyl', cover: null, size: '100', free: false, price: '1', genre: '', description: '', credits: '', inShop: true, start: 'on-sale', withPlays: false, plays: '0.1', liner: '', songNotes: {}, human: false });
 /** "about 285 plays" for a plays share. */
 const playsLine = (micro: string) => `about ${playsFor(BigInt(micro)).toLocaleString()} plays`;
 
@@ -108,7 +116,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
   let working = '';            // what is happening now ("Checking…", "Waiting for your player…")
   let note = '', problem = ''; // the last outcome, and the last error
   // Changing an edition: which one, and which step (a new price, or "end it for good?").
-  let changing: { id: string; step: 'price' | 'end'; price: string; plays: string } | null = null;
+  let changing: { id: string; step: 'price' | 'end' | 'human' | 'note'; price: string; plays: string; note?: string } | null = null;
   // Whether editions can be sold with plays included yet (GET /radio/release/config, `playsIncluded`).
   let playsOpen = false, configAsked = false;
   let version = 0, painted = '';
@@ -185,9 +193,14 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (price === null) return fail('A price is free, or 0.1 to 1,000 STX.');
     const plays = playsOpen && d.withPlays && price !== '0' ? toPlays(d.plays) : '0';
     if (plays === null || (plays !== '0' && BigInt(plays) >= BigInt(price))) return fail('Plays included: at least 0.01 STX, and less than the price.');
-    const notes = Object.fromEntries((['genre', 'description', 'credits'] as const).map((k) => [k, d[k].trim()]).filter(([, v]) => v));
+    const notes: Record<string, string> = Object.fromEntries((['genre', 'description', 'credits'] as const).map((k) => [k, d[k].trim()]).filter(([, v]) => v));
+    if (d.liner.trim()) notes.liner = d.liner.trim();
+    if (d.liner.trim().length > NOTE_LIMITS.liner) return fail(`Liner notes: up to ${NOTE_LIMITS.liner.toLocaleString()} characters.`);
+    const songNotes = d.tracks.filter((id) => (d.songNotes[id] ?? '').trim()).map((id) => ({ id, note: d.songNotes[id].trim() }));
+    if (songNotes.some((x) => x.note.length > SONG_NOTE_MAX)) return fail(`A song note: up to ${SONG_NOTE_MAX} characters.`);
     return {
-      draft: { artist: address!, title: d.title.trim(), format: d.format, tracks: d.tracks, cover: d.cover, explicit: [], size, notes },
+      draft: { artist: address!, title: d.title.trim(), format: d.format, tracks: d.tracks, cover: d.cover, explicit: [], size, notes,
+        ...(songNotes.length ? { songNotes } : {}), ...(d.human ? { humanMade: HUMAN_NOW } : {}) },
       terms: { price, status: d.start, inShop: d.inShop, ...(plays !== '0' ? { plays } : {}) } as EditionTerms
     };
   }
@@ -233,6 +246,22 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     changing = null;
     const st = done?.edition?.terms?.status ?? terms.status;
     note = st === 'ended' ? `${e.label} has ended. No more copies will be sold.` : `Saved ✓ ${e.label}: ${priceText(terms.price)}, ${st === 'on-sale' ? 'on sale' : 'paused'}${terms.inShop ? ', in the shop' : ''}.`;
+    reload();
+  }
+
+  /** "Human made" declared after pressing (once, for good), or the shop note beside the work. */
+  async function statement(r: MasterRelease, kind: 'human' | 'note', text?: string) {
+    const e = r.edition!;
+    if (!deps.signStatement) { problem = 'Signing is not available here.'; bump(); return; }
+    const done = await signed('Waiting for your player…', async () => {
+      deps.show?.('you');
+      const s = await deps.signStatement!(kind, e.content, text);
+      working = 'Saving…'; bump();
+      return deps.json(kind === 'human' ? '/radio/release/edition/human' : '/radio/release/edition/note', post({ request: s.request, signature: s.signature }));
+    });
+    if (!done) return;
+    changing = null;
+    note = kind === 'human' ? `Declared ✓ ${e.label} is human made, for good.` : text ? `Saved ✓ The shop note for ${e.label} is up.` : `Saved ✓ The shop note for ${e.label} is gone.`;
     reload();
   }
 
@@ -287,9 +316,11 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     facts.append(el('span', 'mst-price', priceText(t.price)), el('span', '', `${e.sold.toLocaleString()} of ${c.size.toLocaleString()} sold`));
     const state = t.status === 'ended' ? ENDED[t.endedReason ?? 'artist'] : t.status === 'on-sale' ? (t.inShop ? 'On sale · in the shop' : 'On sale') : 'Paused';
     if (t.plays && t.plays !== '0') facts.append(el('span', '', `+ ${playsLine(t.plays)}`));
+    if (e.human) facts.append(el('span', 'mst-human', e.human.how === 'declared' ? 'Human made · declared later' : 'Human made'));
     facts.append(el('span', `mst-state mst-${t.status}`, state));
     head.append(art(c.cover), txt, facts);
     li.append(head);
+    if (e.shopNote?.text && t.status !== 'ended') li.append(el('p', 'mst-note', `Shop note: “${e.shopNote.text}”`));
     if (t.status === 'ended') return li;
     const row = el('div', 'mst-acts');
     const busy = !!working;
@@ -319,6 +350,17 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
         if (plays === null || (plays !== '0' && BigInt(plays) >= BigInt(micro))) { problem = 'Plays included: at least 0.01 STX, and less than the price.'; bump(); return; }
         void change(r, { price: micro, plays });
       }, `save-${r.id}`), btn('mst-ghost', 'Keep it', () => { changing = null; bump(); }));
+    } else if (changing?.id === r.id && changing.step === 'human') {
+      row.append(el('span', 'mst-warn', `Declare it human made, for good? ${HUMAN_DEFINITIONS[HUMAN_NOW]} Once declared it can never be taken back; the shop shows it as declared after pressing.`),
+        btn('mst-go', 'Declare human made', () => void statement(r, 'human'), `human-${r.id}`), btn('mst-ghost', 'Not now', () => { changing = null; bump(); }));
+    } else if (changing?.id === r.id && changing.step === 'note') {
+      const area = el('textarea', 'mst-in') as HTMLTextAreaElement;
+      area.maxLength = SHOP_NOTE_MAX; area.value = changing.note ?? ''; area.dataset.k = `note-${r.id}`;
+      area.placeholder = 'A few words beside it in the shop: news, a story, a thank you. You can change it any time.';
+      area.setAttribute('aria-label', 'Shop note');
+      area.oninput = () => { if (changing) changing.note = area.value; };
+      row.append(area, btn('mst-go', (changing.note ?? '').trim() || !e.shopNote ? 'Sign note' : 'Take the note away', () => void statement(r, 'note', (changing?.note ?? '').trim()), `note-save-${r.id}`),
+        btn('mst-ghost', 'Keep it', () => { changing = null; bump(); }));
     } else if (changing?.id === r.id && changing.step === 'end') {
       row.append(el('span', 'mst-warn', `End it for good? The ${e.remaining.toLocaleString()} unsold ${e.remaining === 1 ? 'copy' : 'copies'} can never be sold.`),
         btn('mst-danger', 'End for good', () => void change(r, { status: 'ended' })), btn('mst-ghost', 'Keep it', () => { changing = null; bump(); }));
@@ -327,6 +369,8 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
         btn('mst-ghost', 'Change price', () => { changing = { id: r.id, step: 'price', price: toStx(t.price) || '0', plays: t.plays && t.plays !== '0' ? toStx(t.plays) : '0' }; problem = ''; bump(); }, `price-open-${r.id}`),
         btn('mst-ghost', t.status === 'on-sale' ? 'Pause' : 'Put on sale', () => void change(r, { status: t.status === 'on-sale' ? 'paused' : 'on-sale' })),
         btn('mst-ghost', t.inShop ? 'Take out of shop' : 'Put in shop', () => void change(r, { inShop: !t.inShop })),
+        btn('mst-ghost', e.shopNote?.text ? 'Change shop note' : 'Add shop note', () => { changing = { id: r.id, step: 'note', price: '', plays: '', note: e.shopNote?.text ?? '' }; problem = ''; bump(); }, `note-open-${r.id}`),
+        ...(e.human ? [] : [btn('mst-ghost', 'Declare human made…', () => { changing = { id: r.id, step: 'human', price: '', plays: '' }; problem = ''; bump(); }, `human-open-${r.id}`)]),
         btn('mst-ghost mst-end', 'End…', () => { changing = { id: r.id, step: 'end', price: '', plays: '' }; problem = ''; bump(); })
       );
     }
@@ -381,7 +425,9 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
           return `${pay}. ${d.start === 'on-sale' ? 'On sale as soon as it is made' : 'Paused until you put it on sale'}${d.inShop ? ', in the Xtrata record shop' : ''}.`;
         })(),
         c.art.length ? `Includes ${count(c.art.length, 'piece')} of artwork this player holds.` : '',
-        'Once signed, the songs, cover, format, size and notes are fixed for good, like a pressing. Only the price, pausing and ending can change.'
+        c.notes.liner || c.songNotes?.length ? `Printed in it: ${[c.notes.liner ? 'liner notes' : '', c.songNotes?.length ? count(c.songNotes.length, 'song note') : ''].filter(Boolean).join(' and ')}.` : '',
+        c.humanMade ? `You declare it human made. ${HUMAN_DEFINITIONS[c.humanMade]}` : '',
+        'Once signed, the songs, cover, format, size, notes and words are fixed for good, like a pressing. Only the price, pausing and ending can change, and the shop note any time.'
       ].filter(Boolean)) facts.append(el('li', '', line));
       box.append(card, list, facts, el('p', 'mst-hint', 'Next, your player shows this and asks you to sign it. A signature, not a payment: nothing is spent.'));
       const acts = el('div', 'mst-acts');
@@ -455,6 +501,30 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       field('Credits', '', textInput('credits', NOTE_LIMITS.credits, 'Who made it', true)));
     if (draft.genre || draft.description || draft.credits) more.open = true;
     box.append(more);
+    // Words on the record: inside the booklet (CD) or on the inner sleeve (vinyl), and a note on each song.
+    const words = el('details', 'mst-more') as HTMLDetailsElement;
+    words.dataset.k = 'd-words';
+    const liner = textInput('liner', NOTE_LIMITS.liner, draft.format === 'vinyl' ? 'Printed on the inner sleeve: the story of the record, thanks, whatever you want to say' : 'Printed inside the booklet: the story of the record, thanks, whatever you want to say', true);
+    (liner as unknown as HTMLTextAreaElement).rows = 6;
+    words.append(el('summary', '', 'Words on the record (optional)'),
+      field('Liner notes', `Up to ${NOTE_LIMITS.liner.toLocaleString()} characters. Paragraphs are kept.`, liner));
+    for (const id of draft.tracks) {
+      const a = el('textarea', 'mst-in') as HTMLTextAreaElement;
+      a.maxLength = SONG_NOTE_MAX; a.rows = 2; a.value = draft.songNotes[id] ?? ''; a.dataset.k = `d-sn-${id}`;
+      a.placeholder = 'Its story, or a line of its words';
+      a.oninput = () => { draft.songNotes[id] = a.value; };
+      words.append(field(`${draft.tracks.indexOf(id) + 1}. ${songs?.find((x) => x.id === id)?.title ?? `#${id}`}`, '', a));
+    }
+    if (!draft.tracks.length) words.append(el('small', 'mst-hint', 'Choose songs above to add a note to each.'));
+    words.append(el('small', 'mst-hint', 'Printed into the edition: fixed for good, like the rest of a pressing. A shop note you can change comes later, on the edition itself.'));
+    if (draft.liner || Object.values(draft.songNotes).some((v) => v.trim())) words.open = true;
+    box.append(words);
+    // Human made: the artist's own declaration, never ticked for them.
+    const hm = el('label', 'mst-check');
+    const hc = el('input') as HTMLInputElement; hc.type = 'checkbox'; hc.checked = draft.human; hc.dataset.k = 'd-human';
+    hc.onchange = () => { draft.human = hc.checked; };
+    hm.append(hc, document.createTextNode(' This music is human made'));
+    box.append(field('Human made', `${HUMAN_DEFINITIONS[HUMAN_NOW]} Signed with the edition, shown in the shop, and fixed for good.`, hm));
     const shop = el('label', 'mst-check');
     const sc = el('input') as HTMLInputElement; sc.type = 'checkbox'; sc.checked = draft.inShop; sc.dataset.k = 'd-shop';
     sc.onchange = () => { draft.inShop = sc.checked; };
@@ -476,7 +546,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     const active = document.activeElement as HTMLElement | null;
     const focusKey = active && mount.contains(active) ? active.dataset.k : undefined;
     const sel = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement ? [active.selectionStart, active.selectionEnd] : null;
-    const moreOpen = (mount.querySelector('[data-k="d-more"]') as HTMLDetailsElement | null)?.open;
+    const openFolds = [...mount.querySelectorAll('details[data-k]')].filter((d) => (d as HTMLDetailsElement).open).map((d) => (d as HTMLElement).dataset.k);
 
     const parts: HTMLElement[] = [];
     parts.push(el('p', 'mst-lead', 'You hold the master of these songs. Every play of them, by anyone on Xtrata, pays this player.'));
@@ -521,7 +591,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       parts.push(el('h3', 'mst-h', 'Earlier releases'), list);
     }
     mount.replaceChildren(...parts);
-    if (moreOpen) { const m = mount.querySelector('[data-k="d-more"]') as HTMLDetailsElement | null; if (m) m.open = true; }
+    for (const k of openFolds) { const m = mount.querySelector(`details[data-k="${k}"]`) as HTMLDetailsElement | null; if (m) m.open = true; }
     if (focusKey) {
       const again = mount.querySelector(`[data-k="${CSS.escape(focusKey)}"]`) as HTMLElement | null;
       again?.focus();

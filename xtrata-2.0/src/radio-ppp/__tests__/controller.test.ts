@@ -15,6 +15,7 @@ import { MIN_PLAY_INTERVAL_MS, TARGET } from '../../lib/listening-wallet/policy'
 import { validateSaved } from '../../radio-test-wallet/chain';
 import type { FunderResult, InboundTransfer } from '../../lib/listening-wallet/funder';
 import type { Outgoing } from '../../lib/listening-wallet/ledger';
+import { verifyBackupProof } from '../../lib/listening-wallet/backup';
 import type { GiftInfo } from '../controller';
 
 const PRF = Uint8Array.from({ length: 32 }, (_, i) => i);
@@ -43,6 +44,8 @@ function setup(over: Partial<GateConfig> = {}, opts: { tabLock?: boolean; hold?:
   const chain = { balanceOf: new Map<string, bigint>(), deposits: [] as [string, bigint][], balance: 0n, nonce: 0n, confirmed: 0n, rejectNext: false, mined: new Set<string>(), broadcasts: [] as string[], owner: HOLDER, accountFails: false, balanceFails: false, funder: { ok: true, funder: null, distinct: 0 } as FunderResult, funderCalls: 0 };
   const gift = { inboundBy: new Map<string, InboundTransfer[]>(), info: null as GiftInfo | null, fails: false, calls: 0, inbound: [] as InboundTransfer[], outgoing: [] as Outgoing[], historyFails: false };
   const savedLinks: any[] = [];
+  // Backup proofs as the server keeps them (claude/radio-backup-proof.md). `fails`: the server cannot be asked.
+  const backups = { kept: new Map<string, any>(), fails: false, saves: 0, gets: 0 };
   const store = new Map<string, string>();
   const requests: [string, any][] = [];
   const names = new Map<string, string>();
@@ -122,14 +125,18 @@ function setup(over: Partial<GateConfig> = {}, opts: { tabLock?: boolean; hold?:
     wait: async (ms) => { time += ms; opts.onWait?.(); },
     nameOf: (a) => names.get(a),
     giftInfo: async () => { gift.calls++; if (gift.fails) throw new Error('503'); return gift.info; },
-    history: async (w) => (gift.historyFails ? { ok: false } : { ok: true, inbound: gift.inboundBy.get(w) ?? gift.inbound, outgoing: gift.outgoing })
+    history: async (w) => (gift.historyFails ? { ok: false } : { ok: true, inbound: gift.inboundBy.get(w) ?? gift.inbound, outgoing: gift.outgoing }),
+    backups: {
+      get: async (player) => { backups.gets++; if (backups.fails) throw new Error('503'); return backups.kept.get(player) ?? null; },
+      save: async (proof) => { backups.saves++; if (backups.fails) throw new Error('503'); if (!backups.kept.has(proof.player)) backups.kept.set(proof.player, proof); }
+    }
   });
   const mineAll = () => {
     for (const raw of chain.broadcasts) chain.mined.add('0x' + deserializeTransaction(raw).txid());
     chain.nonce = BigInt(chain.broadcasts.length);
   };
   const settle = () => new Promise((r) => setTimeout(r, 0));
-  return { awards, ppp, chain, gate, savedLinks, store, walletStore, held, settle, likesChanged: () => likesChanged, likeBy, sent, failed, confirmed, setLikeReadFails: (v: boolean) => { likeReadFails = v; }, tap: () => held.shift()!.tap(), tick: (ms: number) => { time += ms; }, setMain: (m?: string) => { main = m; }, mineAll, evaluations: () => evaluations, requests, names, engine, server, gift };
+  return { backups, awards, ppp, chain, gate, savedLinks, store, walletStore, held, settle, likesChanged: () => likesChanged, likeBy, sent, failed, confirmed, setLikeReadFails: (v: boolean) => { likeReadFails = v; }, tap: () => held.shift()!.tap(), tick: (ms: number) => { time += ms; }, setMain: (m?: string) => { main = m; }, mineAll, evaluations: () => evaluations, requests, names, engine, server, gift };
 }
 
 describe('radio pay-per-play walk-through (real wallet engine, mocked chain)', () => {
@@ -1765,6 +1772,65 @@ describe('backup words', () => {
     expect(asked()).toHaveLength(1);
     expect(s.ppp.snapshot().backedUp).toBe(false);
     expect(JSON.stringify(s.ppp.snapshot(), (_k, v) => (typeof v === 'bigint' ? v.toString() : v))).not.toMatch(/orchard|biology|sadness/);
+  });
+});
+
+describe('backup proofs: backed up once, backed up on every device (claude/radio-backup-proof.md)', () => {
+  const WALLETS = 'xtrata.listening-wallet.v1';
+  const markBackedUp = (s: ReturnType<typeof setup>, at: number | undefined) => {
+    const stored = JSON.parse(s.walletStore.get(WALLETS)!);
+    stored.wallets[0].backedUp = at;
+    s.walletStore.set(WALLETS, JSON.stringify(stored));
+  };
+  const player = async () => {
+    const s = setup({ passkeyOnly: true }); s.setMain(undefined);
+    await s.ppp.forceRefresh(); await s.ppp.create();
+    return s;
+  };
+
+  it('a player backed up on this device sends its signed proof once, so other devices can know', async () => {
+    const s = await player();
+    expect(s.backups.saves).toBe(0); // not backed up: nothing to send
+    markBackedUp(s, 1_760_000_000_000);
+    await s.ppp.forceRefresh();
+    const proof = s.backups.kept.get(LISTENING);
+    expect(proof).toMatchObject({ player: LISTENING, at: 1_760_000_000_000 });
+    expect(verifyBackupProof(proof, proof.signature)).toBe(true);
+    await s.ppp.forceRefresh();
+    expect(s.backups.saves).toBe(1);
+  });
+
+  it('a device that does not know takes the proof back: the 1 STX limit does not return', async () => {
+    const s = await player();
+    markBackedUp(s, 1_760_000_000_000);
+    await s.ppp.forceRefresh();
+    // Now the same player on a device with no note of the backup (the home-screen app, another phone, after "remove").
+    markBackedUp(s, undefined);
+    s.store.clear();
+    s.chain.balance = TARGET + 500_000n;
+    s.tick(11 * 60_000); // the server is asked again after a while, never on every check
+    await s.ppp.forceRefresh();
+    expect(s.ppp.snapshot()).toMatchObject({ backedUp: true, step: 'ready', aboveTarget: true });
+    expect(s.ppp.snapshot().message).toMatch(/checked on another device/);
+    expect(JSON.parse(s.walletStore.get(WALLETS)!).wallets[0].backedUp).toBe(1_760_000_000_000);
+  });
+
+  it('a made-up proof is refused by the wallet box, and a server that cannot answer is asked again later', async () => {
+    const s = await player();
+    s.backups.kept.set(LISTENING, { player: LISTENING, at: 1_760_000_000_000, signature: 'ab'.repeat(65) });
+    s.chain.balance = TARGET + 500_000n;
+    await s.ppp.forceRefresh();
+    expect(s.ppp.snapshot()).toMatchObject({ backedUp: false, step: 'over' });
+    const t = setup({ passkeyOnly: true }); t.setMain(undefined);
+    t.backups.fails = true;
+    await t.ppp.forceRefresh(); await t.ppp.create();
+    const asked = t.backups.gets;
+    expect(asked).toBeGreaterThan(0);
+    t.backups.fails = false;
+    await t.ppp.forceRefresh();
+    expect(t.backups.gets).toBe(asked + 1); // not answered: asked again on the next check
+    await t.ppp.forceRefresh();
+    expect(t.backups.gets).toBe(asked + 1); // answered (none): not on every check
   });
 });
 

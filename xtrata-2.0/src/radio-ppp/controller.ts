@@ -16,8 +16,8 @@ import {
   type BalanceState, type ReturnMode
 } from '../lib/listening-wallet/policy';
 import { AWARDS_CONTRACT, RADIO_CORE_INDEX } from '../lib/listening-wallet/tx';
-import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
-import type { BindSlotResult, MoveResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
+import type { SendRecordResult, SignAwardResult, SignEditionParams, SignEditionResult, SignEditionStatementParams, SignEditionStatementResult, SignGiveParams, SignGiveResult, SignShelfResult } from '../lib/listening-wallet/messages';
+import type { BackupProofResult, BindSlotResult, MoveResult, OpenSlotResult, ReturnResult, SessionSummary, SignedResult, StatusResult, TermsParams } from '../lib/listening-wallet/messages';
 import type { Entry } from '../radio-test-wallet/model';
 
 export interface GateConfig {
@@ -124,6 +124,11 @@ export interface PppDeps {
   awardNote?(player: string, name: 'auto' | 'none'): Promise<{ cls: number; number: number; plays: number; record: string; signature: string; name: string | null }>;
   /** Every inbound (and outgoing) STX transfer of the listening wallet, or `{ok:false}` when the list is not complete. */
   history?(listening: string, withOutgoing: boolean): Promise<History>;
+  /**
+   * Backup proofs kept by the server (claude/radio-backup-proof.md): a player's own signed statement that its backup
+   * words were checked. `get` resolves null when there is none and rejects when it could not be asked.
+   */
+  backups?: { get(player: string): Promise<BackupProofResult | null>; save(proof: BackupProofResult): Promise<void> };
 }
 
 /**
@@ -899,6 +904,8 @@ export function createPppController(deps: PppDeps) {
         status = await readStatus(bridge!);
       }
       if (main && gate.allowed) await lookupServerLink(main);
+      if (status?.state !== 'unlocked') backupAsked.clear(); // a fresh unlock asks at once
+      await syncBackup().catch(() => undefined);
       await refreshBalance(force);
       await lookupFunder();
       await lookupCredited();
@@ -921,6 +928,39 @@ export function createPppController(deps: PppDeps) {
     deps.changed();
     // A confirmation may have freed the wallet for songs waiting to be paid.
     if (queue.length && !draining) void drain();
+  }
+
+  // ---------------------------------------------------------------- backup proofs (claude/radio-backup-proof.md)
+  // "Backed up" used to live only in the wallet box on one device. Now the box signs a proof with the player's own key
+  // and the server keeps it: this device sends it once, and a device that does not know takes it back (the box checks
+  // the signature is its own player's, never trusting the server). So the 1 STX limit does not come back.
+  const backupSentKey = (player: string) => key('backup-sent', player);
+  // When the server was last asked for a player's proof and had none: asked again after a while (a backup made on
+  // another device meanwhile is found), never on every check.
+  const backupAsked = new Map<string, number>();
+  const BACKUP_ASK_MS = 10 * 60_000;
+  async function syncBackup() {
+    if (!deps.backups || status?.state !== 'unlocked' || !status.hasBackup || walletLacks('backupProof') || !bridge) return;
+    const player = status.root ?? status.address;
+    if (!player) return;
+    if (status.backedUp) {
+      if (deps.store.get(backupSentKey(player)) === '1') return;
+      await deps.backups.save(await bridge.request<BackupProofResult>('listening.backupProof'));
+      deps.store.set(backupSentKey(player), '1');
+      return;
+    }
+    if (deps.now() - (backupAsked.get(player) ?? -Infinity) < BACKUP_ASK_MS) return;
+    backupAsked.set(player, deps.now());
+    try {
+      const found = await deps.backups.get(player);
+      if (!found) return;
+      await bridge.request('listening.restoreBackup', found);
+      status = await readStatus(bridge);
+      if (status.backedUp) {
+        deps.store.set(backupSentKey(player), '1');
+        message = 'Your 24 backup words were checked on another device ✓ This player can hold more than 1 STX here too.';
+      }
+    } catch (e) { backupAsked.delete(player); throw e; } // not answered: asked again on the next check
   }
 
   /**
@@ -1396,8 +1436,11 @@ export function createPppController(deps: PppDeps) {
     backup: () => task('Showing your backup words in the box…', async () => {
       if (!status?.hasBackup) throw new Error('This player was made before backup words existed, so it has none.');
       const b = await ensureBridge();
-      await b.request('listening.backup');
+      const r = await b.request<{ backedUp: true; proof?: BackupProofResult }>('listening.backup');
       status = await readStatus(b);
+      // Kept by the server, so this player stays backed up on every device (best effort: sent again on the next check).
+      const player = status.root ?? status.address;
+      if (r?.proof && player && deps.backups) await deps.backups.save(r.proof).then(() => deps.store.set(backupSentKey(player), '1'), () => undefined);
       say('Backed up ✓ Keep those 24 words somewhere safe and private.');
     }),
 
@@ -1420,11 +1463,26 @@ export function createPppController(deps: PppDeps) {
       if (status?.state !== 'unlocked') throw new Error('Unlock your player first (under You), then try again.');
       if (walletLacks('edition')) throw new Error('The listening wallet box needs an update before it can sign editions. Try again shortly.');
       if (terms.plays && terms.plays !== '0' && walletLacks('playsIncluded')) throw new Error('The listening wallet box needs an update before it can include plays. Try again shortly.');
+      // An older box would leave liner notes, song notes or "human made" out of what it signs: never let it.
+      const c = (content ?? {}) as { notes?: { liner?: string }; songNotes?: unknown[]; humanMade?: string };
+      if ((c.notes?.liner || c.songNotes?.length || c.humanMade) && walletLacks('editionWords')) throw new Error('The listening wallet box needs an update before it can print words or “human made” into an edition. Try again shortly.');
       if (busy) throw new Error('Your player is busy. Try again in a moment.');
       busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
       try {
         const b = await ensureBridge();
         return await b.request<SignEditionResult>('listening.signEdition', { mode, content, terms } satisfies SignEditionParams);
+      } finally { busy = null; deps.changed(); }
+    },
+
+    /** A statement about an edition this player made: "human made" (once, for good) or its shop note. Shown in the box first. */
+    signEditionStatement: async (kind: SignEditionStatementParams['kind'], content: unknown, note?: string): Promise<SignEditionStatementResult> => {
+      if (status?.state !== 'unlocked') throw new Error('Unlock your player first (under You), then try again.');
+      if (walletLacks('editionWords')) throw new Error('The listening wallet box needs an update before it can sign this. Try again shortly.');
+      if (busy) throw new Error('Your player is busy. Try again in a moment.');
+      busy = 'Confirm in the listening wallet…'; error = ''; deps.changed();
+      try {
+        const b = await ensureBridge();
+        return await b.request<SignEditionStatementResult>('listening.signEditionStatement', { kind, content, ...(note !== undefined ? { note } : {}) } satisfies SignEditionStatementParams);
       } finally { busy = null; deps.changed(); }
     },
 

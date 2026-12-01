@@ -17,8 +17,9 @@ import { applyHiroApiKey, getHiroApiKeys, isTransientHiroStatus, shouldRetryWith
 import { catalogueSongs, ensureGiftTables, GiftError, giftsConfig, playerView, storePlayer, type ChainTransfer, type GiftChain, type GiftDeps, type GiftEnv, type SplitPayment } from './radio-gifts';
 import { checkSlotBinding, ensureSlotTable, type SlotSubmission } from './radio-listening-wallet';
 import {
-  contentHash, editionLabel, editionName, FORMAT_NAME, playsFor, titleKey, validateContent, validateDraft, validateTerms, verifyContentSignature, verifyTermsSignature,
-  type EditionContent, type EditionDraft, type EditionStatus, type TermsRequest
+  contentHash, editionLabel, editionName, FORMAT_NAME, HUMAN_DEFINITIONS, playsFor, titleKey, validateContent, validateDraft, validateHuman, validateShopNote, validateTerms,
+  verifyContentSignature, verifyHumanSignature, verifyShopNoteSignature, verifyTermsSignature,
+  type EditionContent, type EditionDraft, type EditionStatus, type HumanRequest, type HumanVersion, type ShopNoteRequest, type TermsRequest
 } from '../../src/lib/music-releases/edition';
 import { kindOf } from '../../src/lib/music-releases/kind';
 import { isMainnetStandardAddress } from '../../src/lib/listening-wallet/link';
@@ -105,6 +106,10 @@ export async function ensureReleaseTables(env: ReleaseEnv) {
   for (const column of ['plays INTEGER NOT NULL DEFAULT 0', 'plays_to TEXT', 'plays_slot INTEGER', 'plays_binding TEXT']) await addColumn(env, 'radio_release_orders', column);
   // The rack (claude/radio-album-rack-plan.md): albums a player has put away that are not on its release shelf (the
   // albums every player comes loaded with, and the albums in its numbered wallets). Still the player's: shown again on request.
+  // Stage 2 (claude/radio-shop-tab-plan.md): "human made" declared after pressing (its definition version, when, the
+  // artist's signature: once, for good), and the shop note beside the work (its text, the newest signed time, signature).
+  for (const column of ['human_version TEXT', 'human_at INTEGER', 'human_sig TEXT', 'human_issued INTEGER', 'shop_note TEXT', 'shop_note_issued INTEGER NOT NULL DEFAULT 0', 'shop_note_sig TEXT'])
+    await addColumn(env, 'radio_releases', column);
   await run(env, 'CREATE TABLE IF NOT EXISTS radio_rack_archive(player TEXT NOT NULL, album TEXT NOT NULL, archived_at INTEGER NOT NULL, PRIMARY KEY(player, album))');
   // A copy given from one player to another (claude/player-migration-plan.md): the order keeps its number and moves to the
   // new player; this keeps who gave it, to whom, when, and the giver's signature. Never deleted.
@@ -142,11 +147,20 @@ export interface EditionView {
   /** `plays`: microSTX of the price that funds the buyer's plays of this album ("0": the album only); `playsApprox`: about how many plays. */
   terms: { price: string; status: EditionStatus; endedReason: 'artist' | 'sold-out' | 'master-moved' | null; inShop: boolean; termsIssued: number; termsSignature: string; plays: string; playsApprox: number };
   sold: number; reserved: number; remaining: number; soldOut: boolean;
+  /**
+   * The artist's declaration that the music is human made: printed into the edition (`pressed`), or declared later
+   * (`declared`, with when and the signature). `definition`: exactly what the artist declared. Absent: not declared.
+   */
+  human?: { how: 'pressed' | 'declared'; version: HumanVersion; definition: string; at?: number; issued?: number; signature?: string };
+  /** The artist's note beside the work in the shop (changeable, each change signed). */
+  shopNote?: { text: string; issued: number; signature: string };
 }
 type ReleaseRow = {
   id: string; artist: string; created_at: number; price?: number | null; price_issued?: number | null;
   edition?: string | null; content_hash?: string | null; content_sig?: string | null; terms_sig?: string | null; size?: number | null;
   status?: string | null; ended_reason?: string | null; in_shop?: number | null; edition_no?: number | null; plays_share?: number | null;
+  human_version?: string | null; human_at?: number | null; human_sig?: string | null; human_issued?: number | null;
+  shop_note?: string | null; shop_note_issued?: number | null; shop_note_sig?: string | null;
 };
 
 async function view(env: ReleaseEnv, r: ReleaseRow): Promise<ReleaseView | null> {
@@ -170,8 +184,52 @@ async function editionView(env: ReleaseEnv, r: ReleaseRow, sold: number): Promis
     terms: { price: String(BigInt(r.price ?? 0)), status: (r.status ?? 'on-sale') as EditionStatus, endedReason: (r.ended_reason ?? null) as EditionView['terms']['endedReason'],
       inShop: !!r.in_shop, termsIssued: Number(r.price_issued) || 0, termsSignature: r.terms_sig ?? '',
       plays: String(BigInt(r.plays_share ?? 0)), playsApprox: playsFor(BigInt(r.plays_share ?? 0)) },
-    sold, reserved, remaining: Math.max(0, size - sold - reserved), soldOut: sold >= size
+    sold, reserved, remaining: Math.max(0, size - sold - reserved), soldOut: sold >= size,
+    ...humanOf(content, r), ...(r.shop_note ? { shopNote: { text: r.shop_note, issued: Number(r.shop_note_issued), signature: r.shop_note_sig ?? '' } } : {})
   };
+}
+const isVersion = (v: unknown): v is HumanVersion => typeof v === 'string' && Object.prototype.hasOwnProperty.call(HUMAN_DEFINITIONS, v);
+function humanOf(content: EditionContent, r: ReleaseRow): Pick<EditionView, 'human'> {
+  if (isVersion(content.humanMade)) return { human: { how: 'pressed', version: content.humanMade, definition: HUMAN_DEFINITIONS[content.humanMade] } };
+  if (isVersion(r.human_version)) return { human: { how: 'declared', version: r.human_version, definition: HUMAN_DEFINITIONS[r.human_version], at: Number(r.human_at), issued: Number(r.human_issued), signature: r.human_sig ?? '' } };
+  return {};
+}
+
+/**
+ * The artist declares an edition's music human made, after pressing it without the declaration. Once only, and for
+ * good: it can never be taken back or changed (an edition pressed with it already has it). Any status: it is about the
+ * music, not the sale.
+ */
+export async function declareHuman(env: ReleaseEnv, body: { request?: HumanRequest; signature?: unknown }, now: number): Promise<ReleaseView> {
+  requireOn(env);
+  let h: HumanRequest;
+  try { h = validateHuman(body?.request as HumanRequest, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
+  if (!verifyHumanSignature(h, body.signature)) throw new GiftError('That declaration was not signed by this player.', 403);
+  await ensureReleaseTables(env);
+  const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE content_hash=?', [h.edition]);
+  if (!r?.edition) throw new GiftError('That edition was not found.', 404);
+  if (r.artist !== h.artist) throw new GiftError('Only the player that made an edition can declare it human made.', 403);
+  if ((JSON.parse(r.edition) as EditionContent).humanMade || r.human_version) throw new GiftError('This edition is already declared human made.', 409);
+  const done = await run(env, 'UPDATE radio_releases SET human_version=?, human_at=?, human_issued=?, human_sig=? WHERE id=? AND human_version IS NULL',
+    [h.version, now, h.issued, String(body.signature), r.id]) as { meta?: { changes?: number }; changes?: number };
+  if (!(done?.meta?.changes ?? done?.changes)) throw new GiftError('This edition is already declared human made.', 409);
+  return releaseView(env, r.id);
+}
+
+/** The artist's note beside the work in the shop: a newer signed note replaces the last; an empty one takes it away. */
+export async function setShopNote(env: ReleaseEnv, body: { request?: ShopNoteRequest; signature?: unknown }, now: number): Promise<ReleaseView> {
+  requireOn(env);
+  let n: ShopNoteRequest;
+  try { n = validateShopNote(body?.request as ShopNoteRequest, now); } catch (e) { throw new GiftError((e as Error).message, 400); }
+  if (!verifyShopNoteSignature(n, body.signature)) throw new GiftError('That note was not signed by this player.', 403);
+  await ensureReleaseTables(env);
+  const r = await one<ReleaseRow>(env, 'SELECT * FROM radio_releases WHERE content_hash=?', [n.edition]);
+  if (!r?.edition) throw new GiftError('That edition was not found.', 404);
+  if (r.artist !== n.artist) throw new GiftError('Only the player that made an edition can write its shop note.', 403);
+  const done = await run(env, 'UPDATE radio_releases SET shop_note=?, shop_note_issued=?, shop_note_sig=? WHERE id=? AND shop_note_issued<?',
+    [n.note || null, n.issued, String(body.signature), r.id, n.issued]) as { meta?: { changes?: number }; changes?: number };
+  if (!(done?.meta?.changes ?? done?.changes)) throw new GiftError('A newer note was already signed. Sign again.', 409);
+  return releaseView(env, r.id);
 }
 
 /** One release, as anyone may see it. */

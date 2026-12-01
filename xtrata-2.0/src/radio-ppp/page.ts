@@ -15,6 +15,7 @@ import { ARRIVAL_GRACE_MS, createPppController, OUT_OF_LIKES, TOP_UP_PLAYS, type
 import { showSteps, stagesFor, stageOf, type StageView } from './stages';
 import { findFunder } from '../lib/listening-wallet/funder';
 import { readHistory } from '../lib/listening-wallet/ledger';
+import { asSignedBackup } from '../lib/listening-wallet/backup';
 import { hasInstalledStacksWallet } from '../lib/wallet/installed';
 import { resolvePrimaryBnsName } from '../lib/bns/primary';
 import { createNameCache } from '../lib/bns/name-cache';
@@ -135,6 +136,11 @@ function start(root: HTMLElement) {
     // A gifted wallet returns to whoever paid for the gift (the gift record), else to its first funder.
     funder: (listening) => gifts.funder(listening, () => findFunder(listening, api), !!ppp.snapshot().gate?.gifts?.enabled),
     // Was this wallet gifted, and with which album? A failed request throws: it is never read as "not a gift".
+    // Backup proofs (claude/radio-backup-proof.md): kept by the server so another device's wallet box can take one back.
+    backups: {
+      get: async (player) => asSignedBackup((await json('/radio/listening-wallet/backup?player=' + encodeURIComponent(player)))?.backup),
+      save: async (proof) => { await json('/radio/listening-wallet/backup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(proof) }); }
+    },
     giftInfo: async (listening) => {
       const r = await json('/radio/gift/for?wallet=' + encodeURIComponent(listening));
       const g = r?.gift;
@@ -268,6 +274,7 @@ function start(root: HTMLElement) {
   const masters = mastersMount ? createMasters(mastersMount, {
     json, now: Date.now, changed: () => render(ppp.snapshot()),
     signEdition: (mode, content, terms) => ppp.signEdition(mode, content, terms),
+    signStatement: (kind, content, note) => ppp.signEditionStatement(kind, content, note),
     show: (tab) => window.dispatchEvent(new CustomEvent(tab === 'you' ? 'xtrata:radio-panel' : 'xtrata:radio-masters-open')),
     play: (id) => { (window as any).XtrataRadio?.playToken?.(id); window.dispatchEvent(new CustomEvent('xtrata:radio-listen')); }
   }) : null;
@@ -636,6 +643,13 @@ function start(root: HTMLElement) {
     const out: RackAlbum[] = [];
     const seen = new Set<string>();
     const songs = (p: PlayerView) => listedTracks(p).map((t) => ({ id: t.id, title: t.title }));
+    // The words printed in an edition (liner notes, a note per song): read when the case is open or the record out.
+    const words = (a: { edition?: unknown } | undefined) => {
+      const c = (a?.edition as { content?: { notes?: { liner?: unknown }; songNotes?: unknown } } | undefined)?.content;
+      const liner = typeof c?.notes?.liner === 'string' && c.notes.liner ? c.notes.liner : '';
+      const notes = Array.isArray(c?.songNotes) ? (c.songNotes as { id?: unknown; note?: unknown }[]).filter((x) => Number.isSafeInteger(x?.id) && typeof x?.note === 'string') : [];
+      return { ...(liner ? { liner } : {}), ...(notes.length ? { songNotes: Object.fromEntries(notes.map((x) => [x.id as number, x.note as string])) } : {}) };
+    };
     albumById.clear();
     const atHome = s.slot === 0 && !s.gift?.player;
     for (const p of featured) {
@@ -650,7 +664,7 @@ function start(root: HTMLElement) {
       seen.add(a.id); albumById.set(a.id, a);
       const size = a.edition?.content?.size;
       out.push({
-        key: 'r:' + a.id, id: a.id, title: a.title, by: a.subtitle || who(a.artist), format: a.edition?.content?.format === 'vinyl' ? 'vinyl' : 'cd', songs: songs(a),
+        key: 'r:' + a.id, id: a.id, title: a.title, by: a.subtitle || who(a.artist), format: a.edition?.content?.format === 'vinyl' ? 'vinyl' : 'cd', songs: songs(a), ...words(a),
         ...(a.copy ? { copy: size ? `No. ${a.copy} of ${size.toLocaleString()}` : `No. ${a.copy}` } : {}),
         removable: true, archived: releases.isArchived(a.id), playing: atHome && featuredOpen?.id === a.id
       });
@@ -661,7 +675,7 @@ function start(root: HTMLElement) {
       albumById.set('s:' + w.slot, p);
       const bought = fromShelf.get(p.id), size = bought?.edition?.content?.size;
       out.push({
-        key: 's:' + w.slot, id: p.id, title: p.title, by: p.subtitle, format: bought?.edition?.content?.format === 'vinyl' ? 'vinyl' : 'cd', songs: songs(p),
+        key: 's:' + w.slot, id: p.id, title: p.title, by: p.subtitle, format: bought?.edition?.content?.format === 'vinyl' ? 'vinyl' : 'cd', songs: songs(p), ...words(bought),
         ...(bought?.copy ? { copy: size ? `No. ${bought.copy} of ${size.toLocaleString()}` : `No. ${bought.copy}` } : {}),
         removable: false, archived: releases.isArchived(p.id), playing: s.slot === w.slot
       });
