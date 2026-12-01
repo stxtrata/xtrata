@@ -1,6 +1,7 @@
 import {ChainReadUnavailable,chainConfig,chainStates,chainTransaction} from '../lib/radio-chain-likes';
 import type {Env} from '../lib/db';
 import {linksFor} from '../lib/radio-listening-wallet';
+import {listenersCrediting} from '../lib/radio-listener';
 
 /**
  * Listening wallets linked to `wallet` by a dual-signed link (both keys signed it, verified when saved).
@@ -8,7 +9,11 @@ import {linksFor} from '../lib/radio-listening-wallet';
  */
 async function linkedListening(env:Env,wallet?:string):Promise<string[]>{
  if(!wallet||!(env as any).DB)return [];
- try{return (await linksFor(env as any,wallet)).map(l=>l.listening).filter(a=>a!==wallet);}catch{return [];}
+ let linked:string[]=[];
+ try{linked=(await linksFor(env as any,wallet)).map(l=>l.listening);}catch{return [];}
+ // Stage 2 (claude/listener-umbrella-plan.md): players that chose this wallet as their main name count too.
+ try{linked.push(...await listenersCrediting(env as any,wallet));}catch{/* the link alone, as before */}
+ return [...new Set(linked)].filter(a=>a!==wallet).slice(0,10);
 }
 type Row={id:number;liked:boolean;total:string;by?:string[]};
 /** Liked if the wallet or any linked listening wallet liked it; `by` says which, so an unlike can go to the right one. */

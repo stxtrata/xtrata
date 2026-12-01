@@ -163,6 +163,37 @@ export async function listenerWallets(env: PppEnv, listener: string): Promise<st
   return [...new Set([listener, ...(linked ? [linked.main] : []), ...stints.map((s) => s.wallet)])];
 }
 
+/**
+ * Stage 2 (claude/listener-umbrella-plan.md): the main name each player CHOSE, for crediting plays, likes and awards.
+ * Only a choice that still stands: the wallet is still under the player, or is the wallet the player is linked to.
+ * Players that never chose are not in the map (their linked wallet keeps the credit, as before). Up to 100 players.
+ */
+export async function chosenMains(env: PppEnv, listeners: string[]): Promise<Map<string, string>> {
+  const list = [...new Set(listeners)].slice(0, 100);
+  const out = new Map<string, string>();
+  if (!list.length) return out;
+  await ensureListenerTables(env);
+  const marks = list.map(() => '?').join(',');
+  const rows = await all<{ listener: string; wallet: string }>(env, `SELECT listener, wallet FROM radio_listener_primary WHERE wallet IS NOT NULL AND listener IN (${marks})`, list);
+  if (!rows.length) return out;
+  const members = await all<{ listener: string; wallet: string }>(env, `SELECT listener, wallet FROM radio_listener_members WHERE left_at IS NULL AND listener IN (${marks})`, list);
+  let links: { listening: string; main: string }[] = [];
+  try { links = await all(env, `SELECT listening, main FROM radio_listening_wallets WHERE listening IN (${marks})`, list); } catch { /* no link table: members only */ }
+  for (const r of rows) {
+    const stands = members.some((m) => m.listener === r.listener && m.wallet === r.wallet) || links.some((l) => l.listening === r.listener && l.main === r.wallet);
+    if (stands) out.set(r.listener, r.wallet);
+  }
+  return out;
+}
+
+/** The players whose chosen main name is this wallet (its likes view takes theirs in too). */
+export async function listenersCrediting(env: PppEnv, wallet: string): Promise<string[]> {
+  await ensureListenerTables(env);
+  const rows = await all<{ listener: string }>(env, 'SELECT listener FROM radio_listener_primary WHERE wallet=? LIMIT 20', [wallet]);
+  const chosen = await chosenMains(env, rows.map((r) => r.listener));
+  return [...chosen].filter(([, w]) => w === wallet).map(([l]) => l);
+}
+
 /** Keep who held each song when an album was made from a player's wallets (the first record stands). */
 export async function recordCompilation(env: PppEnv, release: string, listener: string, holders: Map<number, string>, now = Date.now()) {
   await ensureListenerTables(env);

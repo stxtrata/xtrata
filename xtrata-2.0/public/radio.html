@@ -2091,7 +2091,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=2539ab97b2c4');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=48d63efca48d');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

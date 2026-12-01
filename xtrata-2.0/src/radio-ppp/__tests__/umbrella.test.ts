@@ -217,6 +217,16 @@ describe('your wallets (umbrella.ts)', () => {
     expect(s.posted.at(-1).listenerSignature).toBeUndefined();
     expect(s.deps.signListener).not.toHaveBeenCalled();
   });
+  it('says where credit goes: the chosen main name (stage 2), returns still only to the linked wallet', async () => {
+    const s = setup({ view: { ...base, members: [{ wallet: A, joinedAt: NOW - 8 * DAY }], primary: { wallet: A, source: 'chosen', setAt: NOW - DAY } } });
+    await s.ready();
+    expect(s.text()).toContain('Your plays, likes and awards are credited to audionals.btc, your main name. Returns still go only to jim.btc.');
+    expect(s.u.chosenMain()).toBe(A);
+    const t = setup();
+    await t.ready();
+    expect(t.text()).toContain('Choose a main name and your plays, likes and awards are credited to it.');
+    expect(t.u.chosenMain()).toBeUndefined();
+  });
   it('an old box: it says so and joins nothing', () => {
     const s = setup({ canSign: false });
     expect(s.text()).toContain('needs an update');

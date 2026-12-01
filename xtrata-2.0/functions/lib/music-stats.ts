@@ -233,14 +233,20 @@ export async function readMusicStats(env: StatsEnv): Promise<MusicStats> {
   };
   // A numbered album wallet counts for the listener who owns it: its passkey's own wallet (root), and that wallet's linked main wallet.
   const viaSlots = 'FROM music_paid_plays p LEFT JOIN radio_listening_slots s ON s.address = p.payer LEFT JOIN radio_listening_wallets l ON l.listening = COALESCE(s.root, p.payer)';
+  // Stage 2 (claude/listener-umbrella-plan.md): a player's chosen main name, while it still stands (still under the
+  // player, or its linked wallet), counts before the linked wallet.
+  const viaMain = `${viaSlots} LEFT JOIN radio_listener_primary pr ON pr.listener = COALESCE(s.root, p.payer) AND pr.wallet IS NOT NULL
+    AND (pr.wallet = l.main OR EXISTS (SELECT 1 FROM radio_listener_members m WHERE m.listener = pr.listener AND m.wallet = pr.wallet AND m.left_at IS NULL))`;
   const viaLinks = 'FROM music_paid_plays p LEFT JOIN radio_listening_wallets l ON l.listening = p.payer';
   const [totals, latest, state] = await Promise.all([
     firstOf([
+      `SELECT COUNT(*) AS plays, COUNT(DISTINCT COALESCE(pr.wallet, l.main, s.root, p.payer)) AS supporters ${viaMain}`,
       `SELECT COUNT(*) AS plays, COUNT(DISTINCT COALESCE(l.main, s.root, p.payer)) AS supporters ${viaSlots}`,
       `SELECT COUNT(*) AS plays, COUNT(DISTINCT COALESCE(l.main, p.payer)) AS supporters ${viaLinks}`,
       'SELECT COUNT(*) AS plays, COUNT(DISTINCT payer) AS supporters FROM music_paid_plays'
     ], 'first'),
     firstOf([
+      `SELECT p.txid, COALESCE(pr.wallet, l.main, s.root, p.payer) AS payer, p.recipient, p.core, p.song_id, p.block_time ${viaMain} ORDER BY p.pos DESC LIMIT 3`,
       `SELECT p.txid, COALESCE(l.main, s.root, p.payer) AS payer, p.recipient, p.core, p.song_id, p.block_time ${viaSlots} ORDER BY p.pos DESC LIMIT 3`,
       `SELECT p.txid, COALESCE(l.main, p.payer) AS payer, p.recipient, p.core, p.song_id, p.block_time ${viaLinks} ORDER BY p.pos DESC LIMIT 3`,
       'SELECT txid, payer, recipient, core, song_id, block_time FROM music_paid_plays ORDER BY pos DESC LIMIT 3'

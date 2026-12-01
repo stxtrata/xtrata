@@ -154,7 +154,7 @@ function Lw(e) {
         var _ = new Uint8Array(b.byteLength);
         return _.set(new Uint8Array(b)), _.buffer;
       }
-      function O() {
+      function U() {
         return this.bodyUsed = !1, this._initBody = function(b) {
           this.bodyUsed = this.bodyUsed, this._bodyInit = b, b ? typeof b == "string" ? this._bodyText = b : r.blob && Blob.prototype.isPrototypeOf(b) ? this._bodyBlob = b : r.formData && FormData.prototype.isPrototypeOf(b) ? this._bodyFormData = b : r.searchParams && URLSearchParams.prototype.isPrototypeOf(b) ? this._bodyText = b.toString() : r.arrayBuffer && r.blob && s(b) ? (this._bodyArrayBuffer = L(b.buffer), this._bodyInit = new Blob([this._bodyArrayBuffer])) : r.arrayBuffer && (ArrayBuffer.prototype.isPrototypeOf(b) || i(b)) ? this._bodyArrayBuffer = L(b) : this._bodyText = b = Object.prototype.toString.call(b) : (this._noBody = !0, this._bodyText = ""), this.headers.get("content-type") || (typeof b == "string" ? this.headers.set("content-type", "text/plain;charset=UTF-8") : this._bodyBlob && this._bodyBlob.type ? this.headers.set("content-type", this._bodyBlob.type) : r.searchParams && URLSearchParams.prototype.isPrototypeOf(b) && this.headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8"));
         }, r.blob && (this.blob = function() {
@@ -261,7 +261,7 @@ function Lw(e) {
           }
         }), _;
       }
-      O.call(E.prototype);
+      U.call(E.prototype);
       function re(b, _) {
         if (!(this instanceof re))
           throw new TypeError('Please use the "new" operator, this DOM object constructor cannot be called as a function.');
@@ -269,7 +269,7 @@ function Lw(e) {
           throw new RangeError("Failed to construct 'Response': The status provided (0) is outside the range [200, 599].");
         this.ok = this.status >= 200 && this.status < 300, this.statusText = _.statusText === void 0 ? "" : "" + _.statusText, this.headers = new f(_.headers), this.url = _.url || "", this._initBody(b);
       }
-      O.call(re.prototype), re.prototype.clone = function() {
+      U.call(re.prototype), re.prototype.clone = function() {
         return new re(this._bodyInit, {
           status: this.status,
           statusText: this.statusText,
@@ -280,9 +280,9 @@ function Lw(e) {
         var b = new re(null, { status: 200, statusText: "" });
         return b.ok = !1, b.status = 0, b.type = "error", b;
       };
-      var j = [301, 302, 303, 307, 308];
+      var R = [301, 302, 303, 307, 308];
       re.redirect = function(b, _) {
-        if (j.indexOf(_) === -1)
+        if (R.indexOf(_) === -1)
           throw new RangeError("Invalid status code");
         return new re(null, { status: _, headers: { location: b } });
       }, t.DOMException = n.DOMException;
@@ -738,9 +738,9 @@ function Qh(e, { throwIfUnavailable: t, usageDesc: n, returnEmptyObject: r } = {
     return {};
 }
 function mi(e, t) {
-  return ep(Sr(e), t);
+  return ep(xr(e), t);
 }
-function Sr(e) {
+function xr(e) {
   if (typeof e == "bigint")
     return e;
   if (typeof e == "string")
@@ -753,7 +753,7 @@ function Sr(e) {
     return BigInt(e);
   }
   if (Dr(e, Uint8Array))
-    return BigInt(`0x${ht(e)}`);
+    return BigInt(`0x${ft(e)}`);
   throw new TypeError("intToBigInt: Invalid value type. Must be a number, bigint, BigInt-compatible string, or Uint8Array.");
 }
 function Rx(e) {
@@ -765,7 +765,7 @@ function gg(e) {
   return BigInt(`0x${e}`);
 }
 function rl(e, t = 8) {
-  return (typeof e == "bigint" ? e : Sr(e)).toString(16).padStart(t * 2, "0");
+  return (typeof e == "bigint" ? e : xr(e)).toString(16).padStart(t * 2, "0");
 }
 function Zu(e) {
   return parseInt(e, 16);
@@ -783,13 +783,13 @@ function Vx(e, t) {
   return e & BigInt(1) << t;
 }
 function zf(e) {
-  return Xx(BigInt(`0x${ht(e)}`), BigInt(e.byteLength * 8));
+  return Xx(BigInt(`0x${ft(e)}`), BigInt(e.byteLength * 8));
 }
 function Xx(e, t) {
   return Vx(e, t - BigInt(1)) ? e - (BigInt(1) << t) : e;
 }
 const Gx = Array.from({ length: 256 }, (e, t) => t.toString(16).padStart(2, "0"));
-function ht(e) {
+function ft(e) {
   if (!(e instanceof Uint8Array))
     throw new Error("Uint8Array expected");
   let t = "";
@@ -1249,9 +1249,9 @@ class rn {
     this.x = t, this.y = n, this.z = r;
   }
   static fromAffine(t) {
-    if (!(t instanceof Rt))
+    if (!(t instanceof zt))
       throw new TypeError("JacobianPoint#fromAffine: expected Point");
-    return t.equals(Rt.ZERO) ? rn.ZERO : new rn(t.x, t.y, An);
+    return t.equals(zt.ZERO) ? rn.ZERO : new rn(t.x, t.y, An);
   }
   static toAffineBatch(t) {
     const n = Ak(t.map((r) => r.z));
@@ -1282,7 +1282,7 @@ class rn {
     const u = Ke(s * s), d = Ke(a * a), f = Ke(n * d), l = Ke(o * u), g = Ke(Ke(r * a) * d), w = Ke(Ke(i * s) * u), k = Ke(l - f), S = Ke(w - g);
     if (k === Qt)
       return S === Qt ? this.double() : rn.ZERO;
-    const L = Ke(k * k), O = Ke(k * L), D = Ke(f * L), A = Ke(S * S - O - ai * D), E = Ke(S * (D - A) - g * O), N = Ke(s * a * k);
+    const L = Ke(k * k), U = Ke(k * L), D = Ke(f * L), A = Ke(S * S - U - ai * D), E = Ke(S * (D - A) - g * U), N = Ke(s * a * k);
     return new rn(A, E, N);
   }
   subtract(t) {
@@ -1318,7 +1318,7 @@ class rn {
     return r;
   }
   wNAF(t, n) {
-    !n && this.equals(rn.BASE) && (n = Rt.BASE);
+    !n && this.equals(rn.BASE) && (n = zt.BASE);
     const r = n && n._WINDOW_SIZE || 1;
     if (256 % r)
       throw new Error("Point#wNAF: Invalid precomputation window, must be power of 2");
@@ -1330,8 +1330,8 @@ class rn {
       const w = g * u;
       let k = Number(t & d);
       t >>= l, k > u && (k -= f, t += An);
-      const S = w, L = w + Math.abs(k) - 1, O = g % 2 !== 0, D = k < 0;
-      k === 0 ? i = i.add(xl(O, s[S])) : o = o.add(xl(D, s[L]));
+      const S = w, L = w + Math.abs(k) - 1, U = g % 2 !== 0, D = k < 0;
+      k === 0 ? i = i.add(xl(U, s[S])) : o = o.add(xl(D, s[L]));
     }
     return { p: o, f: i };
   }
@@ -1352,10 +1352,10 @@ class rn {
     t == null && (t = o ? mg : fc(s));
     const i = t, a = Ke(i * i), u = Ke(a * i), d = Ke(n * a), f = Ke(r * u), l = Ke(s * i);
     if (o)
-      return Rt.ZERO;
+      return zt.ZERO;
     if (l !== An)
       throw new Error("invZ was invalid");
-    return new Rt(d, f);
+    return new zt(d, f);
   }
 }
 rn.BASE = new rn(un.Gx, un.Gy, An);
@@ -1365,7 +1365,7 @@ function xl(e, t) {
   return e ? n : t;
 }
 const Xf = /* @__PURE__ */ new WeakMap();
-class Rt {
+class zt {
   constructor(t, n) {
     this.x = t, this.y = n;
   }
@@ -1383,11 +1383,11 @@ class Rt {
     let o = vk(s);
     const i = (o & An) === An;
     n ? i && (o = Ke(-o)) : (t[0] & 1) === 1 !== i && (o = Ke(-o));
-    const a = new Rt(r, o);
+    const a = new zt(r, o);
     return a.assertValidity(), a;
   }
   static fromUncompressedHex(t) {
-    const n = Qr(t.subarray(1, Io + 1)), r = Qr(t.subarray(Io + 1, Io * 2 + 1)), s = new Rt(n, r);
+    const n = Qr(t.subarray(1, Io + 1)), r = Qr(t.subarray(Io + 1, Io * 2 + 1)), s = new zt(n, r);
     return s.assertValidity(), s;
   }
   static fromHex(t) {
@@ -1401,13 +1401,13 @@ class Rt {
     throw new Error(`Point.fromHex: received invalid point. Expected 32-${ku} compressed bytes or ${vu} uncompressed bytes, not ${r}`);
   }
   static fromPrivateKey(t) {
-    return Rt.BASE.multiply(Wi(t));
+    return zt.BASE.multiply(Wi(t));
   }
   static fromSignature(t, n, r) {
     const { r: s, s: o } = qw(n);
     if (![0, 1, 2, 3].includes(r))
       throw new Error("Cannot recover: invalid recovery bit");
-    const i = sp(Wo(t)), { n: a } = un, u = r === 2 || r === 3 ? s + a : s, d = fc(u, a), f = Ke(-i * d, a), l = Ke(o * d, a), g = r & 1 ? "03" : "02", w = Rt.fromHex(g + di(u)), k = Rt.BASE.multiplyAndAddUnsafe(w, f, l);
+    const i = sp(Wo(t)), { n: a } = un, u = r === 2 || r === 3 ? s + a : s, d = fc(u, a), f = Ke(-i * d, a), l = Ke(o * d, a), g = r & 1 ? "03" : "02", w = zt.fromHex(g + di(u)), k = zt.BASE.multiplyAndAddUnsafe(w, f, l);
     if (!k)
       throw new Error("Cannot recover signature: point at infinify");
     return k.assertValidity(), k;
@@ -1437,7 +1437,7 @@ class Rt {
     return this.x === t.x && this.y === t.y;
   }
   negate() {
-    return new Rt(this.x, Ke(-this.y));
+    return new zt(this.x, Ke(-this.y));
   }
   double() {
     return rn.fromAffine(this).double().toAffine();
@@ -1452,12 +1452,12 @@ class Rt {
     return rn.fromAffine(this).multiply(t, this).toAffine();
   }
   multiplyAndAddUnsafe(t, n, r) {
-    const s = rn.fromAffine(this), o = n === Qt || n === An || this !== Rt.BASE ? s.multiplyUnsafe(n) : s.multiply(n), i = rn.fromAffine(t).multiplyUnsafe(r), a = o.add(i);
+    const s = rn.fromAffine(this), o = n === Qt || n === An || this !== zt.BASE ? s.multiplyUnsafe(n) : s.multiply(n), i = rn.fromAffine(t).multiplyUnsafe(r), a = o.add(i);
     return a.equals(rn.ZERO) ? void 0 : a.toAffine();
   }
 }
-Rt.BASE = new Rt(un.Gx, un.Gy);
-Rt.ZERO = new Rt(Qt, Qt);
+zt.BASE = new zt(un.Gx, un.Gy);
+zt.ZERO = new zt(Qt, Qt);
 function xg(e) {
   return Number.parseInt(e[0], 16) >= 8 ? "00" + e : e;
 }
@@ -1621,7 +1621,7 @@ function oo(e, t) {
   return r;
 }
 function vk(e) {
-  const { P: t } = un, n = BigInt(6), r = BigInt(11), s = BigInt(22), o = BigInt(23), i = BigInt(44), a = BigInt(88), u = e * e * e % t, d = u * u * e % t, f = oo(d, Pc) * d % t, l = oo(f, Pc) * d % t, g = oo(l, ai) * u % t, w = oo(g, r) * g % t, k = oo(w, s) * w % t, S = oo(k, i) * k % t, L = oo(S, a) * S % t, O = oo(L, i) * k % t, D = oo(O, Pc) * d % t, A = oo(D, o) * w % t, E = oo(A, n) * u % t, N = oo(E, ai);
+  const { P: t } = un, n = BigInt(6), r = BigInt(11), s = BigInt(22), o = BigInt(23), i = BigInt(44), a = BigInt(88), u = e * e * e % t, d = u * u * e % t, f = oo(d, Pc) * d % t, l = oo(f, Pc) * d % t, g = oo(l, ai) * u % t, w = oo(g, r) * g % t, k = oo(w, s) * w % t, S = oo(k, i) * k % t, L = oo(S, a) * S % t, U = oo(L, i) * k % t, D = oo(U, Pc) * d % t, A = oo(D, o) * w % t, E = oo(A, n) * u % t, N = oo(E, ai);
   if (N * N % t !== e)
     throw new Error("Cannot find square root");
   return N;
@@ -1716,7 +1716,7 @@ function Gw(e, t, n, r = !0) {
   const { n: s } = un, o = sp(e, !0);
   if (!Ja(o))
     return;
-  const i = fc(o, s), a = Rt.BASE.multiply(o), u = Ke(a.x, s);
+  const i = fc(o, s), a = zt.BASE.multiply(o), u = Ke(a.x, s);
   if (u === Qt)
     return;
   const d = Ke(i * Ke(t + n * u, s), s);
@@ -1746,7 +1746,7 @@ function Wi(e) {
   return t;
 }
 function ip(e) {
-  return e instanceof Rt ? (e.assertValidity(), e) : Rt.fromHex(e);
+  return e instanceof zt ? (e.assertValidity(), e) : zt.fromHex(e);
 }
 function qw(e) {
   if (e instanceof Zr)
@@ -1758,14 +1758,14 @@ function qw(e) {
   }
 }
 function sl(e, t = !1) {
-  return Rt.fromPrivateKey(e).toRawBytes(t);
+  return zt.fromPrivateKey(e).toRawBytes(t);
 }
 function $k(e, t, n, r = !1) {
-  return Rt.fromSignature(e, t, n).toRawBytes(r);
+  return zt.fromSignature(e, t, n).toRawBytes(r);
 }
 function Ag(e) {
   const t = e instanceof Uint8Array, n = typeof e == "string", r = (t || n) && e.length;
-  return t ? r === ku || r === vu : n ? r === ku * 2 || r === vu * 2 : e instanceof Rt;
+  return t ? r === ku || r === vu : n ? r === ku * 2 || r === vu * 2 : e instanceof zt;
 }
 function ap(e, t, n = !1) {
   if (Ag(e))
@@ -1838,7 +1838,7 @@ function Tk(e, t, n, r = Lk) {
   } catch {
     return !1;
   }
-  const { n: d } = un, f = fc(i, d), l = Ke(a * f, d), g = Ke(o * f, d), w = Rt.BASE.multiplyAndAddUnsafe(u, l, g);
+  const { n: d } = un, f = fc(i, d), l = Ke(a * f, d), g = Ke(o * f, d), w = zt.BASE.multiplyAndAddUnsafe(u, l, g);
   return w ? Ke(w.x, d) === o : !1;
 }
 function Eu(e) {
@@ -1868,7 +1868,7 @@ class Za {
   }
 }
 function Nk(e) {
-  return Rt.fromPrivateKey(e).toRawX();
+  return zt.fromPrivateKey(e).toRawX();
 }
 class Zw {
   constructor(t, n, r = Dn.randomBytes()) {
@@ -1880,7 +1880,7 @@ class Zw {
       throw new TypeError("sign: Expected 32 bytes of aux randomness");
   }
   getScalar(t) {
-    const n = Rt.fromPrivateKey(t), r = n.hasEvenY() ? t : un.n - t;
+    const n = zt.fromPrivateKey(t), r = n.hasEvenY() ? t : un.n - t;
     return { point: n, scalar: r, x: n.toRawX() };
   }
   initNonce(t, n) {
@@ -1923,7 +1923,7 @@ function Qw(e, t, n) {
   };
 }
 function eb(e, t, n, r) {
-  const s = Rt.BASE.multiplyAndAddUnsafe(t, Wi(n), Ke(-r, un.n));
+  const s = zt.BASE.multiplyAndAddUnsafe(t, Wi(n), Ke(-r, un.n));
   return !(!s || !s.hasEvenY() || s.x !== e);
 }
 async function tb(e, t, n) {
@@ -1952,7 +1952,7 @@ const Mk = {
   signSync: _k,
   verifySync: nb
 };
-Rt.BASE._setWindowSize(8);
+zt.BASE._setWindowSize(8);
 const Rr = {
   node: zw,
   web: typeof self == "object" && "crypto" in self ? self.crypto : void 0
@@ -1993,8 +1993,8 @@ const Rr = {
       throw new Error("The environment doesn't have randomBytes function");
   },
   randomPrivateKey: () => Dn.hashToPrivateKey(Dn.randomBytes(Yi + 8)),
-  precompute(e = 8, t = Rt.BASE) {
-    const n = t === Rt.BASE ? t : new Rt(t.x, t.y);
+  precompute(e = 8, t = zt.BASE) {
+    const n = t === zt.BASE ? t : new zt(t.x, t.y);
     return n._setWindowSize(e), n.multiply(Pc), n;
   },
   sha256: async (...e) => {
@@ -2062,7 +2062,7 @@ Object.defineProperties(Dn, {
 const Pk = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.defineProperty({
   __proto__: null,
   CURVE: un,
-  Point: Rt,
+  Point: zt,
   Signature: Zr,
   getPublicKey: sl,
   getSharedSecret: ap,
@@ -2203,9 +2203,9 @@ function Jk(e) {
       throw new TypeError("Expected Uint8Array");
     if (w.length === 0)
       return "";
-    for (var k = 0, S = 0, L = 0, O = w.length; L !== O && w[L] === 0; )
+    for (var k = 0, S = 0, L = 0, U = w.length; L !== U && w[L] === 0; )
       L++, k++;
-    for (var D = (O - L) * d + 1 >>> 0, A = new Uint8Array(D); L !== O; ) {
+    for (var D = (U - L) * d + 1 >>> 0, A = new Uint8Array(D); L !== U; ) {
       for (var E = w[L], N = 0, X = D - 1; (E !== 0 || N < S) && X !== -1; X--, N++)
         E += 256 * A[X] >>> 0, A[X] = E % i >>> 0, E = E / i >>> 0;
       if (E !== 0)
@@ -2214,9 +2214,9 @@ function Jk(e) {
     }
     for (var re = D - S; re !== D && A[re] === 0; )
       re++;
-    for (var j = a.repeat(k); re < D; ++re)
-      j += e.charAt(A[re]);
-    return j;
+    for (var R = a.repeat(k); re < D; ++re)
+      R += e.charAt(A[re]);
+    return R;
   }
   function l(w) {
     if (typeof w != "string")
@@ -2225,24 +2225,24 @@ function Jk(e) {
       return new Uint8Array();
     for (var k = 0, S = 0, L = 0; w[k] === a; )
       S++, k++;
-    for (var O = (w.length - k) * u + 1 >>> 0, D = new Uint8Array(O); w[k]; ) {
+    for (var U = (w.length - k) * u + 1 >>> 0, D = new Uint8Array(U); w[k]; ) {
       var A = w.charCodeAt(k);
       if (A > 255)
         return;
       var E = t[A];
       if (E === 255)
         return;
-      for (var N = 0, X = O - 1; (E !== 0 || N < L) && X !== -1; X--, N++)
+      for (var N = 0, X = U - 1; (E !== 0 || N < L) && X !== -1; X--, N++)
         E += i * D[X] >>> 0, D[X] = E % 256 >>> 0, E = E / 256 >>> 0;
       if (E !== 0)
         throw new Error("Non-zero carry");
       L = N, k++;
     }
-    for (var re = O - L; re !== O && D[re] === 0; )
+    for (var re = U - L; re !== U && D[re] === 0; )
       re++;
-    for (var j = new Uint8Array(S + (O - re)), M = S; re !== O; )
-      j[M++] = D[re++];
-    return j;
+    for (var R = new Uint8Array(S + (U - re)), M = S; re !== U; )
+      R[M++] = D[re++];
+    return R;
   }
   function g(w) {
     var k = l(w);
@@ -2291,9 +2291,9 @@ let cv = class extends rp {
       Al[w] = t.getUint32(n, !0);
     let r = this.h0 | 0, s = r, o = this.h1 | 0, i = o, a = this.h2 | 0, u = a, d = this.h3 | 0, f = d, l = this.h4 | 0, g = l;
     for (let w = 0; w < 5; w++) {
-      const k = 4 - w, S = iv[w], L = av[w], O = cp[w], D = lp[w], A = ov[w], E = sv[w];
+      const k = 4 - w, S = iv[w], L = av[w], U = cp[w], D = lp[w], A = ov[w], E = sv[w];
       for (let N = 0; N < 16; N++) {
-        const X = vl(r + Eg(w, o, a, d) + Al[O[N]] + S, A[N]) + l | 0;
+        const X = vl(r + Eg(w, o, a, d) + Al[U[N]] + S, A[N]) + l | 0;
         r = l, l = d, d = vl(a, 10) | 0, a = o, o = X;
       }
       for (let N = 0; N < 16; N++) {
@@ -2331,7 +2331,7 @@ function Ev(e, t, n, r) {
   const s = (t >>> 0) + (r >>> 0);
   return { h: e + n + (s / 2 ** 32 | 0) | 0, l: s | 0 };
 }
-const $v = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), Iv = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, Cv = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), Lv = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, Tv = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), Nv = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Bt = {
+const $v = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), Iv = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, Cv = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), Lv = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, Tv = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), Nv = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, _t = {
   fromBig: cb,
   split: dv,
   toBig: fv,
@@ -2354,7 +2354,7 @@ const $v = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), Iv = (e, t, n, r) => 
   add4H: Lv,
   add5H: Nv,
   add5L: Tv
-}, [Bv, _v] = Bt.split([
+}, [Bv, _v] = _t.split([
   "0x428a2f98d728ae22",
   "0x7137449123ef65cd",
   "0xb5c0fbcfec4d3b2f",
@@ -2453,17 +2453,17 @@ let td = class extends rp {
     for (let A = 0; A < 16; A++, n += 4)
       _s[A] = t.getUint32(n), Ms[A] = t.getUint32(n += 4);
     for (let A = 16; A < 80; A++) {
-      const E = _s[A - 15] | 0, N = Ms[A - 15] | 0, X = Bt.rotrSH(E, N, 1) ^ Bt.rotrSH(E, N, 8) ^ Bt.shrSH(E, N, 7), re = Bt.rotrSL(E, N, 1) ^ Bt.rotrSL(E, N, 8) ^ Bt.shrSL(E, N, 7), j = _s[A - 2] | 0, M = Ms[A - 2] | 0, b = Bt.rotrSH(j, M, 19) ^ Bt.rotrBH(j, M, 61) ^ Bt.shrSH(j, M, 6), _ = Bt.rotrSL(j, M, 19) ^ Bt.rotrBL(j, M, 61) ^ Bt.shrSL(j, M, 6), W = Bt.add4L(re, _, Ms[A - 7], Ms[A - 16]), z = Bt.add4H(W, X, b, _s[A - 7], _s[A - 16]);
+      const E = _s[A - 15] | 0, N = Ms[A - 15] | 0, X = _t.rotrSH(E, N, 1) ^ _t.rotrSH(E, N, 8) ^ _t.shrSH(E, N, 7), re = _t.rotrSL(E, N, 1) ^ _t.rotrSL(E, N, 8) ^ _t.shrSL(E, N, 7), R = _s[A - 2] | 0, M = Ms[A - 2] | 0, b = _t.rotrSH(R, M, 19) ^ _t.rotrBH(R, M, 61) ^ _t.shrSH(R, M, 6), _ = _t.rotrSL(R, M, 19) ^ _t.rotrBL(R, M, 61) ^ _t.shrSL(R, M, 6), W = _t.add4L(re, _, Ms[A - 7], Ms[A - 16]), z = _t.add4H(W, X, b, _s[A - 7], _s[A - 16]);
       _s[A] = z | 0, Ms[A] = W | 0;
     }
-    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: O, Hl: D } = this;
+    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: U, Hl: D } = this;
     for (let A = 0; A < 80; A++) {
-      const E = Bt.rotrSH(l, g, 14) ^ Bt.rotrSH(l, g, 18) ^ Bt.rotrBH(l, g, 41), N = Bt.rotrSL(l, g, 14) ^ Bt.rotrSL(l, g, 18) ^ Bt.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, j = Bt.add5L(D, N, re, _v[A], Ms[A]), M = Bt.add5H(j, O, E, X, Bv[A], _s[A]), b = j | 0, _ = Bt.rotrSH(r, s, 28) ^ Bt.rotrBH(r, s, 34) ^ Bt.rotrBH(r, s, 39), W = Bt.rotrSL(r, s, 28) ^ Bt.rotrBL(r, s, 34) ^ Bt.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
-      O = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Bt.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
-      const J = Bt.add3L(b, W, q);
-      r = Bt.add3H(J, M, _, z), s = J | 0;
+      const E = _t.rotrSH(l, g, 14) ^ _t.rotrSH(l, g, 18) ^ _t.rotrBH(l, g, 41), N = _t.rotrSL(l, g, 14) ^ _t.rotrSL(l, g, 18) ^ _t.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, R = _t.add5L(D, N, re, _v[A], Ms[A]), M = _t.add5H(R, U, E, X, Bv[A], _s[A]), b = R | 0, _ = _t.rotrSH(r, s, 28) ^ _t.rotrBH(r, s, 34) ^ _t.rotrBH(r, s, 39), W = _t.rotrSL(r, s, 28) ^ _t.rotrBL(r, s, 34) ^ _t.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
+      U = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = _t.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
+      const J = _t.add3L(b, W, q);
+      r = _t.add3H(J, M, _, z), s = J | 0;
     }
-    ({ h: r, l: s } = Bt.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Bt.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Bt.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Bt.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Bt.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Bt.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Bt.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: O, l: D } = Bt.add(this.Hh | 0, this.Hl | 0, O | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, O, D);
+    ({ h: r, l: s } = _t.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = _t.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = _t.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = _t.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = _t.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = _t.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = _t.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: U, l: D } = _t.add(this.Hh | 0, this.Hl | 0, U | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, U, D);
   }
   roundClean() {
     _s.fill(0), Ms.fill(0);
@@ -2500,7 +2500,7 @@ Dn.hmacSha256Sync = (e, ...t) => {
   return t.forEach((r) => n.update(r)), n.digest();
 };
 function Fv() {
-  return ht(Dn.randomPrivateKey());
+  return ft(Dn.randomPrivateKey());
 }
 function jv(e) {
   const t = Ka(Ka(e));
@@ -2515,7 +2515,7 @@ function ub(e, t = Dv) {
 }
 function db(e) {
   const t = tp(e);
-  return ht(sl(t.slice(0, 32), !0));
+  return ft(sl(t.slice(0, 32), !0));
 }
 Dn.hmacSha256Sync = (e, ...t) => {
   const n = Qu.create(Ka, e);
@@ -2568,7 +2568,7 @@ function qv(e) {
   if (e.length === 130 && r !== "04" || e.length === 66 && r !== "02" && r !== "03" || !Gv(e))
     return t;
   try {
-    return Rt.fromHex(e).assertValidity(), {
+    return zt.fromHex(e).assertValidity(), {
       result: !0,
       reason_data: null,
       reason: null
@@ -2587,16 +2587,16 @@ async function Kv(e, t, n, r) {
   const u = hb(a), d = Dn.randomBytes(16), f = await zv(d, u.encryptionKey, t), l = Yo(d, i, f), g = fb(u.hmacKey, l);
   let w;
   if (!r || r === "hex")
-    w = ht(f);
+    w = ft(f);
   else if (r === "base64")
     w = Ok(f);
   else
     throw new Error(`Unexpected cipherTextEncoding "${r}"`);
   const k = {
-    iv: ht(d),
-    ephemeralPK: ht(i),
+    iv: ft(d),
+    ephemeralPK: ft(i),
     cipherText: w,
-    mac: ht(g),
+    mac: ft(g),
     wasString: n
   };
   return r && r !== "hex" && (k.cipherTextEncoding = r), k;
@@ -2624,7 +2624,7 @@ async function pb(e, t) {
 function Yv(e, t) {
   const n = typeof t == "string" ? ca(t) : t, r = db(e), s = lb(n), o = ed(s, e);
   return {
-    signature: ht(o),
+    signature: ft(o),
     publicKey: r
   };
 }
@@ -2660,7 +2660,7 @@ function Jv(e, t) {
     throw r instanceof SyntaxError ? new Error("Failed to parse encrypted content JSON. The content may not be encrypted. If using getFile, try passing { decrypt: false }.") : r;
   }
 }
-var ur = {}, Qa = {}, Ir = {};
+var dr = {}, Qa = {}, Ir = {};
 Object.defineProperty(Ir, "__esModule", { value: !0 });
 Ir.decode = Ir.encode = Ir.unescape = Ir.escape = Ir.pad = void 0;
 const gb = il;
@@ -2684,13 +2684,13 @@ function Qv(e) {
   return new TextDecoder().decode((0, gb.toByteArray)(up(mb(e))));
 }
 Ir.decode = Qv;
-var nd = {}, rd = {}, wb = {}, ms = {}, od = {};
+var nd = {}, rd = {}, wb = {}, ws = {}, od = {};
 Object.defineProperty(od, "__esModule", { value: !0 });
 od.crypto = void 0;
 od.crypto = typeof globalThis == "object" && "crypto" in globalThis ? globalThis.crypto : void 0;
 (function(e) {
   /*! noble-hashes - MIT License (c) 2022 Paul Miller (paulmillr.com) */
-  Object.defineProperty(e, "__esModule", { value: !0 }), e.wrapXOFConstructorWithOpts = e.wrapConstructorWithOpts = e.wrapConstructor = e.Hash = e.nextTick = e.swap32IfBE = e.byteSwapIfBE = e.swap8IfBE = e.isLE = void 0, e.isBytes = n, e.anumber = r, e.abytes = s, e.ahash = o, e.aexists = i, e.aoutput = a, e.u8 = u, e.u32 = d, e.clean = f, e.createView = l, e.rotr = g, e.rotl = w, e.byteSwap = k, e.byteSwap32 = S, e.bytesToHex = D, e.hexToBytes = N, e.asyncLoop = re, e.utf8ToBytes = j, e.bytesToUtf8 = M, e.toBytes = b, e.kdfInputToBytes = _, e.concatBytes = W, e.checkOpts = z, e.createHasher = J, e.createOptHasher = ye, e.createXOFer = Pe, e.randomBytes = Ue;
+  Object.defineProperty(e, "__esModule", { value: !0 }), e.wrapXOFConstructorWithOpts = e.wrapConstructorWithOpts = e.wrapConstructor = e.Hash = e.nextTick = e.swap32IfBE = e.byteSwapIfBE = e.swap8IfBE = e.isLE = void 0, e.isBytes = n, e.anumber = r, e.abytes = s, e.ahash = o, e.aexists = i, e.aoutput = a, e.u8 = u, e.u32 = d, e.clean = f, e.createView = l, e.rotr = g, e.rotl = w, e.byteSwap = k, e.byteSwap32 = S, e.bytesToHex = D, e.hexToBytes = N, e.asyncLoop = re, e.utf8ToBytes = R, e.bytesToUtf8 = M, e.toBytes = b, e.kdfInputToBytes = _, e.concatBytes = W, e.checkOpts = z, e.createHasher = J, e.createOptHasher = ye, e.createXOFer = Pe, e.randomBytes = Ue;
   const t = od;
   function n($) {
     return $ instanceof Uint8Array || ArrayBuffer.isView($) && $.constructor.name === "Uint8Array";
@@ -2752,13 +2752,13 @@ od.crypto = typeof globalThis == "object" && "crypto" in globalThis ? globalThis
     return $;
   }
   e.swap32IfBE = e.isLE ? ($) => $ : S;
-  const L = /* @ts-ignore */ typeof Uint8Array.from([]).toHex == "function" && typeof Uint8Array.fromHex == "function", O = /* @__PURE__ */ Array.from({ length: 256 }, ($, P) => P.toString(16).padStart(2, "0"));
+  const L = /* @ts-ignore */ typeof Uint8Array.from([]).toHex == "function" && typeof Uint8Array.fromHex == "function", U = /* @__PURE__ */ Array.from({ length: 256 }, ($, P) => P.toString(16).padStart(2, "0"));
   function D($) {
     if (s($), L)
       return $.toHex();
     let P = "";
     for (let ce = 0; ce < $.length; ce++)
-      P += O[$[ce]];
+      P += U[$[ce]];
     return P;
   }
   const A = { _0: 48, _9: 57, A: 65, F: 70, a: 97, f: 102 };
@@ -2778,29 +2778,29 @@ od.crypto = typeof globalThis == "object" && "crypto" in globalThis ? globalThis
     const P = $.length, ce = P / 2;
     if (P % 2)
       throw new Error("hex string expected, got unpadded hex of length " + P);
-    const $e = new Uint8Array(ce);
-    for (let Te = 0, Qe = 0; Te < ce; Te++, Qe += 2) {
-      const Vt = E($.charCodeAt(Qe)), nt = E($.charCodeAt(Qe + 1));
-      if (Vt === void 0 || nt === void 0) {
-        const ke = $[Qe] + $[Qe + 1];
-        throw new Error('hex string expected, got non-hex character "' + ke + '" at index ' + Qe);
+    const Ie = new Uint8Array(ce);
+    for (let Ne = 0, et = 0; Ne < ce; Ne++, et += 2) {
+      const Xt = E($.charCodeAt(et)), tt = E($.charCodeAt(et + 1));
+      if (Xt === void 0 || tt === void 0) {
+        const ke = $[et] + $[et + 1];
+        throw new Error('hex string expected, got non-hex character "' + ke + '" at index ' + et);
       }
-      $e[Te] = Vt * 16 + nt;
+      Ie[Ne] = Xt * 16 + tt;
     }
-    return $e;
+    return Ie;
   }
   const X = async () => {
   };
   e.nextTick = X;
   async function re($, P, ce) {
-    let $e = Date.now();
-    for (let Te = 0; Te < $; Te++) {
-      ce(Te);
-      const Qe = Date.now() - $e;
-      Qe >= 0 && Qe < P || (await (0, e.nextTick)(), $e += Qe);
+    let Ie = Date.now();
+    for (let Ne = 0; Ne < $; Ne++) {
+      ce(Ne);
+      const et = Date.now() - Ie;
+      et >= 0 && et < P || (await (0, e.nextTick)(), Ie += et);
     }
   }
-  function j($) {
+  function R($) {
     if (typeof $ != "string")
       throw new Error("string expected");
     return new Uint8Array(new TextEncoder().encode($));
@@ -2809,21 +2809,21 @@ od.crypto = typeof globalThis == "object" && "crypto" in globalThis ? globalThis
     return new TextDecoder().decode($);
   }
   function b($) {
-    return typeof $ == "string" && ($ = j($)), s($), $;
+    return typeof $ == "string" && ($ = R($)), s($), $;
   }
   function _($) {
-    return typeof $ == "string" && ($ = j($)), s($), $;
+    return typeof $ == "string" && ($ = R($)), s($), $;
   }
   function W(...$) {
     let P = 0;
-    for (let $e = 0; $e < $.length; $e++) {
-      const Te = $[$e];
-      s(Te), P += Te.length;
+    for (let Ie = 0; Ie < $.length; Ie++) {
+      const Ne = $[Ie];
+      s(Ne), P += Ne.length;
     }
     const ce = new Uint8Array(P);
-    for (let $e = 0, Te = 0; $e < $.length; $e++) {
-      const Qe = $[$e];
-      ce.set(Qe, Te), Te += Qe.length;
+    for (let Ie = 0, Ne = 0; Ie < $.length; Ie++) {
+      const et = $[Ie];
+      ce.set(et, Ne), Ne += et.length;
     }
     return ce;
   }
@@ -2836,16 +2836,16 @@ od.crypto = typeof globalThis == "object" && "crypto" in globalThis ? globalThis
   }
   e.Hash = q;
   function J($) {
-    const P = ($e) => $().update(b($e)).digest(), ce = $();
+    const P = (Ie) => $().update(b(Ie)).digest(), ce = $();
     return P.outputLen = ce.outputLen, P.blockLen = ce.blockLen, P.create = () => $(), P;
   }
   function ye($) {
-    const P = ($e, Te) => $(Te).update(b($e)).digest(), ce = $({});
-    return P.outputLen = ce.outputLen, P.blockLen = ce.blockLen, P.create = ($e) => $($e), P;
+    const P = (Ie, Ne) => $(Ne).update(b(Ie)).digest(), ce = $({});
+    return P.outputLen = ce.outputLen, P.blockLen = ce.blockLen, P.create = (Ie) => $(Ie), P;
   }
   function Pe($) {
-    const P = ($e, Te) => $(Te).update(b($e)).digest(), ce = $({});
-    return P.outputLen = ce.outputLen, P.blockLen = ce.blockLen, P.create = ($e) => $($e), P;
+    const P = (Ie, Ne) => $(Ne).update(b(Ie)).digest(), ce = $({});
+    return P.outputLen = ce.outputLen, P.blockLen = ce.blockLen, P.create = (Ie) => $(Ie), P;
   }
   e.wrapConstructor = J, e.wrapConstructorWithOpts = ye, e.wrapXOFConstructorWithOpts = Pe;
   function Ue($ = 32) {
@@ -2855,10 +2855,10 @@ od.crypto = typeof globalThis == "object" && "crypto" in globalThis ? globalThis
       return Uint8Array.from(t.crypto.randomBytes($));
     throw new Error("crypto.getRandomValues must be defined");
   }
-})(ms);
+})(ws);
 (function(e) {
   Object.defineProperty(e, "__esModule", { value: !0 }), e.hmac = e.HMAC = void 0;
-  const t = ms;
+  const t = ws;
   class n extends t.Hash {
     constructor(o, i) {
       super(), this.finished = !1, this.destroyed = !1, (0, t.ahash)(o);
@@ -2907,7 +2907,7 @@ Cr.SHA512_IV = Cr.SHA384_IV = Cr.SHA224_IV = Cr.SHA256_IV = Cr.HashMD = void 0;
 Cr.setBigUint64 = bb;
 Cr.Chi = eA;
 Cr.Maj = tA;
-const Oo = ms;
+const Oo = ws;
 function bb(e, t, n, r) {
   if (typeof e.setBigUint64 == "function")
     return e.setBigUint64(t, n, r);
@@ -3028,12 +3028,12 @@ Cr.SHA512_IV = Uint32Array.from([
   1541459225,
   327033209
 ]);
-var vt = {};
-Object.defineProperty(vt, "__esModule", { value: !0 });
-vt.toBig = vt.shrSL = vt.shrSH = vt.rotrSL = vt.rotrSH = vt.rotrBL = vt.rotrBH = vt.rotr32L = vt.rotr32H = vt.rotlSL = vt.rotlSH = vt.rotlBL = vt.rotlBH = vt.add5L = vt.add5H = vt.add4L = vt.add4H = vt.add3L = vt.add3H = void 0;
-vt.add = Mb;
-vt.fromBig = dp;
-vt.split = Sb;
+var At = {};
+Object.defineProperty(At, "__esModule", { value: !0 });
+At.toBig = At.shrSL = At.shrSH = At.rotrSL = At.rotrSH = At.rotrBL = At.rotrBH = At.rotr32L = At.rotr32H = At.rotlSL = At.rotlSH = At.rotlBL = At.rotlBH = At.add5L = At.add5H = At.add4L = At.add4H = At.add3L = At.add3H = void 0;
+At.add = Mb;
+At.fromBig = dp;
+At.split = Sb;
 const $l = /* @__PURE__ */ BigInt(2 ** 32 - 1), qf = /* @__PURE__ */ BigInt(32);
 function dp(e, t = !1) {
   return t ? { h: Number(e & $l), l: Number(e >> qf & $l) } : { h: Number(e >> qf & $l) | 0, l: Number(e & $l) | 0 };
@@ -3048,47 +3048,47 @@ function Sb(e, t = !1) {
   return [r, s];
 }
 const xb = (e, t) => BigInt(e >>> 0) << qf | BigInt(t >>> 0);
-vt.toBig = xb;
+At.toBig = xb;
 const kb = (e, t, n) => e >>> n;
-vt.shrSH = kb;
+At.shrSH = kb;
 const vb = (e, t, n) => e << 32 - n | t >>> n;
-vt.shrSL = vb;
+At.shrSL = vb;
 const Ab = (e, t, n) => e >>> n | t << 32 - n;
-vt.rotrSH = Ab;
+At.rotrSH = Ab;
 const Eb = (e, t, n) => e << 32 - n | t >>> n;
-vt.rotrSL = Eb;
+At.rotrSL = Eb;
 const $b = (e, t, n) => e << 64 - n | t >>> n - 32;
-vt.rotrBH = $b;
+At.rotrBH = $b;
 const Ib = (e, t, n) => e >>> n - 32 | t << 64 - n;
-vt.rotrBL = Ib;
+At.rotrBL = Ib;
 const Cb = (e, t) => t;
-vt.rotr32H = Cb;
+At.rotr32H = Cb;
 const Lb = (e, t) => e;
-vt.rotr32L = Lb;
+At.rotr32L = Lb;
 const Tb = (e, t, n) => e << n | t >>> 32 - n;
-vt.rotlSH = Tb;
+At.rotlSH = Tb;
 const Nb = (e, t, n) => t << n | e >>> 32 - n;
-vt.rotlSL = Nb;
+At.rotlSL = Nb;
 const Bb = (e, t, n) => t << n - 32 | e >>> 64 - n;
-vt.rotlBH = Bb;
+At.rotlBH = Bb;
 const _b = (e, t, n) => e << n - 32 | t >>> 64 - n;
-vt.rotlBL = _b;
+At.rotlBL = _b;
 function Mb(e, t, n, r) {
   const s = (t >>> 0) + (r >>> 0);
   return { h: e + n + (s / 2 ** 32 | 0) | 0, l: s | 0 };
 }
 const Pb = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0);
-vt.add3L = Pb;
+At.add3L = Pb;
 const Hb = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0;
-vt.add3H = Hb;
+At.add3H = Hb;
 const Ob = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0);
-vt.add4L = Ob;
+At.add4L = Ob;
 const Ub = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0;
-vt.add4H = Ub;
+At.add4H = Ub;
 const Db = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0);
-vt.add5L = Db;
+At.add5L = Db;
 const Fb = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0;
-vt.add5H = Fb;
+At.add5H = Fb;
 const rA = {
   fromBig: dp,
   split: Sb,
@@ -3113,10 +3113,10 @@ const rA = {
   add5H: Fb,
   add5L: Db
 };
-vt.default = rA;
+At.default = rA;
 Object.defineProperty(gn, "__esModule", { value: !0 });
 gn.sha512_224 = gn.sha512_256 = gn.sha384 = gn.sha512 = gn.sha224 = gn.sha256 = gn.SHA512_256 = gn.SHA512_224 = gn.SHA384 = gn.SHA512 = gn.SHA224 = gn.SHA256 = void 0;
-const ft = Cr, _t = vt, Xn = ms, oA = /* @__PURE__ */ Uint32Array.from([
+const dt = Cr, Mt = At, Xn = ws, oA = /* @__PURE__ */ Uint32Array.from([
   1116352408,
   1899447441,
   3049323471,
@@ -3182,9 +3182,9 @@ const ft = Cr, _t = vt, Xn = ms, oA = /* @__PURE__ */ Uint32Array.from([
   3204031479,
   3329325298
 ]), Ps = /* @__PURE__ */ new Uint32Array(64);
-let fp = class extends ft.HashMD {
+let fp = class extends dt.HashMD {
   constructor(t = 32) {
-    super(64, t, 8, !1), this.A = ft.SHA256_IV[0] | 0, this.B = ft.SHA256_IV[1] | 0, this.C = ft.SHA256_IV[2] | 0, this.D = ft.SHA256_IV[3] | 0, this.E = ft.SHA256_IV[4] | 0, this.F = ft.SHA256_IV[5] | 0, this.G = ft.SHA256_IV[6] | 0, this.H = ft.SHA256_IV[7] | 0;
+    super(64, t, 8, !1), this.A = dt.SHA256_IV[0] | 0, this.B = dt.SHA256_IV[1] | 0, this.C = dt.SHA256_IV[2] | 0, this.D = dt.SHA256_IV[3] | 0, this.E = dt.SHA256_IV[4] | 0, this.F = dt.SHA256_IV[5] | 0, this.G = dt.SHA256_IV[6] | 0, this.H = dt.SHA256_IV[7] | 0;
   }
   get() {
     const { A: t, B: n, C: r, D: s, E: o, F: i, G: a, H: u } = this;
@@ -3203,7 +3203,7 @@ let fp = class extends ft.HashMD {
     }
     let { A: r, B: s, C: o, D: i, E: a, F: u, G: d, H: f } = this;
     for (let l = 0; l < 64; l++) {
-      const g = (0, Xn.rotr)(a, 6) ^ (0, Xn.rotr)(a, 11) ^ (0, Xn.rotr)(a, 25), w = f + g + (0, ft.Chi)(a, u, d) + oA[l] + Ps[l] | 0, S = ((0, Xn.rotr)(r, 2) ^ (0, Xn.rotr)(r, 13) ^ (0, Xn.rotr)(r, 22)) + (0, ft.Maj)(r, s, o) | 0;
+      const g = (0, Xn.rotr)(a, 6) ^ (0, Xn.rotr)(a, 11) ^ (0, Xn.rotr)(a, 25), w = f + g + (0, dt.Chi)(a, u, d) + oA[l] + Ps[l] | 0, S = ((0, Xn.rotr)(r, 2) ^ (0, Xn.rotr)(r, 13) ^ (0, Xn.rotr)(r, 22)) + (0, dt.Maj)(r, s, o) | 0;
       f = d, d = u, u = a, a = i + w | 0, i = o, o = s, s = r, r = w + S | 0;
     }
     r = r + this.A | 0, s = s + this.B | 0, o = o + this.C | 0, i = i + this.D | 0, a = a + this.E | 0, u = u + this.F | 0, d = d + this.G | 0, f = f + this.H | 0, this.set(r, s, o, i, a, u, d, f);
@@ -3218,11 +3218,11 @@ let fp = class extends ft.HashMD {
 gn.SHA256 = fp;
 let jb = class extends fp {
   constructor() {
-    super(28), this.A = ft.SHA224_IV[0] | 0, this.B = ft.SHA224_IV[1] | 0, this.C = ft.SHA224_IV[2] | 0, this.D = ft.SHA224_IV[3] | 0, this.E = ft.SHA224_IV[4] | 0, this.F = ft.SHA224_IV[5] | 0, this.G = ft.SHA224_IV[6] | 0, this.H = ft.SHA224_IV[7] | 0;
+    super(28), this.A = dt.SHA224_IV[0] | 0, this.B = dt.SHA224_IV[1] | 0, this.C = dt.SHA224_IV[2] | 0, this.D = dt.SHA224_IV[3] | 0, this.E = dt.SHA224_IV[4] | 0, this.F = dt.SHA224_IV[5] | 0, this.G = dt.SHA224_IV[6] | 0, this.H = dt.SHA224_IV[7] | 0;
   }
 };
 gn.SHA224 = jb;
-const Rb = _t.split([
+const Rb = Mt.split([
   "0x428a2f98d728ae22",
   "0x7137449123ef65cd",
   "0xb5c0fbcfec4d3b2f",
@@ -3304,9 +3304,9 @@ const Rb = _t.split([
   "0x5fcb6fab3ad6faec",
   "0x6c44198c4a475817"
 ].map((e) => BigInt(e))), sA = Rb[0], iA = Rb[1], Hs = /* @__PURE__ */ new Uint32Array(80), Os = /* @__PURE__ */ new Uint32Array(80);
-let al = class extends ft.HashMD {
+let al = class extends dt.HashMD {
   constructor(t = 64) {
-    super(128, t, 16, !1), this.Ah = ft.SHA512_IV[0] | 0, this.Al = ft.SHA512_IV[1] | 0, this.Bh = ft.SHA512_IV[2] | 0, this.Bl = ft.SHA512_IV[3] | 0, this.Ch = ft.SHA512_IV[4] | 0, this.Cl = ft.SHA512_IV[5] | 0, this.Dh = ft.SHA512_IV[6] | 0, this.Dl = ft.SHA512_IV[7] | 0, this.Eh = ft.SHA512_IV[8] | 0, this.El = ft.SHA512_IV[9] | 0, this.Fh = ft.SHA512_IV[10] | 0, this.Fl = ft.SHA512_IV[11] | 0, this.Gh = ft.SHA512_IV[12] | 0, this.Gl = ft.SHA512_IV[13] | 0, this.Hh = ft.SHA512_IV[14] | 0, this.Hl = ft.SHA512_IV[15] | 0;
+    super(128, t, 16, !1), this.Ah = dt.SHA512_IV[0] | 0, this.Al = dt.SHA512_IV[1] | 0, this.Bh = dt.SHA512_IV[2] | 0, this.Bl = dt.SHA512_IV[3] | 0, this.Ch = dt.SHA512_IV[4] | 0, this.Cl = dt.SHA512_IV[5] | 0, this.Dh = dt.SHA512_IV[6] | 0, this.Dl = dt.SHA512_IV[7] | 0, this.Eh = dt.SHA512_IV[8] | 0, this.El = dt.SHA512_IV[9] | 0, this.Fh = dt.SHA512_IV[10] | 0, this.Fl = dt.SHA512_IV[11] | 0, this.Gh = dt.SHA512_IV[12] | 0, this.Gl = dt.SHA512_IV[13] | 0, this.Hh = dt.SHA512_IV[14] | 0, this.Hl = dt.SHA512_IV[15] | 0;
   }
   // prettier-ignore
   get() {
@@ -3321,17 +3321,17 @@ let al = class extends ft.HashMD {
     for (let A = 0; A < 16; A++, n += 4)
       Hs[A] = t.getUint32(n), Os[A] = t.getUint32(n += 4);
     for (let A = 16; A < 80; A++) {
-      const E = Hs[A - 15] | 0, N = Os[A - 15] | 0, X = _t.rotrSH(E, N, 1) ^ _t.rotrSH(E, N, 8) ^ _t.shrSH(E, N, 7), re = _t.rotrSL(E, N, 1) ^ _t.rotrSL(E, N, 8) ^ _t.shrSL(E, N, 7), j = Hs[A - 2] | 0, M = Os[A - 2] | 0, b = _t.rotrSH(j, M, 19) ^ _t.rotrBH(j, M, 61) ^ _t.shrSH(j, M, 6), _ = _t.rotrSL(j, M, 19) ^ _t.rotrBL(j, M, 61) ^ _t.shrSL(j, M, 6), W = _t.add4L(re, _, Os[A - 7], Os[A - 16]), z = _t.add4H(W, X, b, Hs[A - 7], Hs[A - 16]);
+      const E = Hs[A - 15] | 0, N = Os[A - 15] | 0, X = Mt.rotrSH(E, N, 1) ^ Mt.rotrSH(E, N, 8) ^ Mt.shrSH(E, N, 7), re = Mt.rotrSL(E, N, 1) ^ Mt.rotrSL(E, N, 8) ^ Mt.shrSL(E, N, 7), R = Hs[A - 2] | 0, M = Os[A - 2] | 0, b = Mt.rotrSH(R, M, 19) ^ Mt.rotrBH(R, M, 61) ^ Mt.shrSH(R, M, 6), _ = Mt.rotrSL(R, M, 19) ^ Mt.rotrBL(R, M, 61) ^ Mt.shrSL(R, M, 6), W = Mt.add4L(re, _, Os[A - 7], Os[A - 16]), z = Mt.add4H(W, X, b, Hs[A - 7], Hs[A - 16]);
       Hs[A] = z | 0, Os[A] = W | 0;
     }
-    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: O, Hl: D } = this;
+    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: U, Hl: D } = this;
     for (let A = 0; A < 80; A++) {
-      const E = _t.rotrSH(l, g, 14) ^ _t.rotrSH(l, g, 18) ^ _t.rotrBH(l, g, 41), N = _t.rotrSL(l, g, 14) ^ _t.rotrSL(l, g, 18) ^ _t.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, j = _t.add5L(D, N, re, iA[A], Os[A]), M = _t.add5H(j, O, E, X, sA[A], Hs[A]), b = j | 0, _ = _t.rotrSH(r, s, 28) ^ _t.rotrBH(r, s, 34) ^ _t.rotrBH(r, s, 39), W = _t.rotrSL(r, s, 28) ^ _t.rotrBL(r, s, 34) ^ _t.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
-      O = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = _t.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
-      const J = _t.add3L(b, W, q);
-      r = _t.add3H(J, M, _, z), s = J | 0;
+      const E = Mt.rotrSH(l, g, 14) ^ Mt.rotrSH(l, g, 18) ^ Mt.rotrBH(l, g, 41), N = Mt.rotrSL(l, g, 14) ^ Mt.rotrSL(l, g, 18) ^ Mt.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, R = Mt.add5L(D, N, re, iA[A], Os[A]), M = Mt.add5H(R, U, E, X, sA[A], Hs[A]), b = R | 0, _ = Mt.rotrSH(r, s, 28) ^ Mt.rotrBH(r, s, 34) ^ Mt.rotrBH(r, s, 39), W = Mt.rotrSL(r, s, 28) ^ Mt.rotrBL(r, s, 34) ^ Mt.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
+      U = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Mt.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
+      const J = Mt.add3L(b, W, q);
+      r = Mt.add3H(J, M, _, z), s = J | 0;
     }
-    ({ h: r, l: s } = _t.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = _t.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = _t.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = _t.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = _t.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = _t.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = _t.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: O, l: D } = _t.add(this.Hh | 0, this.Hl | 0, O | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, O, D);
+    ({ h: r, l: s } = Mt.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Mt.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Mt.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Mt.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Mt.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Mt.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Mt.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: U, l: D } = Mt.add(this.Hh | 0, this.Hl | 0, U | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, U, D);
   }
   roundClean() {
     (0, Xn.clean)(Hs, Os);
@@ -3343,11 +3343,11 @@ let al = class extends ft.HashMD {
 gn.SHA512 = al;
 let zb = class extends al {
   constructor() {
-    super(48), this.Ah = ft.SHA384_IV[0] | 0, this.Al = ft.SHA384_IV[1] | 0, this.Bh = ft.SHA384_IV[2] | 0, this.Bl = ft.SHA384_IV[3] | 0, this.Ch = ft.SHA384_IV[4] | 0, this.Cl = ft.SHA384_IV[5] | 0, this.Dh = ft.SHA384_IV[6] | 0, this.Dl = ft.SHA384_IV[7] | 0, this.Eh = ft.SHA384_IV[8] | 0, this.El = ft.SHA384_IV[9] | 0, this.Fh = ft.SHA384_IV[10] | 0, this.Fl = ft.SHA384_IV[11] | 0, this.Gh = ft.SHA384_IV[12] | 0, this.Gl = ft.SHA384_IV[13] | 0, this.Hh = ft.SHA384_IV[14] | 0, this.Hl = ft.SHA384_IV[15] | 0;
+    super(48), this.Ah = dt.SHA384_IV[0] | 0, this.Al = dt.SHA384_IV[1] | 0, this.Bh = dt.SHA384_IV[2] | 0, this.Bl = dt.SHA384_IV[3] | 0, this.Ch = dt.SHA384_IV[4] | 0, this.Cl = dt.SHA384_IV[5] | 0, this.Dh = dt.SHA384_IV[6] | 0, this.Dl = dt.SHA384_IV[7] | 0, this.Eh = dt.SHA384_IV[8] | 0, this.El = dt.SHA384_IV[9] | 0, this.Fh = dt.SHA384_IV[10] | 0, this.Fl = dt.SHA384_IV[11] | 0, this.Gh = dt.SHA384_IV[12] | 0, this.Gl = dt.SHA384_IV[13] | 0, this.Hh = dt.SHA384_IV[14] | 0, this.Hl = dt.SHA384_IV[15] | 0;
   }
 };
 gn.SHA384 = zb;
-const pr = /* @__PURE__ */ Uint32Array.from([
+const gr = /* @__PURE__ */ Uint32Array.from([
   2352822216,
   424955298,
   1944164710,
@@ -3364,7 +3364,7 @@ const pr = /* @__PURE__ */ Uint32Array.from([
   1780299464,
   286451373,
   2446758561
-]), gr = /* @__PURE__ */ Uint32Array.from([
+]), yr = /* @__PURE__ */ Uint32Array.from([
   573645204,
   4230739756,
   2673172387,
@@ -3384,13 +3384,13 @@ const pr = /* @__PURE__ */ Uint32Array.from([
 ]);
 let Vb = class extends al {
   constructor() {
-    super(28), this.Ah = pr[0] | 0, this.Al = pr[1] | 0, this.Bh = pr[2] | 0, this.Bl = pr[3] | 0, this.Ch = pr[4] | 0, this.Cl = pr[5] | 0, this.Dh = pr[6] | 0, this.Dl = pr[7] | 0, this.Eh = pr[8] | 0, this.El = pr[9] | 0, this.Fh = pr[10] | 0, this.Fl = pr[11] | 0, this.Gh = pr[12] | 0, this.Gl = pr[13] | 0, this.Hh = pr[14] | 0, this.Hl = pr[15] | 0;
+    super(28), this.Ah = gr[0] | 0, this.Al = gr[1] | 0, this.Bh = gr[2] | 0, this.Bl = gr[3] | 0, this.Ch = gr[4] | 0, this.Cl = gr[5] | 0, this.Dh = gr[6] | 0, this.Dl = gr[7] | 0, this.Eh = gr[8] | 0, this.El = gr[9] | 0, this.Fh = gr[10] | 0, this.Fl = gr[11] | 0, this.Gh = gr[12] | 0, this.Gl = gr[13] | 0, this.Hh = gr[14] | 0, this.Hl = gr[15] | 0;
   }
 };
 gn.SHA512_224 = Vb;
 let Xb = class extends al {
   constructor() {
-    super(32), this.Ah = gr[0] | 0, this.Al = gr[1] | 0, this.Bh = gr[2] | 0, this.Bl = gr[3] | 0, this.Ch = gr[4] | 0, this.Cl = gr[5] | 0, this.Dh = gr[6] | 0, this.Dl = gr[7] | 0, this.Eh = gr[8] | 0, this.El = gr[9] | 0, this.Fh = gr[10] | 0, this.Fl = gr[11] | 0, this.Gh = gr[12] | 0, this.Gl = gr[13] | 0, this.Hh = gr[14] | 0, this.Hl = gr[15] | 0;
+    super(32), this.Ah = yr[0] | 0, this.Al = yr[1] | 0, this.Bh = yr[2] | 0, this.Bl = yr[3] | 0, this.Ch = yr[4] | 0, this.Cl = yr[5] | 0, this.Dh = yr[6] | 0, this.Dl = yr[7] | 0, this.Eh = yr[8] | 0, this.El = yr[9] | 0, this.Fh = yr[10] | 0, this.Fl = yr[11] | 0, this.Gh = yr[12] | 0, this.Gl = yr[13] | 0, this.Hh = yr[14] | 0, this.Hl = yr[15] | 0;
   }
 };
 gn.SHA512_256 = Xb;
@@ -3485,24 +3485,24 @@ function hA(e, t) {
   return f[l++] = Wb, d ? f[l++] = u : (f[l++] = Iu | 1, f[l++] = u & 255), f[l++] = Cu, f[l++] = i, s < 0 ? (f[l++] = 0, f.set(e.subarray(0, n), l), l += n) : (f.set(e.subarray(s, n), l), l += n - s), f[l++] = Cu, f[l++] = a, o < 0 ? (f[l++] = 0, f.set(e.subarray(n), l)) : f.set(e.subarray(n + o), l), f;
 }
 ec.joseToDer = hA;
-var ps = {};
-Object.defineProperty(ps, "__esModule", { value: !0 });
-ps.InvalidTokenError = ps.MissingParametersError = void 0;
+var gs = {};
+Object.defineProperty(gs, "__esModule", { value: !0 });
+gs.InvalidTokenError = gs.MissingParametersError = void 0;
 class pA extends Error {
   constructor(t) {
     super(), this.name = "MissingParametersError", this.message = t || "";
   }
 }
-ps.MissingParametersError = pA;
+gs.MissingParametersError = pA;
 class gA extends Error {
   constructor(t) {
     super(), this.name = "InvalidTokenError", this.message = t || "";
   }
 }
-ps.InvalidTokenError = gA;
+gs.InvalidTokenError = gA;
 Object.defineProperty(rd, "__esModule", { value: !0 });
 rd.SECP256K1Client = void 0;
-const yA = wb, mA = Wr, du = aA, Ig = ec, Cg = ps, Lg = ms;
+const yA = wb, mA = Wr, du = aA, Ig = ec, Cg = gs, Lg = ws;
 du.utils.hmacSha256Sync = (e, ...t) => {
   const n = yA.hmac.create(mA.sha256, e);
   return t.forEach((r) => n.update(r)), n.digest();
@@ -3629,7 +3629,7 @@ var kA = Tr && Tr.__awaiter || function(e, t, n, r) {
 };
 Object.defineProperty(Qa, "__esModule", { value: !0 });
 Qa.TokenSigner = Qa.createUnsecuredToken = void 0;
-const Kf = Ir, Tg = nd, vA = ps, Ng = Ji;
+const Kf = Ir, Tg = nd, vA = gs, Ng = Ji;
 function Yf(e, t) {
   const n = [], r = Kf.encode(JSON.stringify(t));
   n.push(r);
@@ -3677,7 +3677,7 @@ Qa.TokenSigner = EA;
 var id = {};
 Object.defineProperty(id, "__esModule", { value: !0 });
 id.TokenVerifier = void 0;
-const $A = Ir, Bg = nd, IA = ps, Il = Ji;
+const $A = Ir, Bg = nd, IA = gs, Il = Ji;
 class CA {
   constructor(t, n) {
     if (!(t && n))
@@ -3763,8 +3763,8 @@ ad.decodeToken = LA;
   }), n = Tr && Tr.__exportStar || function(r, s) {
     for (var o in r) o !== "default" && !Object.prototype.hasOwnProperty.call(s, o) && t(s, r, o);
   };
-  Object.defineProperty(e, "__esModule", { value: !0 }), n(Qa, e), n(id, e), n(ad, e), n(ps, e), n(nd, e);
-})(ur);
+  Object.defineProperty(e, "__esModule", { value: !0 }), n(Qa, e), n(id, e), n(ad, e), n(gs, e), n(nd, e);
+})(dr);
 function TA(e) {
   return `did:btc-addr:${e}`;
 }
@@ -3806,10 +3806,10 @@ function MA(e, t, n, r = _w.slice(), s, o = Ox().getTime(), i = {}) {
     do_not_include_profile: !0,
     supports_hub_url: !0,
     scopes: r
-  }), d = ur.SECP256K1Client.derivePublicKey(e);
+  }), d = dr.SECP256K1Client.derivePublicKey(e);
   u.public_keys = [d];
   const f = ub(d);
-  return u.iss = TA(f), new ur.TokenSigner("ES256k", e).sign(u);
+  return u.iss = TA(f), new dr.TokenSigner("ES256k", e).sign(u);
 }
 async function _g(e, t) {
   const n = ol(tn(t)), r = JSON.parse(n), s = await pb(e, r);
@@ -3818,14 +3818,14 @@ async function _g(e, t) {
   return s;
 }
 function PA(e) {
-  const t = ur.decodeToken(e).payload;
+  const t = dr.decodeToken(e).payload;
   if (typeof t == "string")
     throw new Error("Unexpected token payload type of string");
   const n = t.public_keys;
   if (n.length === 1) {
     const r = n[0];
     try {
-      return new ur.TokenVerifier("ES256k", r).verify(e);
+      return new dr.TokenVerifier("ES256k", r).verify(e);
     } catch {
       return !1;
     }
@@ -3833,7 +3833,7 @@ function PA(e) {
     throw new Error("Multiple public keys are not supported");
 }
 function HA(e) {
-  const t = ur.decodeToken(e).payload;
+  const t = dr.decodeToken(e).payload;
   if (typeof t == "string")
     throw new Error("Unexpected token payload type of string");
   const n = t.public_keys, r = e1(t.iss);
@@ -3845,7 +3845,7 @@ function HA(e) {
   return !1;
 }
 function OA(e) {
-  const t = ur.decodeToken(e).payload;
+  const t = dr.decodeToken(e).payload;
   if (typeof t == "string")
     throw new Error("Unexpected token payload type of string");
   if (t.iat) {
@@ -3857,7 +3857,7 @@ function OA(e) {
     return !0;
 }
 function UA(e) {
-  const t = ur.decodeToken(e).payload;
+  const t = dr.decodeToken(e).payload;
   if (typeof t == "string")
     throw new Error("Unexpected token payload type of string");
   if (t.exp) {
@@ -3960,18 +3960,18 @@ var Lu;
   e[e.Mainnet = 385875968] = "Mainnet", e[e.Testnet = 4278190080] = "Testnet";
 })(Lu || (Lu = {}));
 Gc.Mainnet;
-var fs;
+var hs;
 (function(e) {
   e[e.Mainnet = 0] = "Mainnet", e[e.Testnet = 128] = "Testnet";
-})(fs || (fs = {}));
+})(hs || (hs = {}));
 var Xo;
 (function(e) {
   e[e.MainnetSingleSig = 22] = "MainnetSingleSig", e[e.MainnetMultiSig = 20] = "MainnetMultiSig", e[e.TestnetSingleSig = 26] = "TestnetSingleSig", e[e.TestnetMultiSig = 21] = "TestnetMultiSig";
 })(Xo || (Xo = {}));
-fs.Mainnet;
+hs.Mainnet;
 const n1 = {
   chainId: Gc.Mainnet,
-  transactionVersion: fs.Mainnet,
+  transactionVersion: hs.Mainnet,
   peerNetworkId: Lu.Mainnet,
   magicBytes: "X2",
   bootAddress: "SP000000000000000000002Q6VF78",
@@ -3982,7 +3982,7 @@ const n1 = {
   client: { baseUrl: Pw }
 }, Wf = {
   chainId: Gc.Testnet,
-  transactionVersion: fs.Testnet,
+  transactionVersion: hs.Testnet,
   peerNetworkId: Lu.Testnet,
   magicBytes: "T2",
   bootAddress: "ST000000000000000000002AMW42H",
@@ -4044,10 +4044,10 @@ var jg;
 (function(e) {
   e[e.Standard = 4] = "Standard", e[e.Sponsored = 5] = "Sponsored";
 })(jg || (jg = {}));
-var us;
+var ds;
 (function(e) {
   e[e.P2PKH = 0] = "P2PKH", e[e.P2SH = 1] = "P2SH", e[e.P2WPKH = 2] = "P2WPKH", e[e.P2WSH = 3] = "P2WSH", e[e.P2SHNonSequential = 5] = "P2SHNonSequential", e[e.P2WSHNonSequential = 7] = "P2WSHNonSequential";
-})(us || (us = {}));
+})(ds || (ds = {}));
 var Rg;
 (function(e) {
   e[e.Compressed = 0] = "Compressed", e[e.Uncompressed = 1] = "Uncompressed";
@@ -4358,7 +4358,7 @@ ua(() => new ZA());
 var da = {}, gp = {};
 (function(e) {
   Object.defineProperty(e, "__esModule", { value: !0 }), e.c32decode = e.c32normalize = e.c32encode = e.c32 = void 0;
-  const t = ms;
+  const t = ws;
   e.c32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
   const n = "0123456789abcdef";
   function r(i, a) {
@@ -4371,7 +4371,7 @@ var da = {}, gp = {};
         const k = n.indexOf(i[w]) >> d;
         let S = 0;
         w !== 0 && (S = n.indexOf(i[w - 1]));
-        const L = 1 + d, O = S % (1 << L) << 5 - L, D = e.c32[k + O];
+        const L = 1 + d, U = S % (1 << L) << 5 - L, D = e.c32[k + U];
         d = L, u.unshift(D);
       } else
         d = 0;
@@ -4401,8 +4401,8 @@ var da = {}, gp = {};
     let f = [], l = 0, g = 0;
     for (let S = i.length - 1; S >= 0; S--) {
       g === 4 && (f.unshift(n[l]), g = 0, l = 0);
-      const O = (e.c32.indexOf(i[S]) << g) + l, D = n[O % 16];
-      if (g += 1, l = O >> 4, l > 1 << g)
+      const U = (e.c32.indexOf(i[S]) << g) + l, D = n[U % 16];
+      if (g += 1, l = U >> 4, l > 1 << g)
         throw new Error("Panic error in decoding.");
       f.unshift(D);
     }
@@ -4426,7 +4426,7 @@ var da = {}, gp = {};
 var Zi = {};
 Object.defineProperty(Zi, "__esModule", { value: !0 });
 Zi.c32checkDecode = Zi.c32checkEncode = void 0;
-const Jg = Wr, Zg = ms, Oc = gp;
+const Jg = Wr, Zg = ws, Oc = gp;
 function u1(e) {
   const t = (0, Jg.sha256)((0, Jg.sha256)((0, Zg.hexToBytes)(e)));
   return (0, Zg.bytesToHex)(t.slice(0, 4));
@@ -4455,7 +4455,7 @@ Zi.c32checkDecode = eE;
 var d1 = {}, tc = {};
 Object.defineProperty(tc, "__esModule", { value: !0 });
 tc.decode = tc.encode = void 0;
-const Tu = Wr, Qg = ms, f1 = sb, h1 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const Tu = Wr, Qg = ws, f1 = sb, h1 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function tE(e, t = "00") {
   const n = typeof e == "string" ? (0, Qg.hexToBytes)(e) : e, r = typeof t == "string" ? (0, Qg.hexToBytes)(t) : e;
   if (!(n instanceof Uint8Array) || !(r instanceof Uint8Array))
@@ -4474,7 +4474,7 @@ function nE(e) {
 tc.decode = nE;
 (function(e) {
   Object.defineProperty(e, "__esModule", { value: !0 }), e.c32ToB58 = e.b58ToC32 = e.c32addressDecode = e.c32address = e.versions = void 0;
-  const t = Zi, n = tc, r = ms;
+  const t = Zi, n = tc, r = ws;
   e.versions = {
     mainnet: {
       p2pkh: 22,
@@ -4551,24 +4551,24 @@ tc.decode = nE;
 })(da);
 function rE(e, t) {
   switch (t = r1(t ?? n1), e) {
-    case us.P2PKH:
+    case ds.P2PKH:
       switch (t.transactionVersion) {
-        case fs.Mainnet:
+        case hs.Mainnet:
           return Xo.MainnetSingleSig;
-        case fs.Testnet:
+        case hs.Testnet:
           return Xo.TestnetSingleSig;
         default:
           throw new Error(`Unexpected transactionVersion ${t.transactionVersion} for hashMode ${e}`);
       }
-    case us.P2SH:
-    case us.P2SHNonSequential:
-    case us.P2WPKH:
-    case us.P2WSH:
-    case us.P2WSHNonSequential:
+    case ds.P2SH:
+    case ds.P2SHNonSequential:
+    case ds.P2WPKH:
+    case ds.P2WSH:
+    case ds.P2WSHNonSequential:
       switch (t.transactionVersion) {
-        case fs.Mainnet:
+        case hs.Mainnet:
           return Xo.MainnetMultiSig;
-        case fs.Testnet:
+        case hs.Testnet:
           return Xo.TestnetMultiSig;
         default:
           throw new Error(`Unexpected transactionVersion ${t.transactionVersion} for hashMode ${e}`);
@@ -4609,9 +4609,9 @@ let uE = class extends pp {
       Tl[w] = t.getUint32(n, !0);
     let r = this.h0 | 0, s = r, o = this.h1 | 0, i = o, a = this.h2 | 0, u = a, d = this.h3 | 0, f = d, l = this.h4 | 0, g = l;
     for (let w = 0; w < 5; w++) {
-      const k = 4 - w, S = cE[w], L = lE[w], O = yp[w], D = mp[w], A = iE[w], E = aE[w];
+      const k = 4 - w, S = cE[w], L = lE[w], U = yp[w], D = mp[w], A = iE[w], E = aE[w];
       for (let N = 0; N < 16; N++) {
-        const X = Ll(r + ey(w, o, a, d) + Tl[O[N]] + S, A[N]) + l | 0;
+        const X = Ll(r + ey(w, o, a, d) + Tl[U[N]] + S, A[N]) + l | 0;
         r = l, l = d, d = Ll(a, 10) | 0, a = o, o = X;
       }
       for (let N = 0; N < 16; N++) {
@@ -4645,7 +4645,7 @@ function $E(e, t, n, r) {
   const s = (t >>> 0) + (r >>> 0);
   return { h: e + n + (s / 2 ** 32 | 0) | 0, l: s | 0 };
 }
-const IE = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), CE = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, LE = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), TE = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, NE = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), BE = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Mt = {
+const IE = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), CE = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, LE = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), TE = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, NE = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), BE = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Pt = {
   fromBig: y1,
   split: fE,
   toBig: hE,
@@ -4668,7 +4668,7 @@ const IE = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), CE = (e, t, n, r) => 
   add4H: TE,
   add5H: BE,
   add5L: NE
-}, [_E, ME] = Mt.split([
+}, [_E, ME] = Pt.split([
   "0x428a2f98d728ae22",
   "0x7137449123ef65cd",
   "0xb5c0fbcfec4d3b2f",
@@ -4767,17 +4767,17 @@ let cd = class extends pp {
     for (let A = 0; A < 16; A++, n += 4)
       Fs[A] = t.getUint32(n), js[A] = t.getUint32(n += 4);
     for (let A = 16; A < 80; A++) {
-      const E = Fs[A - 15] | 0, N = js[A - 15] | 0, X = Mt.rotrSH(E, N, 1) ^ Mt.rotrSH(E, N, 8) ^ Mt.shrSH(E, N, 7), re = Mt.rotrSL(E, N, 1) ^ Mt.rotrSL(E, N, 8) ^ Mt.shrSL(E, N, 7), j = Fs[A - 2] | 0, M = js[A - 2] | 0, b = Mt.rotrSH(j, M, 19) ^ Mt.rotrBH(j, M, 61) ^ Mt.shrSH(j, M, 6), _ = Mt.rotrSL(j, M, 19) ^ Mt.rotrBL(j, M, 61) ^ Mt.shrSL(j, M, 6), W = Mt.add4L(re, _, js[A - 7], js[A - 16]), z = Mt.add4H(W, X, b, Fs[A - 7], Fs[A - 16]);
+      const E = Fs[A - 15] | 0, N = js[A - 15] | 0, X = Pt.rotrSH(E, N, 1) ^ Pt.rotrSH(E, N, 8) ^ Pt.shrSH(E, N, 7), re = Pt.rotrSL(E, N, 1) ^ Pt.rotrSL(E, N, 8) ^ Pt.shrSL(E, N, 7), R = Fs[A - 2] | 0, M = js[A - 2] | 0, b = Pt.rotrSH(R, M, 19) ^ Pt.rotrBH(R, M, 61) ^ Pt.shrSH(R, M, 6), _ = Pt.rotrSL(R, M, 19) ^ Pt.rotrBL(R, M, 61) ^ Pt.shrSL(R, M, 6), W = Pt.add4L(re, _, js[A - 7], js[A - 16]), z = Pt.add4H(W, X, b, Fs[A - 7], Fs[A - 16]);
       Fs[A] = z | 0, js[A] = W | 0;
     }
-    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: O, Hl: D } = this;
+    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: U, Hl: D } = this;
     for (let A = 0; A < 80; A++) {
-      const E = Mt.rotrSH(l, g, 14) ^ Mt.rotrSH(l, g, 18) ^ Mt.rotrBH(l, g, 41), N = Mt.rotrSL(l, g, 14) ^ Mt.rotrSL(l, g, 18) ^ Mt.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, j = Mt.add5L(D, N, re, ME[A], js[A]), M = Mt.add5H(j, O, E, X, _E[A], Fs[A]), b = j | 0, _ = Mt.rotrSH(r, s, 28) ^ Mt.rotrBH(r, s, 34) ^ Mt.rotrBH(r, s, 39), W = Mt.rotrSL(r, s, 28) ^ Mt.rotrBL(r, s, 34) ^ Mt.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
-      O = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Mt.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
-      const J = Mt.add3L(b, W, q);
-      r = Mt.add3H(J, M, _, z), s = J | 0;
+      const E = Pt.rotrSH(l, g, 14) ^ Pt.rotrSH(l, g, 18) ^ Pt.rotrBH(l, g, 41), N = Pt.rotrSL(l, g, 14) ^ Pt.rotrSL(l, g, 18) ^ Pt.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, R = Pt.add5L(D, N, re, ME[A], js[A]), M = Pt.add5H(R, U, E, X, _E[A], Fs[A]), b = R | 0, _ = Pt.rotrSH(r, s, 28) ^ Pt.rotrBH(r, s, 34) ^ Pt.rotrBH(r, s, 39), W = Pt.rotrSL(r, s, 28) ^ Pt.rotrBL(r, s, 34) ^ Pt.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
+      U = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Pt.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
+      const J = Pt.add3L(b, W, q);
+      r = Pt.add3H(J, M, _, z), s = J | 0;
     }
-    ({ h: r, l: s } = Mt.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Mt.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Mt.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Mt.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Mt.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Mt.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Mt.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: O, l: D } = Mt.add(this.Hh | 0, this.Hl | 0, O | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, O, D);
+    ({ h: r, l: s } = Pt.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Pt.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Pt.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Pt.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Pt.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Pt.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Pt.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: U, l: D } = Pt.add(this.Hh | 0, this.Hl | 0, U | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, U, D);
   }
   roundClean() {
     Fs.fill(0), js.fill(0);
@@ -4805,31 +4805,31 @@ ua(() => new OE());
 var Nu = { exports: {} };
 Nu.exports;
 (function(e, t) {
-  var n = 200, r = "__lodash_hash_undefined__", s = 9007199254740991, o = "[object Arguments]", i = "[object Array]", a = "[object Boolean]", u = "[object Date]", d = "[object Error]", f = "[object Function]", l = "[object GeneratorFunction]", g = "[object Map]", w = "[object Number]", k = "[object Object]", S = "[object Promise]", L = "[object RegExp]", O = "[object Set]", D = "[object String]", A = "[object Symbol]", E = "[object WeakMap]", N = "[object ArrayBuffer]", X = "[object DataView]", re = "[object Float32Array]", j = "[object Float64Array]", M = "[object Int8Array]", b = "[object Int16Array]", _ = "[object Int32Array]", W = "[object Uint8Array]", z = "[object Uint8ClampedArray]", q = "[object Uint16Array]", J = "[object Uint32Array]", ye = /[\\^$.*+?()[\]{}|]/g, Pe = /\w*$/, Ue = /^\[object .+?Constructor\]$/, $ = /^(?:0|[1-9]\d*)$/, P = {};
-  P[o] = P[i] = P[N] = P[X] = P[a] = P[u] = P[re] = P[j] = P[M] = P[b] = P[_] = P[g] = P[w] = P[k] = P[L] = P[O] = P[D] = P[A] = P[W] = P[z] = P[q] = P[J] = !0, P[d] = P[f] = P[E] = !1;
-  var ce = typeof Tr == "object" && Tr && Tr.Object === Object && Tr, $e = typeof self == "object" && self && self.Object === Object && self, Te = ce || $e || Function("return this")(), Qe = t && !t.nodeType && t, Vt = Qe && !0 && e && !e.nodeType && e, nt = Vt && Vt.exports === Qe;
+  var n = 200, r = "__lodash_hash_undefined__", s = 9007199254740991, o = "[object Arguments]", i = "[object Array]", a = "[object Boolean]", u = "[object Date]", d = "[object Error]", f = "[object Function]", l = "[object GeneratorFunction]", g = "[object Map]", w = "[object Number]", k = "[object Object]", S = "[object Promise]", L = "[object RegExp]", U = "[object Set]", D = "[object String]", A = "[object Symbol]", E = "[object WeakMap]", N = "[object ArrayBuffer]", X = "[object DataView]", re = "[object Float32Array]", R = "[object Float64Array]", M = "[object Int8Array]", b = "[object Int16Array]", _ = "[object Int32Array]", W = "[object Uint8Array]", z = "[object Uint8ClampedArray]", q = "[object Uint16Array]", J = "[object Uint32Array]", ye = /[\\^$.*+?()[\]{}|]/g, Pe = /\w*$/, Ue = /^\[object .+?Constructor\]$/, $ = /^(?:0|[1-9]\d*)$/, P = {};
+  P[o] = P[i] = P[N] = P[X] = P[a] = P[u] = P[re] = P[R] = P[M] = P[b] = P[_] = P[g] = P[w] = P[k] = P[L] = P[U] = P[D] = P[A] = P[W] = P[z] = P[q] = P[J] = !0, P[d] = P[f] = P[E] = !1;
+  var ce = typeof Tr == "object" && Tr && Tr.Object === Object && Tr, Ie = typeof self == "object" && self && self.Object === Object && self, Ne = ce || Ie || Function("return this")(), et = t && !t.nodeType && t, Xt = et && !0 && e && !e.nodeType && e, tt = Xt && Xt.exports === et;
   function ke(y, C) {
     return y.set(C[0], C[1]), y;
   }
   function ne(y, C) {
     return y.add(C), y;
   }
-  function he(y, C) {
+  function fe(y, C) {
     for (var G = -1, K = y ? y.length : 0; ++G < K && C(y[G], G, y) !== !1; )
       ;
     return y;
   }
   function te(y, C) {
-    for (var G = -1, K = C.length, Ne = y.length; ++G < K; )
-      y[Ne + G] = C[G];
+    for (var G = -1, K = C.length, Be = y.length; ++G < K; )
+      y[Be + G] = C[G];
     return y;
   }
   function v(y, C, G, K) {
-    for (var Ne = -1, me = y ? y.length : 0; ++Ne < me; )
-      G = C(G, y[Ne], Ne, y);
+    for (var Be = -1, me = y ? y.length : 0; ++Be < me; )
+      G = C(G, y[Be], Be, y);
     return G;
   }
-  function R(y, C) {
+  function F(y, C) {
     for (var G = -1, K = Array(y); ++G < y; )
       K[G] = C(G);
     return K;
@@ -4848,8 +4848,8 @@ Nu.exports;
   }
   function be(y) {
     var C = -1, G = Array(y.size);
-    return y.forEach(function(K, Ne) {
-      G[++C] = [Ne, K];
+    return y.forEach(function(K, Be) {
+      G[++C] = [Be, K];
     }), G;
   }
   function H(y, C) {
@@ -4863,12 +4863,12 @@ Nu.exports;
       G[++C] = K;
     }), G;
   }
-  var ue = Array.prototype, V = Function.prototype, oe = Object.prototype, fe = Te["__core-js_shared__"], rt = function() {
-    var y = /[^.]+$/.exec(fe && fe.keys && fe.keys.IE_PROTO || "");
+  var ue = Array.prototype, V = Function.prototype, oe = Object.prototype, he = Ne["__core-js_shared__"], nt = function() {
+    var y = /[^.]+$/.exec(he && he.keys && he.keys.IE_PROTO || "");
     return y ? "Symbol(src)_1." + y : "";
-  }(), at = V.toString, Ae = oe.hasOwnProperty, De = oe.toString, _e = RegExp(
-    "^" + at.call(Ae).replace(ye, "\\$&").replace(/hasOwnProperty|(function).*?(?=\\\()| for .+?(?=\\\])/g, "$1.*?") + "$"
-  ), Fe = nt ? Te.Buffer : void 0, et = Te.Symbol, tt = Te.Uint8Array, qt = H(Object.getPrototypeOf, Object), Ge = Object.create, B = oe.propertyIsEnumerable, U = ue.splice, ae = Object.getOwnPropertySymbols, de = Fe ? Fe.isBuffer : void 0, Ie = H(Object.keys, Object), ct = jr(Te, "DataView"), Be = jr(Te, "Map"), pe = jr(Te, "Promise"), ze = jr(Te, "Set"), je = jr(Te, "WeakMap"), It = jr(Object, "create"), on = hr(ct), dn = hr(Be), I = hr(pe), Q = hr(ze), le = hr(je), Z = et ? et.prototype : void 0, ee = Z ? Z.valueOf : void 0;
+  }(), it = V.toString, Ae = oe.hasOwnProperty, Fe = oe.toString, ht = RegExp(
+    "^" + it.call(Ae).replace(ye, "\\$&").replace(/hasOwnProperty|(function).*?(?=\\\()| for .+?(?=\\\])/g, "$1.*?") + "$"
+  ), Ee = tt ? Ne.Buffer : void 0, Ye = Ne.Symbol, He = Ne.Uint8Array, Tt = H(Object.getPrototypeOf, Object), We = Object.create, B = oe.propertyIsEnumerable, O = ue.splice, ae = Object.getOwnPropertySymbols, de = Ee ? Ee.isBuffer : void 0, Ce = H(Object.keys, Object), at = jr(Ne, "DataView"), _e = jr(Ne, "Map"), pe = jr(Ne, "Promise"), Ve = jr(Ne, "Set"), je = jr(Ne, "WeakMap"), It = jr(Object, "create"), on = pr(at), dn = pr(_e), I = pr(pe), Q = pr(Ve), le = pr(je), Z = Ye ? Ye.prototype : void 0, ee = Z ? Z.valueOf : void 0;
   function ve(y) {
     var C = -1, G = y ? y.length : 0;
     for (this.clear(); ++C < G; ) {
@@ -4876,10 +4876,10 @@ Nu.exports;
       this.set(K[0], K[1]);
     }
   }
-  function We() {
+  function Je() {
     this.__data__ = It ? It(null) : {};
   }
-  function Ve(y) {
+  function Xe(y) {
     return this.has(y) && delete this.__data__[y];
   }
   function Me(y) {
@@ -4890,33 +4890,33 @@ Nu.exports;
     }
     return Ae.call(C, y) ? C[y] : void 0;
   }
-  function Tt(y) {
+  function Nt(y) {
     var C = this.__data__;
     return It ? C[y] !== void 0 : Ae.call(C, y);
   }
-  function lt(y, C) {
+  function ct(y, C) {
     var G = this.__data__;
     return G[y] = It && C === void 0 ? r : C, this;
   }
-  ve.prototype.clear = We, ve.prototype.delete = Ve, ve.prototype.get = Me, ve.prototype.has = Tt, ve.prototype.set = lt;
-  function At(y) {
+  ve.prototype.clear = Je, ve.prototype.delete = Xe, ve.prototype.get = Me, ve.prototype.has = Nt, ve.prototype.set = ct;
+  function Et(y) {
     var C = -1, G = y ? y.length : 0;
     for (this.clear(); ++C < G; ) {
       var K = y[C];
       this.set(K[0], K[1]);
     }
   }
-  function Xt() {
+  function Gt() {
     this.__data__ = [];
   }
-  function Dt(y) {
+  function Ft(y) {
     var C = this.__data__, G = Kn(C, y);
     if (G < 0)
       return !1;
     var K = C.length - 1;
-    return G == K ? C.pop() : U.call(C, G, 1), !0;
+    return G == K ? C.pop() : O.call(C, G, 1), !0;
   }
-  function Et(y) {
+  function $t(y) {
     var C = this.__data__, G = Kn(C, y);
     return G < 0 ? void 0 : C[G][1];
   }
@@ -4927,7 +4927,7 @@ Nu.exports;
     var G = this.__data__, K = Kn(G, y);
     return K < 0 ? G.push([y, C]) : G[K][1] = C, this;
   }
-  At.prototype.clear = Xt, At.prototype.delete = Dt, At.prototype.get = Et, At.prototype.has = mn, At.prototype.set = qn;
+  Et.prototype.clear = Gt, Et.prototype.delete = Ft, Et.prototype.get = $t, Et.prototype.has = mn, Et.prototype.set = qn;
   function hn(y) {
     var C = -1, G = y ? y.length : 0;
     for (this.clear(); ++C < G; ) {
@@ -4938,7 +4938,7 @@ Nu.exports;
   function To() {
     this.__data__ = {
       hash: new ve(),
-      map: new (Be || At)(),
+      map: new (_e || Et)(),
       string: new ve()
     };
   }
@@ -4956,10 +4956,10 @@ Nu.exports;
   }
   hn.prototype.clear = To, hn.prototype.delete = Fr, hn.prototype.get = ya, hn.prototype.has = Br, hn.prototype.set = ma;
   function No(y) {
-    this.__data__ = new At(y);
+    this.__data__ = new Et(y);
   }
-  function Ft() {
-    this.__data__ = new At();
+  function jt() {
+    this.__data__ = new Et();
   }
   function Sn(y) {
     return this.__data__.delete(y);
@@ -4972,19 +4972,19 @@ Nu.exports;
   }
   function Bo(y, C) {
     var G = this.__data__;
-    if (G instanceof At) {
+    if (G instanceof Et) {
       var K = G.__data__;
-      if (!Be || K.length < n - 1)
+      if (!_e || K.length < n - 1)
         return K.push([y, C]), this;
       G = this.__data__ = new hn(K);
     }
     return G.set(y, C), this;
   }
-  No.prototype.clear = Ft, No.prototype.delete = Sn, No.prototype.get = wa, No.prototype.has = ba, No.prototype.set = Bo;
+  No.prototype.clear = jt, No.prototype.delete = Sn, No.prototype.get = wa, No.prototype.has = ba, No.prototype.set = Bo;
   function to(y, C) {
-    var G = yo(y) || Ii(y) ? R(y.length, String) : [], K = G.length, Ne = !!K;
+    var G = yo(y) || Ii(y) ? F(y.length, String) : [], K = G.length, Be = !!K;
     for (var me in y)
-      Ae.call(y, me) && !(Ne && (me == "length" || Sc(me, K))) && G.push(me);
+      Ae.call(y, me) && !(Be && (me == "length" || Sc(me, K))) && G.push(me);
     return G;
   }
   function xn(y, C, G) {
@@ -4998,62 +4998,62 @@ Nu.exports;
     return -1;
   }
   function _r(y, C) {
-    return y && $t(C, os(C), y);
+    return y && St(C, os(C), y);
   }
-  function F(y, C, G, K, Ne, me, Ze) {
-    var ot;
-    if (K && (ot = me ? K(y, Ne, me, Ze) : K(y)), ot !== void 0)
-      return ot;
-    if (!vs(y))
+  function j(y, C, G, K, Be, me, Qe) {
+    var rt;
+    if (K && (rt = me ? K(y, Be, me, Qe) : K(y)), rt !== void 0)
+      return rt;
+    if (!As(y))
       return y;
     var yt = yo(y);
     if (yt) {
-      if (ot = ns(y), !C)
-        return Ei(y, ot);
+      if (rt = ns(y), !C)
+        return Ei(y, rt);
     } else {
-      var mt = fr(y), $n = mt == f || mt == l;
+      var mt = hr(y), $n = mt == f || mt == l;
       if (Ci(y))
         return Mr(y, C);
       if (mt == k || mt == o || $n && !me) {
         if (xe(y))
           return me ? y : {};
-        if (ot = ks($n ? {} : y), !C)
-          return no(y, _r(ot, y));
+        if (rt = vs($n ? {} : y), !C)
+          return no(y, _r(rt, y));
       } else {
         if (!P[mt])
           return me ? y : {};
-        ot = bc(y, mt, F, C);
+        rt = bc(y, mt, j, C);
       }
     }
-    Ze || (Ze = new No());
-    var Yn = Ze.get(y);
+    Qe || (Qe = new No());
+    var Yn = Qe.get(y);
     if (Yn)
       return Yn;
-    if (Ze.set(y, ot), !yt)
-      var wo = G ? xs(y) : os(y);
-    return he(wo || y, function(Li, ir) {
-      wo && (ir = Li, Li = y[ir]), xn(ot, ir, F(Li, C, G, K, ir, y, Ze));
-    }), ot;
+    if (Qe.set(y, rt), !yt)
+      var wo = G ? ks(y) : os(y);
+    return fe(wo || y, function(Li, cr) {
+      wo && (cr = Li, Li = y[cr]), xn(rt, cr, j(Li, C, G, K, cr, y, Qe));
+    }), rt;
   }
   function bt(y) {
-    return vs(y) ? Ge(y) : {};
+    return As(y) ? We(y) : {};
   }
   function Vn(y, C, G) {
     var K = C(y);
     return yo(y) ? K : te(K, G(y));
   }
   function vi(y) {
-    return De.call(y);
+    return Fe.call(y);
   }
   function Sa(y) {
-    if (!vs(y) || vr(y))
+    if (!As(y) || vr(y))
       return !1;
-    var C = mo(y) || xe(y) ? _e : Ue;
-    return C.test(hr(y));
+    var C = mo(y) || xe(y) ? ht : Ue;
+    return C.test(pr(y));
   }
-  function bs(y) {
+  function Ss(y) {
     if (!wn(y))
-      return Ie(y);
+      return Ce(y);
     var C = [];
     for (var G in Object(y))
       Ae.call(y, G) && G != "constructor" && C.push(G);
@@ -5067,7 +5067,7 @@ Nu.exports;
   }
   function _o(y) {
     var C = new y.constructor(y.byteLength);
-    return new tt(C).set(new tt(y)), C;
+    return new He(C).set(new He(y)), C;
   }
   function es(y, C) {
     var G = C ? _o(y.buffer) : y.buffer;
@@ -5077,7 +5077,7 @@ Nu.exports;
     var K = C ? G(be(y), !0) : be(y);
     return v(K, ke, new y.constructor());
   }
-  function Ss(y) {
+  function xs(y) {
     var C = new y.constructor(y.source, Pe.exec(y));
     return C.lastIndex = y.lastIndex, C;
   }
@@ -5098,31 +5098,31 @@ Nu.exports;
       C[G] = y[G];
     return C;
   }
-  function $t(y, C, G, K) {
+  function St(y, C, G, K) {
     G || (G = {});
-    for (var Ne = -1, me = C.length; ++Ne < me; ) {
-      var Ze = C[Ne], ot = void 0;
-      xn(G, Ze, ot === void 0 ? y[Ze] : ot);
+    for (var Be = -1, me = C.length; ++Be < me; ) {
+      var Qe = C[Be], rt = void 0;
+      xn(G, Qe, rt === void 0 ? y[Qe] : rt);
     }
     return G;
   }
   function no(y, C) {
-    return $t(y, po(y), C);
+    return St(y, po(y), C);
   }
-  function xs(y) {
+  function ks(y) {
     return Vn(y, os, po);
   }
   function ho(y, C) {
     var G = y.__data__;
-    return kr(C) ? G[typeof C == "string" ? "string" : "hash"] : G.map;
+    return ar(C) ? G[typeof C == "string" ? "string" : "hash"] : G.map;
   }
   function jr(y, C) {
     var G = se(y, C);
     return Sa(G) ? G : void 0;
   }
-  var po = ae ? H(ae, Object) : x, fr = vi;
-  (ct && fr(new ct(new ArrayBuffer(1))) != X || Be && fr(new Be()) != g || pe && fr(pe.resolve()) != S || ze && fr(new ze()) != O || je && fr(new je()) != E) && (fr = function(y) {
-    var C = De.call(y), G = C == k ? y.constructor : void 0, K = G ? hr(G) : void 0;
+  var po = ae ? H(ae, Object) : x, hr = vi;
+  (at && hr(new at(new ArrayBuffer(1))) != X || _e && hr(new _e()) != g || pe && hr(pe.resolve()) != S || Ve && hr(new Ve()) != U || je && hr(new je()) != E) && (hr = function(y) {
+    var C = Fe.call(y), G = C == k ? y.constructor : void 0, K = G ? pr(G) : void 0;
     if (K)
       switch (K) {
         case on:
@@ -5132,7 +5132,7 @@ Nu.exports;
         case I:
           return S;
         case Q:
-          return O;
+          return U;
         case le:
           return E;
       }
@@ -5142,21 +5142,21 @@ Nu.exports;
     var C = y.length, G = y.constructor(C);
     return C && typeof y[0] == "string" && Ae.call(y, "index") && (G.index = y.index, G.input = y.input), G;
   }
-  function ks(y) {
-    return typeof y.constructor == "function" && !wn(y) ? bt(qt(y)) : {};
+  function vs(y) {
+    return typeof y.constructor == "function" && !wn(y) ? bt(Tt(y)) : {};
   }
   function bc(y, C, G, K) {
-    var Ne = y.constructor;
+    var Be = y.constructor;
     switch (C) {
       case N:
         return _o(y);
       case a:
       case u:
-        return new Ne(+y);
+        return new Be(+y);
       case X:
         return es(y, K);
       case re:
-      case j:
+      case R:
       case M:
       case b:
       case _:
@@ -5169,10 +5169,10 @@ Nu.exports;
         return Ai(y, K, G);
       case w:
       case D:
-        return new Ne(y);
+        return new Be(y);
       case L:
-        return Ss(y);
-      case O:
+        return xs(y);
+      case U:
         return wc(y, K, G);
       case A:
         return Mo(y);
@@ -5181,21 +5181,21 @@ Nu.exports;
   function Sc(y, C) {
     return C = C ?? s, !!C && (typeof y == "number" || $.test(y)) && y > -1 && y % 1 == 0 && y < C;
   }
-  function kr(y) {
+  function ar(y) {
     var C = typeof y;
     return C == "string" || C == "number" || C == "symbol" || C == "boolean" ? y !== "__proto__" : y === null;
   }
   function vr(y) {
-    return !!rt && rt in y;
+    return !!nt && nt in y;
   }
   function wn(y) {
     var C = y && y.constructor, G = typeof C == "function" && C.prototype || oe;
     return y === G;
   }
-  function hr(y) {
+  function pr(y) {
     if (y != null) {
       try {
-        return at.call(y);
+        return it.call(y);
       } catch {
       }
       try {
@@ -5206,38 +5206,38 @@ Nu.exports;
     return "";
   }
   function $i(y) {
-    return F(y, !0, !0);
+    return j(y, !0, !0);
   }
   function go(y, C) {
     return y === C || y !== y && C !== C;
   }
   function Ii(y) {
-    return Bn(y) && Ae.call(y, "callee") && (!B.call(y, "callee") || De.call(y) == o);
+    return Bn(y) && Ae.call(y, "callee") && (!B.call(y, "callee") || Fe.call(y) == o);
   }
   var yo = Array.isArray;
   function rs(y) {
     return y != null && xa(y.length) && !mo(y);
   }
   function Bn(y) {
-    return Qn(y) && rs(y);
+    return er(y) && rs(y);
   }
   var Ci = de || T;
   function mo(y) {
-    var C = vs(y) ? De.call(y) : "";
+    var C = As(y) ? Fe.call(y) : "";
     return C == f || C == l;
   }
   function xa(y) {
     return typeof y == "number" && y > -1 && y % 1 == 0 && y <= s;
   }
-  function vs(y) {
+  function As(y) {
     var C = typeof y;
     return !!y && (C == "object" || C == "function");
   }
-  function Qn(y) {
+  function er(y) {
     return !!y && typeof y == "object";
   }
   function os(y) {
-    return rs(y) ? to(y) : bs(y);
+    return rs(y) ? to(y) : Ss(y);
   }
   function x() {
     return [];
@@ -5259,18 +5259,18 @@ function DE(e, t) {
 function FE(e) {
   return da.c32address(e.version, e.hash160);
 }
-const jE = (e) => dE(l1(e)), RE = (e) => ht(jE(e));
+const jE = (e) => dE(l1(e)), RE = (e) => ft(jE(e));
 Dn.hmacSha256Sync = (e, ...t) => {
   const n = a1.create(l1, e);
   return t.forEach((r) => n.update(r)), n.digest();
 };
 function zE(e, t = "mainnet") {
   t = r1(t), e = typeof e == "string" ? tn(e) : e;
-  const n = rE(us.P2PKH, t), r = DE(n, RE(e));
+  const n = rE(ds.P2PKH, t), r = DE(n, RE(e));
   return FE(r);
 }
 function VE(e, t) {
-  const n = ur.decodeToken(e), r = n.payload;
+  const n = dr.decodeToken(e), r = n.payload;
   if (typeof r == "string")
     throw new Error("Unexpected token payload type of string");
   if (r.hasOwnProperty("subject") && r.subject) {
@@ -5289,7 +5289,7 @@ function VE(e, t) {
   if (t !== s) {
     if (t !== o) throw new Error("Token issuer public key does not match the verifying value");
   }
-  const i = new ur.TokenVerifier(n.header.alg, s);
+  const i = new dr.TokenVerifier(n.header.alg, s);
   if (!i)
     throw new Error("Invalid token verifier");
   if (!i.verify(e))
@@ -5298,7 +5298,7 @@ function VE(e, t) {
 }
 function XE(e, t = null) {
   let n;
-  t ? n = VE(e, t) : n = ur.decodeToken(e);
+  t ? n = VE(e, t) : n = dr.decodeToken(e);
   let r = {};
   if (n.hasOwnProperty("payload")) {
     const s = n.payload;
@@ -5386,7 +5386,7 @@ class eh {
       throw new wl("Existing user session found.");
     const s = this.store.getSessionData().transitKey;
     this.appConfig && this.appConfig.coreNode;
-    const o = ur.decodeToken(t).payload;
+    const o = dr.decodeToken(t).payload;
     if (typeof o == "string")
       throw new Error("Unexpected token payload type of string");
     if (!await DA(t))
@@ -5460,7 +5460,7 @@ const WE = () => typeof window > "u" ? [] : window.webbtc_stx_providers ? window
     return [];
   const t = WE(), n = e.filter((r) => t.find((o) => o.id === r.id) ? !1 : !!ld(r.id));
   return t.concat(n);
-}, ld = (e) => e == null ? void 0 : e.split(".").reduce((t, n) => t == null ? void 0 : t[n], window), w1 = "STX_PROVIDER", gs = () => typeof window > "u" ? null : window.localStorage.getItem(w1), ZE = (e) => {
+}, ld = (e) => e == null ? void 0 : e.split(".").reduce((t, n) => t == null ? void 0 : t[n], window), w1 = "STX_PROVIDER", ys = () => typeof window > "u" ? null : window.localStorage.getItem(w1), ZE = (e) => {
   typeof window < "u" && window.localStorage.setItem(w1, e);
 }, QE = {
   referrerPolicy: "origin",
@@ -5668,11 +5668,11 @@ let yn = class {
     return Qx(this.readBytes(2), 0);
   }
   readBigUIntLE(t) {
-    const n = this.readBytes(t).slice().reverse(), r = ht(n);
+    const n = this.readBytes(t).slice().reverse(), r = ft(n);
     return BigInt(`0x${r}`);
   }
   readBigUIntBE(t) {
-    const n = this.readBytes(t), r = ht(n);
+    const n = this.readBytes(t), r = ft(n);
     return BigInt(`0x${r}`);
   }
   get readOffset() {
@@ -6082,9 +6082,9 @@ let R3 = class extends bp {
       _l[w] = t.getUint32(n, !0);
     let r = this.h0 | 0, s = r, o = this.h1 | 0, i = o, a = this.h2 | 0, u = a, d = this.h3 | 0, f = d, l = this.h4 | 0, g = l;
     for (let w = 0; w < 5; w++) {
-      const k = 4 - w, S = F3[w], L = j3[w], O = xp[w], D = kp[w], A = U3[w], E = D3[w];
+      const k = 4 - w, S = F3[w], L = j3[w], U = xp[w], D = kp[w], A = U3[w], E = D3[w];
       for (let N = 0; N < 16; N++) {
-        const X = Bl(r + iy(w, o, a, d) + _l[O[N]] + S, A[N]) + l | 0;
+        const X = Bl(r + iy(w, o, a, d) + _l[U[N]] + S, A[N]) + l | 0;
         r = l, l = d, d = Bl(a, 10) | 0, a = o, o = X;
       }
       for (let N = 0; N < 16; N++) {
@@ -6118,7 +6118,7 @@ function o4(e, t, n, r) {
   const s = (t >>> 0) + (r >>> 0);
   return { h: e + n + (s / 2 ** 32 | 0) | 0, l: s | 0 };
 }
-const s4 = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), i4 = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, a4 = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), c4 = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, l4 = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), u4 = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Pt = {
+const s4 = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), i4 = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, a4 = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), c4 = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, l4 = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), u4 = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Ht = {
   fromBig: L1,
   split: V3,
   toBig: X3,
@@ -6141,7 +6141,7 @@ const s4 = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), i4 = (e, t, n, r) => 
   add4H: c4,
   add5H: u4,
   add5L: l4
-}, [d4, f4] = Pt.split([
+}, [d4, f4] = Ht.split([
   "0x428a2f98d728ae22",
   "0x7137449123ef65cd",
   "0xb5c0fbcfec4d3b2f",
@@ -6240,17 +6240,17 @@ let fd = class extends bp {
     for (let A = 0; A < 16; A++, n += 4)
       Vs[A] = t.getUint32(n), Xs[A] = t.getUint32(n += 4);
     for (let A = 16; A < 80; A++) {
-      const E = Vs[A - 15] | 0, N = Xs[A - 15] | 0, X = Pt.rotrSH(E, N, 1) ^ Pt.rotrSH(E, N, 8) ^ Pt.shrSH(E, N, 7), re = Pt.rotrSL(E, N, 1) ^ Pt.rotrSL(E, N, 8) ^ Pt.shrSL(E, N, 7), j = Vs[A - 2] | 0, M = Xs[A - 2] | 0, b = Pt.rotrSH(j, M, 19) ^ Pt.rotrBH(j, M, 61) ^ Pt.shrSH(j, M, 6), _ = Pt.rotrSL(j, M, 19) ^ Pt.rotrBL(j, M, 61) ^ Pt.shrSL(j, M, 6), W = Pt.add4L(re, _, Xs[A - 7], Xs[A - 16]), z = Pt.add4H(W, X, b, Vs[A - 7], Vs[A - 16]);
+      const E = Vs[A - 15] | 0, N = Xs[A - 15] | 0, X = Ht.rotrSH(E, N, 1) ^ Ht.rotrSH(E, N, 8) ^ Ht.shrSH(E, N, 7), re = Ht.rotrSL(E, N, 1) ^ Ht.rotrSL(E, N, 8) ^ Ht.shrSL(E, N, 7), R = Vs[A - 2] | 0, M = Xs[A - 2] | 0, b = Ht.rotrSH(R, M, 19) ^ Ht.rotrBH(R, M, 61) ^ Ht.shrSH(R, M, 6), _ = Ht.rotrSL(R, M, 19) ^ Ht.rotrBL(R, M, 61) ^ Ht.shrSL(R, M, 6), W = Ht.add4L(re, _, Xs[A - 7], Xs[A - 16]), z = Ht.add4H(W, X, b, Vs[A - 7], Vs[A - 16]);
       Vs[A] = z | 0, Xs[A] = W | 0;
     }
-    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: O, Hl: D } = this;
+    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: U, Hl: D } = this;
     for (let A = 0; A < 80; A++) {
-      const E = Pt.rotrSH(l, g, 14) ^ Pt.rotrSH(l, g, 18) ^ Pt.rotrBH(l, g, 41), N = Pt.rotrSL(l, g, 14) ^ Pt.rotrSL(l, g, 18) ^ Pt.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, j = Pt.add5L(D, N, re, f4[A], Xs[A]), M = Pt.add5H(j, O, E, X, d4[A], Vs[A]), b = j | 0, _ = Pt.rotrSH(r, s, 28) ^ Pt.rotrBH(r, s, 34) ^ Pt.rotrBH(r, s, 39), W = Pt.rotrSL(r, s, 28) ^ Pt.rotrBL(r, s, 34) ^ Pt.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
-      O = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Pt.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
-      const J = Pt.add3L(b, W, q);
-      r = Pt.add3H(J, M, _, z), s = J | 0;
+      const E = Ht.rotrSH(l, g, 14) ^ Ht.rotrSH(l, g, 18) ^ Ht.rotrBH(l, g, 41), N = Ht.rotrSL(l, g, 14) ^ Ht.rotrSL(l, g, 18) ^ Ht.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, R = Ht.add5L(D, N, re, f4[A], Xs[A]), M = Ht.add5H(R, U, E, X, d4[A], Vs[A]), b = R | 0, _ = Ht.rotrSH(r, s, 28) ^ Ht.rotrBH(r, s, 34) ^ Ht.rotrBH(r, s, 39), W = Ht.rotrSL(r, s, 28) ^ Ht.rotrBL(r, s, 34) ^ Ht.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
+      U = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Ht.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
+      const J = Ht.add3L(b, W, q);
+      r = Ht.add3H(J, M, _, z), s = J | 0;
     }
-    ({ h: r, l: s } = Pt.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Pt.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Pt.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Pt.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Pt.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Pt.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Pt.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: O, l: D } = Pt.add(this.Hh | 0, this.Hl | 0, O | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, O, D);
+    ({ h: r, l: s } = Ht.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Ht.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Ht.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Ht.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Ht.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Ht.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Ht.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: U, l: D } = Ht.add(this.Hh | 0, this.Hl | 0, U | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, U, D);
   }
   roundClean() {
     Vs.fill(0), Xs.fill(0);
@@ -6279,27 +6279,27 @@ var Jt;
 (function(e) {
   e.Int = "int", e.UInt = "uint", e.Buffer = "buffer", e.BoolTrue = "true", e.BoolFalse = "false", e.PrincipalStandard = "address", e.PrincipalContract = "contract", e.ResponseOk = "ok", e.ResponseErr = "err", e.OptionalNone = "none", e.OptionalSome = "some", e.List = "list", e.Tuple = "tuple", e.StringASCII = "ascii", e.StringUTF8 = "utf8";
 })(Jt || (Jt = {}));
-var Zn;
+var Qn;
 (function(e) {
   e[e.int = 0] = "int", e[e.uint = 1] = "uint", e[e.buffer = 2] = "buffer", e[e.true = 3] = "true", e[e.false = 4] = "false", e[e.address = 5] = "address", e[e.contract = 6] = "contract", e[e.ok = 7] = "ok", e[e.err = 8] = "err", e[e.none = 9] = "none", e[e.some = 10] = "some", e[e.list = 11] = "list", e[e.tuple = 12] = "tuple", e[e.ascii = 13] = "ascii", e[e.utf8 = 14] = "utf8";
-})(Zn || (Zn = {}));
+})(Qn || (Qn = {}));
 function vp(e) {
-  return Zn[e];
+  return Qn[e];
 }
 const m4 = () => ({ type: Jt.BoolTrue }), w4 = () => ({ type: Jt.BoolFalse }), b4 = (e) => {
   if (e.byteLength > 1048576)
     throw new Error("Cannot construct clarity buffer that is greater than 1MB");
-  return { type: Jt.Buffer, value: ht(e) };
+  return { type: Jt.Buffer, value: ft(e) };
 }, ay = BigInt("0xffffffffffffffffffffffffffffffff"), S4 = BigInt(0), cy = BigInt("0x7fffffffffffffffffffffffffffffff"), ly = BigInt("-170141183460469231731687303715884105728"), x4 = (e) => {
   typeof e == "string" && e.toLowerCase().startsWith("0x") && (e = zf(tn(e))), Dr(e, Uint8Array) && (e = zf(e));
-  const t = Sr(e);
+  const t = xr(e);
   if (t > cy)
     throw new RangeError(`Cannot construct clarity integer from value greater than ${cy}`);
   if (t < ly)
     throw new RangeError(`Cannot construct clarity integer form value less than ${ly}`);
   return { type: Jt.Int, value: t };
 }, k4 = (e) => {
-  const t = Sr(e);
+  const t = xr(e);
   if (t < S4)
     throw new RangeError("Cannot construct unsigned clarity integer from negative value");
   if (t > ay)
@@ -6315,13 +6315,13 @@ function T1() {
 function N1(e) {
   return { type: Jt.OptionalSome, value: e };
 }
-var Je;
+var Ze;
 (function(e) {
   e[e.Address = 0] = "Address", e[e.Principal = 1] = "Principal", e[e.LengthPrefixedString = 2] = "LengthPrefixedString", e[e.MemoString = 3] = "MemoString", e[e.Asset = 4] = "Asset", e[e.PostCondition = 5] = "PostCondition", e[e.PublicKey = 6] = "PublicKey", e[e.LengthPrefixedList = 7] = "LengthPrefixedList", e[e.Payload = 8] = "Payload", e[e.MessageSignature = 9] = "MessageSignature", e[e.StructuredDataSignature = 10] = "StructuredDataSignature", e[e.TransactionAuthField = 11] = "TransactionAuthField";
-})(Je || (Je = {}));
+})(Ze || (Ze = {}));
 function A4() {
   return {
-    type: Je.Address,
+    type: Ze.Address,
     version: ra.MainnetSingleSig,
     hash160: "0".repeat(40)
   };
@@ -6329,11 +6329,11 @@ function A4() {
 function uy(e) {
   if (e && F1(e, _u))
     throw new Error(`Memo exceeds maximum length of ${_u} bytes`);
-  return { type: Je.MemoString, content: e };
+  return { type: Ze.MemoString, content: e };
 }
 function Ap(e, t) {
   return {
-    type: Je.LengthPrefixedList,
+    type: Ze.LengthPrefixedList,
     lengthPrefixBytes: t || 4,
     values: e
   };
@@ -6342,22 +6342,22 @@ function dh(e) {
   if (tn(e).byteLength != ud)
     throw Error("Invalid signature");
   return {
-    type: Je.MessageSignature,
+    type: Ze.MessageSignature,
     data: e
   };
 }
 function E4(e, t, n) {
   return typeof e == "string" && (e = j4(e)), typeof n == "string" && (n = uy(n)), {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.TokenTransfer,
     recipient: e,
-    amount: Sr(t),
+    amount: xr(t),
     memo: n ?? uy("")
   };
 }
 function $4(e, t, n, r) {
   return typeof t == "string" && (t = Lo(t)), typeof n == "string" && (n = Lo(n)), {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.ContractCall,
     contractAddress: typeof e == "string" ? ki(e) : e,
     contractName: t,
@@ -6370,31 +6370,31 @@ function I4(e) {
 }
 function dy(e, t, n) {
   return typeof e == "string" && (e = Lo(e)), typeof t == "string" && (t = I4(t)), typeof n == "number" ? {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.VersionedSmartContract,
     clarityVersion: n,
     contractName: e,
     codeBody: t
   } : {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.SmartContract,
     contractName: e,
     codeBody: t
   };
 }
 function C4() {
-  return { type: Je.Payload, payloadType: sn.PoisonMicroblock };
+  return { type: Ze.Payload, payloadType: sn.PoisonMicroblock };
 }
 function fy(e, t) {
   if (e.byteLength != Xi)
     throw Error(`Coinbase buffer size must be ${Xi} bytes`);
   return t != null ? {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.CoinbaseToAltRecipient,
     coinbaseBytes: e,
     recipient: t
   } : {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.Coinbase,
     coinbaseBytes: e
   };
@@ -6405,7 +6405,7 @@ function L4(e, t, n) {
   if (n.byteLength != oh)
     throw Error(`VRF proof buffer size must be ${oh} bytes`);
   return {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.NakamotoCoinbase,
     coinbaseBytes: e,
     recipient: t.type === Jt.OptionalSome ? t.value : void 0,
@@ -6414,7 +6414,7 @@ function L4(e, t, n) {
 }
 function T4(e, t, n, r, s, o, i) {
   return {
-    type: Je.Payload,
+    type: Ze.Payload,
     payloadType: sn.TenureChange,
     tenureHash: e,
     previousTenureHash: t,
@@ -6430,7 +6430,7 @@ function Lo(e, t, n) {
   if (F1(e, s))
     throw new Error(`String length exceeds maximum bytes ${s}`);
   return {
-    type: Je.LengthPrefixedString,
+    type: Ze.LengthPrefixedString,
     content: e,
     lengthPrefixBytes: r,
     maxLengthBytes: s
@@ -6438,7 +6438,7 @@ function Lo(e, t, n) {
 }
 function N4(e, t, n) {
   return {
-    type: Je.Asset,
+    type: Ze.Asset,
     address: ki(e),
     contractName: Lo(t),
     assetName: Lo(n)
@@ -6447,7 +6447,7 @@ function N4(e, t, n) {
 function ki(e) {
   const t = da.c32addressDecode(e);
   return {
-    type: Je.Address,
+    type: Ze.Address,
     version: t[0],
     hash160: t[1]
   };
@@ -6455,7 +6455,7 @@ function ki(e) {
 function B4(e, t) {
   const n = ki(e), r = Lo(t);
   return {
-    type: Je.Principal,
+    type: Ze.Principal,
     prefix: Lr.Contract,
     address: n,
     contractName: r
@@ -6464,7 +6464,7 @@ function B4(e, t) {
 function _4(e) {
   const t = ki(e);
   return {
-    type: Je.Principal,
+    type: Ze.Principal,
     prefix: Lr.Standard,
     address: t
   };
@@ -6472,33 +6472,33 @@ function _4(e) {
 function Fa(e, t) {
   return {
     pubKeyEncoding: e,
-    type: Je.TransactionAuthField,
+    type: Ze.TransactionAuthField,
     contents: t
   };
 }
-function cs(e) {
+function ls(e) {
   switch (e.type) {
-    case Je.Address:
+    case Ze.Address:
       return cl(e);
-    case Je.Principal:
+    case Ze.Principal:
       return B1(e);
-    case Je.LengthPrefixedString:
+    case Ze.LengthPrefixedString:
       return oc(e);
-    case Je.MemoString:
+    case Ze.MemoString:
       return P4(e);
-    case Je.Asset:
+    case Ze.Asset:
       return M1(e);
-    case Je.PostCondition:
+    case Ze.PostCondition:
       return H1(e);
-    case Je.PublicKey:
+    case Ze.PublicKey:
       return ph(e);
-    case Je.LengthPrefixedList:
+    case Ze.LengthPrefixedList:
       return Ep(e);
-    case Je.Payload:
+    case Ze.Payload:
       return O1(e);
-    case Je.TransactionAuthField:
+    case Ze.TransactionAuthField:
       return F4(e);
-    case Je.MessageSignature:
+    case Ze.MessageSignature:
       return $p(e);
   }
 }
@@ -6507,8 +6507,8 @@ function cl(e) {
   return t.push(tn(rl(e.version, 1))), t.push(tn(e.hash160)), Rn(t);
 }
 function rc(e) {
-  const t = Dr(e, yn) ? e : new yn(e), n = Zu(ht(t.readBytes(1))), r = ht(t.readBytes(20));
-  return { type: Je.Address, version: n, hash160: r };
+  const t = Dr(e, yn) ? e : new yn(e), n = Zu(ft(t.readBytes(1))), r = ft(t.readBytes(20));
+  return { type: Ze.Address, version: n, hash160: r };
 }
 function B1(e) {
   const t = [];
@@ -6519,13 +6519,13 @@ function M4(e) {
     throw new $r(`Unexpected Principal payload type: ${o}`);
   });
   if (n === Lr.Origin)
-    return { type: Je.Principal, prefix: n };
+    return { type: Ze.Principal, prefix: n };
   const r = rc(t);
   if (n === Lr.Standard)
-    return { type: Je.Principal, prefix: n, address: r };
+    return { type: Ze.Principal, prefix: n, address: r };
   const s = co(t);
   return {
-    type: Je.Principal,
+    type: Ze.Principal,
     prefix: n,
     address: r,
     contractName: s
@@ -6537,17 +6537,17 @@ function oc(e) {
 }
 function co(e, t, n) {
   t = t || 1;
-  const r = Dr(e, yn) ? e : new yn(e), s = Zu(ht(r.readBytes(t))), o = ol(r.readBytes(s));
+  const r = Dr(e, yn) ? e : new yn(e), s = Zu(ft(r.readBytes(t))), o = ol(r.readBytes(s));
   return Lo(o, t, n ?? 128);
 }
 function P4(e) {
-  const t = [], n = ca(e.content), r = l$(ht(n), _u * 2);
+  const t = [], n = ca(e.content), r = l$(ft(n), _u * 2);
   return t.push(tn(r)), Rn(t);
 }
 function _1(e) {
   const t = Dr(e, yn) ? e : new yn(e);
   let n = ol(t.readBytes(_u));
-  return n = n.replace(/\u0000*$/, ""), { type: Je.MemoString, content: n };
+  return n = n.replace(/\u0000*$/, ""), { type: Ze.MemoString, content: n };
 }
 function M1(e) {
   const t = [];
@@ -6556,7 +6556,7 @@ function M1(e) {
 function fh(e) {
   const t = Dr(e, yn) ? e : new yn(e);
   return {
-    type: Je.Asset,
+    type: Ze.Asset,
     address: rc(t),
     contractName: co(t),
     assetName: co(t)
@@ -6566,39 +6566,39 @@ function Ep(e) {
   const t = e.values, n = [];
   n.push(tn(rl(t.length, e.lengthPrefixBytes)));
   for (const r of t)
-    n.push(cs(r));
+    n.push(ls(r));
   return Rn(n);
 }
 function P1(e, t, n) {
-  const r = Dr(e, yn) ? e : new yn(e), s = Zu(ht(r.readBytes(4))), o = [];
+  const r = Dr(e, yn) ? e : new yn(e), s = Zu(ft(r.readBytes(4))), o = [];
   for (let i = 0; i < s; i++)
     switch (t) {
-      case Je.Address:
+      case Ze.Address:
         o.push(rc(r));
         break;
-      case Je.LengthPrefixedString:
+      case Ze.LengthPrefixedString:
         o.push(co(r));
         break;
-      case Je.MemoString:
+      case Ze.MemoString:
         o.push(_1(r));
         break;
-      case Je.Asset:
+      case Ze.Asset:
         o.push(fh(r));
         break;
-      case Je.PostCondition:
+      case Ze.PostCondition:
         o.push(O4(r));
         break;
-      case Je.PublicKey:
+      case Ze.PublicKey:
         o.push(gh(r));
         break;
-      case Je.TransactionAuthField:
+      case Ze.TransactionAuthField:
         o.push(D4(r));
         break;
     }
   return Ap(o, n);
 }
 function H4(e) {
-  return ht(H1(e));
+  return ft(H1(e));
 }
 function H1(e) {
   const t = [];
@@ -6618,8 +6618,8 @@ function O4(e) {
     case vn.STX:
       return s = t.readUInt8Enum(Uc, (u) => {
         throw new $r(`Could not read ${u} as FungibleConditionCode`);
-      }), i = BigInt(`0x${ht(t.readBytes(8))}`), {
-        type: Je.PostCondition,
+      }), i = BigInt(`0x${ft(t.readBytes(8))}`), {
+        type: Ze.PostCondition,
         conditionType: vn.STX,
         principal: r,
         conditionCode: s,
@@ -6628,8 +6628,8 @@ function O4(e) {
     case vn.Fungible:
       return o = fh(t), s = t.readUInt8Enum(Uc, (u) => {
         throw new $r(`Could not read ${u} as FungibleConditionCode`);
-      }), i = BigInt(`0x${ht(t.readBytes(8))}`), {
-        type: Je.PostCondition,
+      }), i = BigInt(`0x${ft(t.readBytes(8))}`), {
+        type: Ze.PostCondition,
         conditionType: vn.Fungible,
         principal: r,
         conditionCode: s,
@@ -6642,7 +6642,7 @@ function O4(e) {
       return s = t.readUInt8Enum(ih, (u) => {
         throw new $r(`Could not read ${u} as FungibleConditionCode`);
       }), {
-        type: Je.PostCondition,
+        type: Ze.PostCondition,
         conditionType: vn.NonFungible,
         principal: r,
         conditionCode: s,
@@ -6652,8 +6652,8 @@ function O4(e) {
     case vn.Staking:
       return s = t.readUInt8Enum(Uc, (u) => {
         throw new $r(`Could not read ${u} as FungibleConditionCode`);
-      }), i = BigInt(`0x${ht(t.readBytes(8))}`), {
-        type: Je.PostCondition,
+      }), i = BigInt(`0x${ft(t.readBytes(8))}`), {
+        type: Ze.PostCondition,
         conditionType: vn.Staking,
         principal: r,
         conditionCode: s,
@@ -6664,7 +6664,7 @@ function O4(e) {
         throw new $r(`Could not read ${d} as PoxConditionCode`);
       });
       return {
-        type: Je.PostCondition,
+        type: Ze.PostCondition,
         conditionType: vn.PoX,
         principal: r,
         conditionCode: u
@@ -6676,20 +6676,20 @@ function O1(e) {
   const t = [];
   switch (t.push(e.payloadType), e.payloadType) {
     case sn.TokenTransfer:
-      t.push(Go(e.recipient)), t.push(mi(e.amount, 8)), t.push(cs(e.memo));
+      t.push(Go(e.recipient)), t.push(mi(e.amount, 8)), t.push(ls(e.memo));
       break;
     case sn.ContractCall:
-      t.push(cs(e.contractAddress)), t.push(cs(e.contractName)), t.push(cs(e.functionName));
+      t.push(ls(e.contractAddress)), t.push(ls(e.contractName)), t.push(ls(e.functionName));
       const n = new Uint8Array(4);
       Ki(n, e.functionArgs.length, 0), t.push(n), e.functionArgs.forEach((r) => {
         t.push(Go(r));
       });
       break;
     case sn.SmartContract:
-      t.push(cs(e.contractName)), t.push(cs(e.codeBody));
+      t.push(ls(e.contractName)), t.push(ls(e.codeBody));
       break;
     case sn.VersionedSmartContract:
-      t.push(e.clarityVersion), t.push(cs(e.contractName)), t.push(cs(e.codeBody));
+      t.push(e.clarityVersion), t.push(ls(e.contractName)), t.push(ls(e.codeBody));
       break;
     case sn.PoisonMicroblock:
       break;
@@ -6714,7 +6714,7 @@ function U4(e) {
     throw new Error(`Cannot recognize PayloadType: ${r}`);
   })) {
     case sn.TokenTransfer:
-      const r = Vo(t), s = Sr(t.readBytes(8)), o = _1(t);
+      const r = Vo(t), s = xr(t.readBytes(8)), o = _1(t);
       return E4(r, s, o);
     case sn.ContractCall:
       const i = rc(t), a = co(t), u = co(t), d = [], f = t.readUInt32BE();
@@ -6747,15 +6747,15 @@ function U4(e) {
       return L4(E, N, X);
     }
     case sn.TenureChange:
-      const w = ht(t.readBytes(20)), k = ht(t.readBytes(20)), S = ht(t.readBytes(20)), L = ht(t.readBytes(32)), O = t.readUInt32BE(), D = t.readUInt8Enum(ch, (E) => {
+      const w = ft(t.readBytes(20)), k = ft(t.readBytes(20)), S = ft(t.readBytes(20)), L = ft(t.readBytes(32)), U = t.readUInt32BE(), D = t.readUInt8Enum(ch, (E) => {
         throw new Error(`Cannot recognize TenureChangeCause: ${E}`);
-      }), A = ht(t.readBytes(20));
-      return T4(w, k, S, L, O, D, A);
+      }), A = ft(t.readBytes(20));
+      return T4(w, k, S, L, U, D, A);
   }
 }
 function hh(e) {
   const t = Dr(e, yn) ? e : new yn(e);
-  return dh(ht(t.readBytes(ud)));
+  return dh(ft(t.readBytes(ud)));
 }
 function D4(e) {
   const t = Dr(e, yn) ? e : new yn(e), n = t.readUInt8Enum(Eo, (r) => {
@@ -6780,10 +6780,10 @@ function $p(e) {
 function F4(e) {
   const t = [];
   switch (e.contents.type) {
-    case Je.PublicKey:
+    case Ze.PublicKey:
       t.push(e.pubKeyEncoding === Nn.Compressed ? Eo.PublicKeyCompressed : Eo.PublicKeyUncompressed), t.push(tn(b$(e.contents.data)));
       break;
-    case Je.MessageSignature:
+    case Ze.MessageSignature:
       t.push(e.pubKeyEncoding === Nn.Compressed ? Eo.SignatureCompressed : Eo.SignatureUncompressed), t.push($p(e.contents));
       break;
   }
@@ -6817,7 +6817,7 @@ function Ip(e, t, n, r) {
   }
 }
 function Pl(e, t) {
-  return { type: Je.Address, version: e, hash160: t };
+  return { type: Ze.Address, version: e, hash160: t };
 }
 function Cp(e) {
   return da.c32address(e.version, e.hash160);
@@ -6878,40 +6878,40 @@ function Vo(e) {
     const r = e.slice(0, 2).toLowerCase() === "0x";
     t = new yn(tn(r ? e.slice(2) : e));
   } else e instanceof Uint8Array ? t = new yn(e) : t = e;
-  switch (t.readUInt8Enum(Zn, (r) => {
+  switch (t.readUInt8Enum(Qn, (r) => {
     throw new $r(`Cannot recognize Clarity Type: ${r}`);
   })) {
-    case Zn.int:
+    case Qn.int:
       return x4(zf(t.readBytes(16)));
-    case Zn.uint:
+    case Qn.uint:
       return k4(t.readBytes(16));
-    case Zn.buffer:
+    case Qn.buffer:
       const r = t.readUInt32BE();
       return b4(t.readBytes(r));
-    case Zn.true:
+    case Qn.true:
       return m4();
-    case Zn.false:
+    case Qn.false:
       return w4();
-    case Zn.address:
+    case Qn.address:
       const s = rc(t);
       return z4(s);
-    case Zn.contract:
+    case Qn.contract:
       const o = rc(t), i = co(t);
       return U1(o, i);
-    case Zn.ok:
+    case Qn.ok:
       return G4(Vo(t));
-    case Zn.err:
+    case Qn.err:
       return X4(Vo(t));
-    case Zn.none:
+    case Qn.none:
       return T1();
-    case Zn.some:
+    case Qn.some:
       return N1(Vo(t));
-    case Zn.list:
+    case Qn.list:
       const a = t.readUInt32BE(), u = [];
       for (let S = 0; S < a; S++)
         u.push(Vo(t));
       return v4(u);
-    case Zn.tuple:
+    case Qn.tuple:
       const d = t.readUInt32BE(), f = {};
       for (let S = 0; S < d; S++) {
         const L = co(t).content;
@@ -6920,10 +6920,10 @@ function Vo(e) {
         f[L] = Vo(t);
       }
       return Y4(f);
-    case Zn.ascii:
+    case Qn.ascii:
       const l = t.readUInt32BE(), g = Kx(t.readBytes(l));
       return q4(g);
-    case Zn.utf8:
+    case Qn.utf8:
       const w = t.readUInt32BE(), k = ol(t.readBytes(w));
       return K4(k);
     default:
@@ -6993,7 +6993,7 @@ function a$(e) {
   return D1(e, "utf8");
 }
 function yh(e) {
-  return ht(Go(e));
+  return ft(Go(e));
 }
 function Go(e) {
   switch (e.type) {
@@ -7032,9 +7032,9 @@ const c$ = (e) => e.length % 2 ? `0${e}` : e, l$ = (e, t) => e.padEnd(t, "0"), F
 function mh(e) {
   return m1(e);
 }
-const qc = (e) => z3(Sp(e)), Lp = (e) => ht(y4(e)), u$ = (e) => ht(qc(e)), d$ = (e) => {
+const qc = (e) => z3(Sp(e)), Lp = (e) => ft(y4(e)), u$ = (e) => ft(qc(e)), d$ = (e) => {
   const t = qc(e), n = Yo(new Uint8Array([0]), new Uint8Array([t.length]), t), r = qc(n);
-  return ht(r);
+  return ft(r);
 }, f$ = (e, t) => {
   if (e > 15 || t.length > 15)
     throw Error("P2SH multisig address can only contain up to 15 public keys");
@@ -7043,7 +7043,7 @@ const qc = (e) => z3(Sp(e)), Lp = (e) => ht(y4(e)), u$ = (e) => ht(qc(e)), d$ = 
     n.push(o.length), n.push(o);
   }), n.push(80 + t.length), n.push(174);
   const r = Rn(n), s = qc(r);
-  return ht(s);
+  return ft(s);
 }, h$ = (e, t) => {
   if (e > 15 || t.length > 15)
     throw Error("P2WSH multisig address can only contain up to 15 public keys");
@@ -7054,7 +7054,7 @@ const qc = (e) => z3(Sp(e)), Lp = (e) => ht(y4(e)), u$ = (e) => ht(qc(e)), d$ = 
   const r = Rn(n), s = Sp(r), o = [];
   o.push(0), o.push(s.length), o.push(s);
   const i = Rn(o), a = qc(i);
-  return ht(a);
+  return ft(a);
 };
 function p$(e) {
   return /^[a-zA-Z]([a-zA-Z0-9]|[-_!?+<>=/*])*$|^[-+=/*]$|^[<>]=?$/.test(e) && e.length < 128;
@@ -7071,16 +7071,16 @@ Dn.hmacSha256Sync = (e, ...t) => {
 };
 function hc(e) {
   return e = typeof e == "string" ? tn(e) : e, {
-    type: Je.PublicKey,
+    type: Ze.PublicKey,
     data: e
   };
 }
 function y$(e, t, n = Nn.Compressed) {
-  const r = Zx(t), s = new Zr(gg(r.r), gg(r.s)), o = Rt.fromSignature(e, s, r.recoveryId), i = n === Nn.Compressed;
+  const r = Zx(t), s = new Zr(gg(r.r), gg(r.s)), o = zt.fromSignature(e, s, r.recoveryId), i = n === Nn.Compressed;
   return o.toHex(i);
 }
 function m$(e) {
-  return typeof e == "string" ? e : ht(e);
+  return typeof e == "string" ? e : ft(e);
 }
 const Tp = m$;
 function j1(e) {
@@ -7092,13 +7092,13 @@ function pc(e) {
 function w$(e) {
   e = tp(e);
   const t = j1(e);
-  return ht(sl(e.slice(0, 32), t));
+  return ft(sl(e.slice(0, 32), t));
 }
 function b$(e) {
-  return Rt.fromHex(Tp(e)).toHex(!0);
+  return zt.fromHex(Tp(e)).toHex(!0);
 }
 function S$(e) {
-  return Rt.fromHex(Tp(e)).toHex(!1);
+  return zt.fromHex(Tp(e)).toHex(!1);
 }
 function x$(e, t) {
   e = tp(e);
@@ -7112,8 +7112,8 @@ function x$(e, t) {
 }
 function Np() {
   return {
-    type: Je.MessageSignature,
-    data: ht(new Uint8Array(ud))
+    type: Ze.MessageSignature,
+    data: ft(new Uint8Array(ud))
   };
 }
 function R1(e, t, n, r) {
@@ -7121,8 +7121,8 @@ function R1(e, t, n, r) {
   return {
     hashMode: e,
     signer: s,
-    nonce: Sr(n),
-    fee: Sr(r),
+    nonce: xr(n),
+    fee: xr(r),
     keyEncoding: o,
     signature: Np()
   };
@@ -7167,7 +7167,7 @@ function A$(e) {
   return ek(r, e.signaturesRequired, 0), t.push(r), Rn(t);
 }
 function E$(e, t) {
-  const n = ht(t.readBytes(20)), r = BigInt(`0x${ht(t.readBytes(8))}`), s = BigInt(`0x${ht(t.readBytes(8))}`), o = t.readUInt8Enum(Nn, (a) => {
+  const n = ft(t.readBytes(20)), r = BigInt(`0x${ft(t.readBytes(8))}`), s = BigInt(`0x${ft(t.readBytes(8))}`), o = t.readUInt8Enum(Nn, (a) => {
     throw new $r(`Could not parse ${a} as PubKeyEncoding`);
   });
   if (e === fn.P2WPKH && o != Nn.Compressed)
@@ -7183,14 +7183,14 @@ function E$(e, t) {
   };
 }
 function $$(e, t) {
-  const n = ht(t.readBytes(20)), r = BigInt("0x" + ht(t.readBytes(8))), s = BigInt("0x" + ht(t.readBytes(8))), o = P1(t, Je.TransactionAuthField).values;
+  const n = ft(t.readBytes(20)), r = BigInt("0x" + ft(t.readBytes(8))), s = BigInt("0x" + ft(t.readBytes(8))), o = P1(t, Ze.TransactionAuthField).values;
   let i = !1, a = 0;
   for (const d of o)
     switch (d.contents.type) {
-      case Je.PublicKey:
+      case Ze.PublicKey:
         pc(d.contents.data) || (i = !0);
         break;
-      case Je.MessageSignature:
+      case Ze.MessageSignature:
         if (d.pubKeyEncoding === Nn.Uncompressed && (i = !0), a += 1, a === 65536)
           throw new Di("Failed to parse multisig spending condition: too many signatures");
         break;
@@ -7217,7 +7217,7 @@ function Jd(e) {
   return t === fn.P2PKH || t === fn.P2WPKH ? E$(t, e) : $$(t, e);
 }
 function z1(e, t, n, r) {
-  const o = e + ht(new Uint8Array([t])) + ht(mi(n, 8)) + ht(mi(r, 8));
+  const o = e + ft(new Uint8Array([t])) + ft(mi(n, 8)) + ft(mi(r, 8));
   if (tn(o).byteLength !== 49)
     throw Error("Invalid signature hash length");
   return Lp(tn(o));
@@ -7260,10 +7260,10 @@ function T$(e, t, n) {
   let s = t, o = !1, i = 0;
   for (const u of e.fields)
     switch (u.contents.type) {
-      case Je.PublicKey:
+      case Ze.PublicKey:
         pc(u.contents.data) || (o = !0), r.push(u.contents);
         break;
-      case Je.MessageSignature:
+      case Ze.MessageSignature:
         u.pubKeyEncoding === Nn.Uncompressed && (o = !0);
         const { pubKey: d, nextSigHash: f } = X1(s, n, e.fee, e.nonce, u.pubKeyEncoding, u.contents.data);
         if (py(e.hashMode) && (s = f), r.push(d), i += 1, i === 65536)
@@ -7319,13 +7319,13 @@ function B$(e, t) {
     case On.Standard:
       const n = {
         ...e.spendingCondition,
-        fee: Sr(t)
+        fee: xr(t)
       };
       return { ...e, spendingCondition: n };
     case On.Sponsored:
       const r = {
         ...e.sponsorSpendingCondition,
-        fee: Sr(t)
+        fee: xr(t)
       };
       return { ...e, sponsorSpendingCondition: r };
   }
@@ -7333,7 +7333,7 @@ function B$(e, t) {
 function _$(e, t) {
   const n = {
     ...e.spendingCondition,
-    nonce: Sr(t)
+    nonce: xr(t)
   };
   return {
     ...e,
@@ -7343,7 +7343,7 @@ function _$(e, t) {
 function M$(e, t) {
   const n = {
     ...e.sponsorSpendingCondition,
-    nonce: Sr(t)
+    nonce: xr(t)
   };
   return {
     ...e,
@@ -7353,8 +7353,8 @@ function M$(e, t) {
 function P$(e, t) {
   const n = {
     ...t,
-    nonce: Sr(t.nonce),
-    fee: Sr(t.fee)
+    nonce: xr(t.nonce),
+    fee: xr(t.fee)
   };
   return {
     ...e,
@@ -7391,7 +7391,7 @@ class U$ {
   constructor({ auth: t, payload: n, postConditions: r = Ap([]), postConditionMode: s = Mu.Deny, transactionVersion: o, chainId: i, network: a = "mainnet" }) {
     a = d3(a), this.transactionVersion = o ?? a.transactionVersion, this.chainId = i ?? a.chainId, this.auth = t, "amount" in n ? this.payload = {
       ...n,
-      amount: Sr(n.amount)
+      amount: xr(n.amount)
     } : this.payload = n, this.postConditionMode = s, this.postConditions = r, this.anchorMode = Gr.Any;
   }
   signBegin() {
@@ -7456,7 +7456,7 @@ class U$ {
     this.auth = M$(this.auth, t);
   }
   serialize() {
-    return ht(this.serializeBytes());
+    return ft(this.serializeBytes());
   }
   serializeBytes() {
     if (this.transactionVersion === void 0)
@@ -7480,7 +7480,7 @@ function D$(e) {
     throw new Error(`Could not parse ${f} as AnchorMode`);
   }), i = t.readUInt8Enum(Mu, (f) => {
     throw new Error(`Could not parse ${f} as PostConditionMode`);
-  }), a = P1(t, Je.PostCondition), u = U4(t), d = new U$({
+  }), a = P1(t, Ze.PostCondition), u = U4(t), d = new U$({
     transactionVersion: n,
     chainId: r,
     auth: s,
@@ -7492,7 +7492,7 @@ function D$(e) {
 }
 const wy = BigInt("18446744073709551615");
 function Zd(e) {
-  const t = Sr(e);
+  const t = xr(e);
   if (t < 0n || t > wy)
     throw new RangeError(`Post-condition amount must be between 0 and ${wy} (u64 max), received: ${t}`);
   return t;
@@ -7509,43 +7509,43 @@ function F$(e) {
   switch (e.type) {
     case "stx-postcondition":
       return {
-        type: Je.PostCondition,
+        type: Ze.PostCondition,
         conditionType: vn.STX,
-        principal: e.address === "origin" ? { type: Je.Principal, prefix: Lr.Origin } : $c(e.address),
+        principal: e.address === "origin" ? { type: Ze.Principal, prefix: Lr.Origin } : $c(e.address),
         conditionCode: Hl(e.condition),
         amount: Zd(e.amount)
       };
     case "ft-postcondition":
       return {
-        type: Je.PostCondition,
+        type: Ze.PostCondition,
         conditionType: vn.Fungible,
-        principal: e.address === "origin" ? { type: Je.Principal, prefix: Lr.Origin } : $c(e.address),
+        principal: e.address === "origin" ? { type: Ze.Principal, prefix: Lr.Origin } : $c(e.address),
         conditionCode: Hl(e.condition),
         amount: Zd(e.amount),
         asset: hy(e.asset)
       };
     case "nft-postcondition":
       return {
-        type: Je.PostCondition,
+        type: Ze.PostCondition,
         conditionType: vn.NonFungible,
-        principal: e.address === "origin" ? { type: Je.Principal, prefix: Lr.Origin } : $c(e.address),
+        principal: e.address === "origin" ? { type: Ze.Principal, prefix: Lr.Origin } : $c(e.address),
         conditionCode: Hl(e.condition),
         asset: hy(e.asset),
         assetName: e.assetId
       };
     case "staking-postcondition":
       return {
-        type: Je.PostCondition,
+        type: Ze.PostCondition,
         conditionType: vn.Staking,
-        principal: e.address === "origin" ? { type: Je.Principal, prefix: Lr.Origin } : $c(e.address),
+        principal: e.address === "origin" ? { type: Ze.Principal, prefix: Lr.Origin } : $c(e.address),
         conditionCode: Hl(e.condition),
         amount: Zd(e.amount)
       };
     case "pox-postcondition":
       return {
-        type: Je.PostCondition,
+        type: Ze.PostCondition,
         conditionType: vn.PoX,
-        principal: e.address === "origin" ? { type: Je.Principal, prefix: Lr.Origin } : $c(e.address),
+        principal: e.address === "origin" ? { type: Ze.Principal, prefix: Lr.Origin } : $c(e.address),
         conditionCode: j$(e.condition)
       };
     default:
@@ -7656,7 +7656,7 @@ function Pp(...e) {
   }
   return n;
 }
-function ws(e) {
+function bs(e) {
   return Pp(...e.map((t) => typeof t == "number" ? by([t]) : t instanceof Array ? by(t) : t));
 }
 function hd(e, t, n = 0) {
@@ -7887,9 +7887,9 @@ let u8 = class extends Hp {
       Ul[w] = t.getUint32(n, !0);
     let r = this.h0 | 0, s = r, o = this.h1 | 0, i = o, a = this.h2 | 0, u = a, d = this.h3 | 0, f = d, l = this.h4 | 0, g = l;
     for (let w = 0; w < 5; w++) {
-      const k = 4 - w, S = c8[w], L = l8[w], O = Op[w], D = Up[w], A = i8[w], E = a8[w];
+      const k = 4 - w, S = c8[w], L = l8[w], U = Op[w], D = Up[w], A = i8[w], E = a8[w];
       for (let N = 0; N < 16; N++) {
-        const X = Ol(r + Ny(w, o, a, d) + Ul[O[N]] + S, A[N]) + l | 0;
+        const X = Ol(r + Ny(w, o, a, d) + Ul[U[N]] + S, A[N]) + l | 0;
         r = l, l = d, d = Ol(a, 10) | 0, a = o, o = X;
       }
       for (let N = 0; N < 16; N++) {
@@ -8038,7 +8038,7 @@ function L8(e, t, n, r) {
   const s = (t >>> 0) + (r >>> 0);
   return { h: e + n + (s / 2 ** 32 | 0) | 0, l: s | 0 };
 }
-const T8 = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), N8 = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, B8 = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), _8 = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, M8 = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), P8 = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Ht = {
+const T8 = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), N8 = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, B8 = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), _8 = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, M8 = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), P8 = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Ot = {
   fromBig: nS,
   split: g8,
   toBig: y8,
@@ -8061,7 +8061,7 @@ const T8 = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), N8 = (e, t, n, r) => 
   add4H: _8,
   add5H: P8,
   add5L: M8
-}, [H8, O8] = Ht.split([
+}, [H8, O8] = Ot.split([
   "0x428a2f98d728ae22",
   "0x7137449123ef65cd",
   "0xb5c0fbcfec4d3b2f",
@@ -8160,17 +8160,17 @@ let pd = class extends Hp {
     for (let A = 0; A < 16; A++, n += 4)
       Ks[A] = t.getUint32(n), Ys[A] = t.getUint32(n += 4);
     for (let A = 16; A < 80; A++) {
-      const E = Ks[A - 15] | 0, N = Ys[A - 15] | 0, X = Ht.rotrSH(E, N, 1) ^ Ht.rotrSH(E, N, 8) ^ Ht.shrSH(E, N, 7), re = Ht.rotrSL(E, N, 1) ^ Ht.rotrSL(E, N, 8) ^ Ht.shrSL(E, N, 7), j = Ks[A - 2] | 0, M = Ys[A - 2] | 0, b = Ht.rotrSH(j, M, 19) ^ Ht.rotrBH(j, M, 61) ^ Ht.shrSH(j, M, 6), _ = Ht.rotrSL(j, M, 19) ^ Ht.rotrBL(j, M, 61) ^ Ht.shrSL(j, M, 6), W = Ht.add4L(re, _, Ys[A - 7], Ys[A - 16]), z = Ht.add4H(W, X, b, Ks[A - 7], Ks[A - 16]);
+      const E = Ks[A - 15] | 0, N = Ys[A - 15] | 0, X = Ot.rotrSH(E, N, 1) ^ Ot.rotrSH(E, N, 8) ^ Ot.shrSH(E, N, 7), re = Ot.rotrSL(E, N, 1) ^ Ot.rotrSL(E, N, 8) ^ Ot.shrSL(E, N, 7), R = Ks[A - 2] | 0, M = Ys[A - 2] | 0, b = Ot.rotrSH(R, M, 19) ^ Ot.rotrBH(R, M, 61) ^ Ot.shrSH(R, M, 6), _ = Ot.rotrSL(R, M, 19) ^ Ot.rotrBL(R, M, 61) ^ Ot.shrSL(R, M, 6), W = Ot.add4L(re, _, Ys[A - 7], Ys[A - 16]), z = Ot.add4H(W, X, b, Ks[A - 7], Ks[A - 16]);
       Ks[A] = z | 0, Ys[A] = W | 0;
     }
-    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: O, Hl: D } = this;
+    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: U, Hl: D } = this;
     for (let A = 0; A < 80; A++) {
-      const E = Ht.rotrSH(l, g, 14) ^ Ht.rotrSH(l, g, 18) ^ Ht.rotrBH(l, g, 41), N = Ht.rotrSL(l, g, 14) ^ Ht.rotrSL(l, g, 18) ^ Ht.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, j = Ht.add5L(D, N, re, O8[A], Ys[A]), M = Ht.add5H(j, O, E, X, H8[A], Ks[A]), b = j | 0, _ = Ht.rotrSH(r, s, 28) ^ Ht.rotrBH(r, s, 34) ^ Ht.rotrBH(r, s, 39), W = Ht.rotrSL(r, s, 28) ^ Ht.rotrBL(r, s, 34) ^ Ht.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
-      O = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Ht.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
-      const J = Ht.add3L(b, W, q);
-      r = Ht.add3H(J, M, _, z), s = J | 0;
+      const E = Ot.rotrSH(l, g, 14) ^ Ot.rotrSH(l, g, 18) ^ Ot.rotrBH(l, g, 41), N = Ot.rotrSL(l, g, 14) ^ Ot.rotrSL(l, g, 18) ^ Ot.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, R = Ot.add5L(D, N, re, O8[A], Ys[A]), M = Ot.add5H(R, U, E, X, H8[A], Ks[A]), b = R | 0, _ = Ot.rotrSH(r, s, 28) ^ Ot.rotrBH(r, s, 34) ^ Ot.rotrBH(r, s, 39), W = Ot.rotrSL(r, s, 28) ^ Ot.rotrBL(r, s, 34) ^ Ot.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
+      U = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Ot.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
+      const J = Ot.add3L(b, W, q);
+      r = Ot.add3H(J, M, _, z), s = J | 0;
     }
-    ({ h: r, l: s } = Ht.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Ht.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Ht.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Ht.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Ht.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Ht.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Ht.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: O, l: D } = Ht.add(this.Hh | 0, this.Hl | 0, O | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, O, D);
+    ({ h: r, l: s } = Ot.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Ot.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Ot.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Ot.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Ot.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Ot.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Ot.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: U, l: D } = Ot.add(this.Hh | 0, this.Hl | 0, U | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, U, D);
   }
   roundClean() {
     Ks.fill(0), Ys.fill(0);
@@ -8206,10 +8206,10 @@ function j8(e, t, n) {
     maxLengthBytes: s
   };
 }
-var or;
+var sr;
 (function(e) {
   e[e.Int = 0] = "Int", e[e.UInt = 1] = "UInt", e[e.Buffer = 2] = "Buffer", e[e.BoolTrue = 3] = "BoolTrue", e[e.BoolFalse = 4] = "BoolFalse", e[e.PrincipalStandard = 5] = "PrincipalStandard", e[e.PrincipalContract = 6] = "PrincipalContract", e[e.ResponseOk = 7] = "ResponseOk", e[e.ResponseErr = 8] = "ResponseErr", e[e.OptionalNone = 9] = "OptionalNone", e[e.OptionalSome = 10] = "OptionalSome", e[e.List = 11] = "List", e[e.Tuple = 12] = "Tuple", e[e.StringASCII = 13] = "StringASCII", e[e.StringUTF8 = 14] = "StringUTF8";
-})(or || (or = {}));
+})(sr || (sr = {}));
 let R8 = class extends Error {
   constructor(t) {
     super(t), this.message = t, this.name = this.constructor.name, Error.captureStackTrace && Error.captureStackTrace(this, this.constructor);
@@ -8221,19 +8221,19 @@ let R8 = class extends Error {
 };
 function gd(e) {
   const t = [];
-  return t.push(Yc(Bp(e.version, 1))), t.push(Yc(e.hash160)), ws(t);
+  return t.push(Yc(Bp(e.version, 1))), t.push(Yc(e.hash160)), bs(t);
 }
 function z8(e) {
   const t = [];
-  return t.push(e.prefix), t.push(gd(e.address)), e.prefix === vh.Contract && t.push(Wc(e.contractName)), ws(t);
+  return t.push(e.prefix), t.push(gd(e.address)), e.prefix === vh.Contract && t.push(Wc(e.contractName)), bs(t);
 }
 function Wc(e) {
   const t = [], n = Mp(e.content), r = n.byteLength;
-  return t.push(Yc(Bp(r, e.lengthPrefixBytes))), t.push(n), ws(t);
+  return t.push(Yc(Bp(r, e.lengthPrefixBytes))), t.push(n), bs(t);
 }
 function V8(e) {
   const t = [];
-  return t.push(gd(e.address)), t.push(Wc(e.contractName)), t.push(Wc(e.assetName)), ws(t);
+  return t.push(gd(e.address)), t.push(Wc(e.contractName)), t.push(Wc(e.assetName)), bs(t);
 }
 function oS(e) {
   const t = [];
@@ -8242,16 +8242,16 @@ function oS(e) {
       throw new rS("The post-condition amount may not be larger than 8 bytes");
     t.push(R$(e.amount, !1, 8));
   }
-  return ws(t);
+  return bs(t);
 }
 function Zo(e, t) {
-  return ws([e, t]);
+  return bs([e, t]);
 }
 function X8(e) {
   return new Uint8Array([e.type]);
 }
 function G8(e) {
-  return e.type === or.OptionalNone ? new Uint8Array([e.type]) : Zo(e.type, wi(e.value));
+  return e.type === sr.OptionalNone ? new Uint8Array([e.type]) : Zo(e.type, wi(e.value));
 }
 function q8(e) {
   const t = new Uint8Array(4);
@@ -8281,7 +8281,7 @@ function Q8(e) {
     const s = wi(r);
     t.push(s);
   }
-  return Zo(e.type, ws(t));
+  return Zo(e.type, bs(t));
 }
 function e5(e) {
   const t = [], n = new Uint8Array(4);
@@ -8293,11 +8293,11 @@ function e5(e) {
     const i = wi(e.data[s]);
     t.push(i);
   }
-  return Zo(e.type, ws(t));
+  return Zo(e.type, bs(t));
 }
 function sS(e, t) {
   const n = [], r = t == "ascii" ? G$(e.data) : Mp(e.data), s = new Uint8Array(4);
-  return hd(s, r.length, 0), n.push(s), n.push(r), Zo(e.type, ws(n));
+  return hd(s, r.length, 0), n.push(s), n.push(r), Zo(e.type, bs(n));
 }
 function t5(e) {
   return sS(e, "ascii");
@@ -8307,32 +8307,32 @@ function n5(e) {
 }
 function wi(e) {
   switch (e.type) {
-    case or.BoolTrue:
-    case or.BoolFalse:
+    case sr.BoolTrue:
+    case sr.BoolFalse:
       return X8(e);
-    case or.OptionalNone:
-    case or.OptionalSome:
+    case sr.OptionalNone:
+    case sr.OptionalSome:
       return G8(e);
-    case or.Buffer:
+    case sr.Buffer:
       return q8(e);
-    case or.UInt:
+    case sr.UInt:
       return Y8(e);
-    case or.Int:
+    case sr.Int:
       return K8(e);
-    case or.PrincipalStandard:
+    case sr.PrincipalStandard:
       return W8(e);
-    case or.PrincipalContract:
+    case sr.PrincipalContract:
       return J8(e);
-    case or.ResponseOk:
-    case or.ResponseErr:
+    case sr.ResponseOk:
+    case sr.ResponseErr:
       return Z8(e);
-    case or.List:
+    case sr.List:
       return Q8(e);
-    case or.Tuple:
+    case sr.Tuple:
       return e5(e);
-    case or.StringASCII:
+    case sr.StringASCII:
       return t5(e);
-    case or.StringUTF8:
+    case sr.StringUTF8:
       return n5(e);
     default:
       throw new rS("Unable to serialize. Invalid Clarity Value.");
@@ -8340,14 +8340,14 @@ function wi(e) {
 }
 const r5 = (e, t) => e ? Mp(e).length > t : !1, o5 = "connect-ui";
 let pu, iS, qr = !1, $h = !1;
-const ys = (e, t = "") => () => {
+const ms = (e, t = "") => () => {
 }, s5 = (e, t) => () => {
 }, i5 = "{visibility:hidden}.hydrated{visibility:inherit}", By = {}, a5 = "http://www.w3.org/2000/svg", c5 = "http://www.w3.org/1999/xhtml", l5 = (e) => e != null, Dp = (e) => (e = typeof e, e === "object" || e === "function");
 function aS(e) {
   var t, n, r;
   return (r = (n = (t = e.head) === null || t === void 0 ? void 0 : t.querySelector('meta[name="csp-nonce"]')) === null || n === void 0 ? void 0 : n.getAttribute("content")) !== null && r !== void 0 ? r : void 0;
 }
-const Nt = (e, t, ...n) => {
+const Bt = (e, t, ...n) => {
   let r = null, s = !1, o = !1;
   const i = [], a = (d) => {
     for (let f = 0; f < d.length; f++)
@@ -8369,7 +8369,7 @@ const Nt = (e, t, ...n) => {
   };
   return n.$attrs$ = null, n;
 }, u5 = {}, d5 = (e) => e && e.$tag$ === u5, f5 = (e, t) => e != null && !Dp(e) && t & 4 ? e === "false" ? !1 : e === "" || !!e : e, h5 = (e) => gc(e).$hostElement$, p5 = (e, t, n) => {
-  const r = br.ce(t, n);
+  const r = Sr.ce(t, n);
   return e.dispatchEvent(r), r;
 }, _y = /* @__PURE__ */ new WeakMap(), g5 = (e, t, n) => {
   let r = Hu.get(e);
@@ -8385,7 +8385,7 @@ const Nt = (e, t, ...n) => {
       if (a || _y.set(e, a = /* @__PURE__ */ new Set()), !a.has(o)) {
         {
           u = qo.createElement("style"), u.innerHTML = i;
-          const d = (s = br.$nonce$) !== null && s !== void 0 ? s : aS(qo);
+          const d = (s = Sr.$nonce$) !== null && s !== void 0 ? s : aS(qo);
           d != null && u.setAttribute("nonce", d), e.insertBefore(u, e.querySelector("link"));
         }
         a && a.add(o);
@@ -8393,7 +8393,7 @@ const Nt = (e, t, ...n) => {
     } else e.adoptedStyleSheets.includes(i) || (e.adoptedStyleSheets = [...e.adoptedStyleSheets, i]);
   return o;
 }, m5 = (e) => {
-  const t = e.$cmpMeta$, n = e.$hostElement$, r = t.$flags$, s = ys("attachStyles", t.$tagName$), o = y5(n.shadowRoot ? n.shadowRoot : n.getRootNode(), t);
+  const t = e.$cmpMeta$, n = e.$hostElement$, r = t.$flags$, s = ms("attachStyles", t.$tagName$), o = y5(n.shadowRoot ? n.shadowRoot : n.getRootNode(), t);
   r & 10 && (n["s-sc"] = o, n.classList.add(o + "-h")), s();
 }, cS = (e, t) => "sc-" + e.$tagName$, My = (e, t, n, r, s, o) => {
   if (n !== r) {
@@ -8402,7 +8402,7 @@ const Nt = (e, t, ...n) => {
       const u = e.classList, d = Py(n), f = Py(r);
       u.remove(...d.filter((l) => l && !f.includes(l))), u.add(...f.filter((l) => l && !d.includes(l)));
     } else if (!i && t[0] === "o" && t[1] === "n")
-      t[2] === "-" ? t = t.slice(3) : Hy(yd, a) ? t = a.slice(2) : t = a[2] + t.slice(3), n && br.rel(e, t, n, !1), r && br.ael(e, t, r, !1);
+      t[2] === "-" ? t = t.slice(3) : Hy(yd, a) ? t = a.slice(2) : t = a[2] + t.slice(3), n && Sr.rel(e, t, n, !1), r && Sr.ael(e, t, r, !1);
     else {
       const u = Dp(r);
       if ((i || u && r !== null) && !s)
@@ -8452,7 +8452,7 @@ const Nt = (e, t, ...n) => {
   const n = t.$elm$ = e.$elm$, r = e.$children$, s = t.$children$, o = t.$tag$, i = t.$text$;
   i === null ? (qr = o === "svg" ? !0 : o === "foreignObject" ? !1 : qr, lS(e, t, qr), r !== null && s !== null ? b5(n, r, t, s) : s !== null ? (e.$text$ !== null && (n.textContent = ""), uS(n, null, t, s, 0, s.length - 1)) : r !== null && dS(r, 0, r.length - 1), qr && o === "svg" && (qr = !1)) : e.$text$ !== i && (n.data = i);
 }, S5 = (e, t) => {
-  const n = e.$hostElement$, r = e.$vnode$ || Ih(null, null), s = d5(t) ? t : Nt(null, null, t);
+  const n = e.$hostElement$, r = e.$vnode$ || Ih(null, null), s = d5(t) ? t : Bt(null, null, t);
   iS = n.tagName, s.$tag$ = null, s.$flags$ |= 4, e.$vnode$ = s, s.$elm$ = r.$elm$ = n.shadowRoot || n, pu = n["s-sc"], _c(r, s);
 }, fS = (e, t) => {
   t && !e.$onRenderResolve$ && t["s-p"] && t["s-p"].push(new Promise((n) => e.$onRenderResolve$ = n));
@@ -8463,13 +8463,13 @@ const Nt = (e, t, ...n) => {
   }
   return fS(e, e.$ancestorComponent$), O5(() => x5(e, t));
 }, x5 = (e, t) => {
-  const n = ys("scheduleUpdate", e.$cmpMeta$.$tagName$), r = e.$lazyInstance$;
+  const n = ms("scheduleUpdate", e.$cmpMeta$.$tagName$), r = e.$lazyInstance$;
   let s;
   return n(), E5(s, () => k5(e, r, t));
 }, k5 = async (e, t, n) => {
-  const r = e.$hostElement$, s = ys("update", e.$cmpMeta$.$tagName$), o = r["s-rc"];
+  const r = e.$hostElement$, s = ms("update", e.$cmpMeta$.$tagName$), o = r["s-rc"];
   n && m5(e);
-  const i = ys("render", e.$cmpMeta$.$tagName$);
+  const i = ms("render", e.$cmpMeta$.$tagName$);
   v5(e, t), o && (o.map((a) => a()), r["s-rc"] = void 0), i(), s();
   {
     const a = r["s-p"], u = () => A5(e);
@@ -8483,7 +8483,7 @@ const Nt = (e, t, ...n) => {
   }
   return null;
 }, A5 = (e) => {
-  const t = e.$cmpMeta$.$tagName$, n = e.$hostElement$, r = ys("postUpdate", t), s = e.$ancestorComponent$;
+  const t = e.$cmpMeta$.$tagName$, n = e.$hostElement$, r = ms("postUpdate", t), s = e.$ancestorComponent$;
   e.$flags$ & 64 ? r() : (e.$flags$ |= 64, pS(n), r(), e.$onReadyResolve$(n), s || hS()), e.$onRenderResolve$ && (e.$onRenderResolve$(), e.$onRenderResolve$ = void 0), e.$flags$ & 512 && zp(() => jp(e, !1)), e.$flags$ &= -517;
 }, hS = (e) => {
   pS(qo.documentElement), zp(() => p5(yd, "appload", { detail: { namespace: o5 } }));
@@ -8509,7 +8509,7 @@ const Nt = (e, t, ...n) => {
     }), n & 1) {
       const o = /* @__PURE__ */ new Map();
       s.attributeChangedCallback = function(i, a, u) {
-        br.jmp(() => {
+        Sr.jmp(() => {
           const d = o.get(i);
           if (this.hasOwnProperty(d))
             u = this[d], delete this[d];
@@ -8540,7 +8540,7 @@ const Nt = (e, t, ...n) => {
         2
         /* PROXY_FLAGS.proxyState */
       ), s.isProxied = !0);
-      const a = ys("createInstance", n.$tagName$);
+      const a = ms("createInstance", n.$tagName$);
       t.$flags$ |= 8;
       try {
         new s(t);
@@ -8553,7 +8553,7 @@ const Nt = (e, t, ...n) => {
       let a = s.style;
       const u = cS(n);
       if (!Hu.has(u)) {
-        const d = ys("registerStyles", n.$tagName$);
+        const d = ms("registerStyles", n.$tagName$);
         g5(u, a, !!(n.$flags$ & 1)), d();
       }
     }
@@ -8561,8 +8561,8 @@ const Nt = (e, t, ...n) => {
   const o = t.$ancestorComponent$, i = () => jp(t, !0);
   o && o["s-rc"] ? o["s-rc"].push(i) : i();
 }, L5 = (e) => {
-  if (!(br.$flags$ & 1)) {
-    const t = gc(e), n = t.$cmpMeta$, r = ys("connectedCallback", n.$tagName$);
+  if (!(Sr.$flags$ & 1)) {
+    const t = gc(e), n = t.$cmpMeta$, r = ms("connectedCallback", n.$tagName$);
     if (!(t.$flags$ & 1)) {
       t.$flags$ |= 1;
       {
@@ -8583,12 +8583,12 @@ const Nt = (e, t, ...n) => {
     r();
   }
 }, T5 = (e) => {
-  br.$flags$ & 1 || gc(e);
+  Sr.$flags$ & 1 || gc(e);
 }, N5 = (e, t = {}) => {
   var n;
-  const r = ys(), s = [], o = t.exclude || [], i = yd.customElements, a = qo.head, u = /* @__PURE__ */ a.querySelector("meta[charset]"), d = /* @__PURE__ */ qo.createElement("style"), f = [];
+  const r = ms(), s = [], o = t.exclude || [], i = yd.customElements, a = qo.head, u = /* @__PURE__ */ a.querySelector("meta[charset]"), d = /* @__PURE__ */ qo.createElement("style"), f = [];
   let l, g = !0;
-  Object.assign(br, t), br.$resourcesUrl$ = new URL(t.resourcesUrl || "./", qo.baseURI).href, e.map((w) => {
+  Object.assign(Sr, t), Sr.$resourcesUrl$ = new URL(t.resourcesUrl || "./", qo.baseURI).href, e.map((w) => {
     w[1].map((k) => {
       const S = {
         $flags$: k[0],
@@ -8597,23 +8597,23 @@ const Nt = (e, t, ...n) => {
         $listeners$: k[3]
       };
       S.$members$ = k[2];
-      const L = S.$tagName$, O = class extends HTMLElement {
+      const L = S.$tagName$, U = class extends HTMLElement {
         // StencilLazyHost
         constructor(D) {
           super(D), D = this, _5(D, S), S.$flags$ & 1 && D.attachShadow({ mode: "open" });
         }
         connectedCallback() {
-          l && (clearTimeout(l), l = null), g ? f.push(this) : br.jmp(() => L5(this));
+          l && (clearTimeout(l), l = null), g ? f.push(this) : Sr.jmp(() => L5(this));
         }
         disconnectedCallback() {
-          br.jmp(() => T5(this));
+          Sr.jmp(() => T5(this));
         }
         componentOnReady() {
           return gc(this).$onReadyPromise$;
         }
       };
       S.$lazyBundleId$ = w[0], !o.includes(L) && !i.get(L) && (s.push(L), i.define(L, gS(
-        O,
+        U,
         S,
         1
         /* PROXY_FLAGS.isElementConstructor */
@@ -8622,10 +8622,10 @@ const Nt = (e, t, ...n) => {
   });
   {
     d.innerHTML = s + i5, d.setAttribute("data-styles", "");
-    const w = (n = br.$nonce$) !== null && n !== void 0 ? n : aS(qo);
+    const w = (n = Sr.$nonce$) !== null && n !== void 0 ? n : aS(qo);
     w != null && d.setAttribute("nonce", w), a.insertBefore(d, u ? u.nextSibling : a.firstChild);
   }
-  g = !1, f.length ? f.map((w) => w.connectedCallback()) : br.jmp(() => l = setTimeout(hS, 30)), r();
+  g = !1, f.length ? f.map((w) => w.connectedCallback()) : Sr.jmp(() => l = setTimeout(hS, 30)), r();
 }, Rp = /* @__PURE__ */ new WeakMap(), gc = (e) => Rp.get(e), B5 = (e, t) => Rp.set(t.$lazyInstance$ = e, t), _5 = (e, t) => {
   const n = {
     $flags$: 0,
@@ -8652,7 +8652,7 @@ const Nt = (e, t, ...n) => {
     /* webpackMode: "lazy" */
     `./${s}.entry.js`
   ).then((i) => (nf.set(s, i), i[r]), Jc);
-}, Hu = /* @__PURE__ */ new Map(), yd = typeof window < "u" ? window : {}, qo = yd.document || { head: {} }, br = {
+}, Hu = /* @__PURE__ */ new Map(), yd = typeof window < "u" ? window : {}, qo = yd.document || { head: {} }, Sr = {
   $flags$: 0,
   $resourcesUrl$: "",
   jmp: (e) => e(),
@@ -8667,7 +8667,7 @@ const Nt = (e, t, ...n) => {
   }
   return !1;
 })(), Oy = [], mS = [], H5 = (e, t) => (n) => {
-  e.push(n), $h || ($h = !0, br.$flags$ & 4 ? zp(Ch) : br.raf(Ch));
+  e.push(n), $h || ($h = !0, Sr.$flags$ & 4 ? zp(Ch) : Sr.raf(Ch));
 }, Uy = (e) => {
   for (let t = 0; t < e.length; t++)
     try {
@@ -8677,7 +8677,7 @@ const Nt = (e, t, ...n) => {
     }
   e.length = 0;
 }, Ch = () => {
-  Uy(Oy), Uy(mS), ($h = Oy.length > 0) && br.raf(Ch);
+  Uy(Oy), Uy(mS), ($h = Oy.length > 0) && Sr.raf(Ch);
 }, zp = (e) => yS().then(e), O5 = /* @__PURE__ */ H5(mS), U5 = () => yS(), D5 = (e, t) => typeof window > "u" ? Promise.resolve() : U5().then(() => N5([["connect-modal", [[1, "connect-modal", { defaultProviders: [16], installedProviders: [16], persistSelection: [4, "persist-selection"], callback: [16], cancelCallback: [16] }]]]], t));
 (function() {
   if (typeof window < "u" && window.Reflect !== void 0 && window.customElements !== void 0) {
@@ -8698,7 +8698,7 @@ var F5 = Object.defineProperty, j5 = Object.defineProperties, R5 = Object.getOwn
   return n;
 };
 function Xp() {
-  return ld(gs()) || window.StacksProvider || window.BlockstackProvider;
+  return ld(ys()) || window.StacksProvider || window.BlockstackProvider;
 }
 function md(e) {
   return e ? typeof e == "string" ? ea.fromName(e) : "version" in e ? e : "url" in e ? new th({ url: e.url }) : e.transactionVersion === na.Mainnet ? new th({ url: e.client.baseUrl }) : new nh({ url: e.client.baseUrl }) : new nh();
@@ -8720,7 +8720,7 @@ function qp(e) {
   }
 }
 var Kp = (e) => {
-  let t = Gp(e).loadUserData().appPrivateKey, n = ur.SECP256K1Client.derivePublicKey(t);
+  let t = Gp(e).loadUserData().appPrivateKey, n = dr.SECP256K1Client.derivePublicKey(t);
   return { privateKey: t, publicKey: n };
 };
 function X5(e) {
@@ -8737,11 +8737,11 @@ function G5(e) {
 }
 async function SS(e, t) {
   let { postConditions: n } = e;
-  return n && n.length > 0 && typeof n[0] != "string" && (typeof n[0].type == "string" ? n = n.map(K1) : n = n.map((r) => ht(oS(r)))), new ur.TokenSigner("ES256k", t).signAsync(eo(Nr({}, e), { postConditions: n }));
+  return n && n.length > 0 && typeof n[0] != "string" && (typeof n[0].type == "string" ? n = n.map(K1) : n = n.map((r) => ft(oS(r)))), new dr.TokenSigner("ES256k", t).signAsync(eo(Nr({}, e), { postConditions: n }));
 }
 function xS(e) {
   let { postConditions: t } = e;
-  return t && t.length > 0 && typeof t[0] != "string" && (typeof t[0].type == "string" ? t = t.map(K1) : t = t.map((n) => ht(oS(n)))), ur.createUnsecuredToken(eo(Nr({}, e), { postConditions: t }));
+  return t && t.length > 0 && typeof t[0] != "string" && (typeof t[0].type == "string" ? t = t.map(K1) : t = t.map((n) => ft(oS(n)))), dr.createUnsecuredToken(eo(Nr({}, e), { postConditions: t }));
 }
 var q5 = async ({ token: e, options: t }, n) => {
   var r, s, o;
@@ -8756,7 +8756,7 @@ var q5 = async ({ token: e, options: t }, n) => {
     console.error("[Connect] Error during transaction request", i), (o = t.onCancel) == null || o.call(t);
   }
 }, K5 = async (e) => {
-  let t = e, { functionArgs: n, appDetails: r, userSession: s } = t, o = Vp(t, ["functionArgs", "appDetails", "userSession"]), i = n.map((u) => typeof u == "string" ? u : typeof u.type == "string" ? yh(u) : ht(wi(u)));
+  let t = e, { functionArgs: n, appDetails: r, userSession: s } = t, o = Vp(t, ["functionArgs", "appDetails", "userSession"]), i = n.map((u) => typeof u == "string" ? u : typeof u.type == "string" ? yh(u) : ft(wi(u)));
   if (qp(s)) {
     let { privateKey: u, publicKey: d } = Kp(s), f = eo(Nr({}, o), { functionArgs: i, txType: "contract_call", publicKey: d });
     return r && (f.appDetails = r), SS(f, u);
@@ -8786,10 +8786,10 @@ function J5(e, t = Xp()) {
 }
 function vS(e) {
   let { message: t, domain: n } = e;
-  return typeof t.type == "string" && typeof n.type == "string" ? eo(Nr({}, e), { message: yh(t), domain: yh(n) }) : eo(Nr({}, e), { message: ht(wi(t)), domain: ht(wi(n)) });
+  return typeof t.type == "string" && typeof n.type == "string" ? eo(Nr({}, e), { message: yh(t), domain: yh(n) }) : eo(Nr({}, e), { message: ft(wi(t)), domain: ft(wi(n)) });
 }
 async function Z5(e, t) {
-  return new ur.TokenSigner("ES256k", t).signAsync(vS(e));
+  return new dr.TokenSigner("ES256k", t).signAsync(vS(e));
 }
 async function Q5(e) {
   let t = e, { userSession: n } = t, r = Vp(t, ["userSession"]);
@@ -8797,7 +8797,7 @@ async function Q5(e) {
     let { privateKey: s, publicKey: o } = Kp(n), i = eo(Nr({}, r), { publicKey: o });
     return Z5(i, s);
   }
-  return ur.createUnsecuredToken(vS(e));
+  return dr.createUnsecuredToken(vS(e));
 }
 var e6 = ((e) => (e[e.DEFAULT = 0] = "DEFAULT", e[e.ALL = 1] = "ALL", e[e.NONE = 2] = "NONE", e[e.SINGLE = 3] = "SINGLE", e[e.ANYONECANPAY = 128] = "ANYONECANPAY", e))(e6 || {}), AS = "asigna-stx", Fy = (e, t) => new Promise((n) => {
   function r(s) {
@@ -8813,7 +8813,7 @@ function ES(e, t = !0) {
   return function(n, r) {
     var s;
     if (r) return e(n, r);
-    let o = gs(), i = Xp();
+    let o = ys(), i = Xp();
     if (o && i) return e(n, i);
     if (typeof window > "u") return;
     D5();
@@ -8838,9 +8838,9 @@ function ES(e, t = !0) {
 }
 var jl = ES(J5), jy = ES(W5);
 function bi(e, t, n) {
-  return Yp(xr(e, t), n);
+  return Yp(kr(e, t), n);
 }
-function xr(e, t) {
+function kr(e, t) {
   let n = e;
   if (typeof n == "number") {
     if (!Number.isInteger(n))
@@ -8864,10 +8864,10 @@ function xr(e, t) {
     return n;
   if (n instanceof Uint8Array)
     if (t) {
-      const r = a6(BigInt(`0x${zt(n)}`), BigInt(n.byteLength * 8));
+      const r = a6(BigInt(`0x${Vt(n)}`), BigInt(n.byteLength * 8));
       return BigInt(r.toString());
     } else
-      return BigInt(`0x${zt(n)}`);
+      return BigInt(`0x${Vt(n)}`);
   if (n != null && typeof n == "object" && n.constructor.name === "BN")
     return BigInt(n.toString());
   throw new TypeError("Invalid value type. Must be a number, bigint, integer-string, hex-string, or Uint8Array.");
@@ -8878,7 +8878,7 @@ function Ry(e) {
   return BigInt(`0x${e}`);
 }
 function ll(e, t = 8) {
-  return (typeof e == "bigint" ? e : xr(e, !1)).toString(16).padStart(t * 2, "0");
+  return (typeof e == "bigint" ? e : kr(e, !1)).toString(16).padStart(t * 2, "0");
 }
 function wd(e) {
   return parseInt(e, 16);
@@ -8899,7 +8899,7 @@ function a6(e, t) {
   return i6(e, t - BigInt(1)) ? e - (BigInt(1) << t) : e;
 }
 const c6 = Array.from({ length: 256 }, (e, t) => t.toString(16).padStart(2, "0"));
-function zt(e) {
+function Vt(e) {
   if (!(e instanceof Uint8Array))
     throw new Error("Uint8Array expected");
   let t = "";
@@ -9015,14 +9015,14 @@ var Lh;
   e[e.Testnet = 2147483648] = "Testnet", e[e.Mainnet = 1] = "Mainnet";
 })(Lh || (Lh = {}));
 const b6 = Lh.Mainnet, S6 = 128, x6 = 128, CS = 16, Gi = 32, Th = 80, bd = 65, k6 = 32, v6 = 64, Uu = 34;
-var it;
+var st;
 (function(e) {
   e[e.Address = 0] = "Address", e[e.Principal = 1] = "Principal", e[e.LengthPrefixedString = 2] = "LengthPrefixedString", e[e.MemoString = 3] = "MemoString", e[e.AssetInfo = 4] = "AssetInfo", e[e.PostCondition = 5] = "PostCondition", e[e.PublicKey = 6] = "PublicKey", e[e.LengthPrefixedList = 7] = "LengthPrefixedList", e[e.Payload = 8] = "Payload", e[e.MessageSignature = 9] = "MessageSignature", e[e.StructuredDataSignature = 10] = "StructuredDataSignature", e[e.TransactionAuthField = 11] = "TransactionAuthField";
-})(it || (it = {}));
-var jt;
+})(st || (st = {}));
+var Rt;
 (function(e) {
   e[e.TokenTransfer = 0] = "TokenTransfer", e[e.SmartContract = 1] = "SmartContract", e[e.VersionedSmartContract = 6] = "VersionedSmartContract", e[e.ContractCall = 2] = "ContractCall", e[e.PoisonMicroblock = 3] = "PoisonMicroblock", e[e.Coinbase = 4] = "Coinbase", e[e.CoinbaseToAltRecipient = 5] = "CoinbaseToAltRecipient", e[e.TenureChange = 7] = "TenureChange", e[e.NakamotoCoinbase = 8] = "NakamotoCoinbase";
-})(jt || (jt = {}));
+})(Rt || (Rt = {}));
 var Nh;
 (function(e) {
   e[e.Clarity1 = 1] = "Clarity1", e[e.Clarity2 = 2] = "Clarity2", e[e.Clarity3 = 3] = "Clarity3";
@@ -9245,9 +9245,9 @@ class U6 extends Zp {
       zl[w] = t.getUint32(n, !0);
     let r = this.h0 | 0, s = r, o = this.h1 | 0, i = o, a = this.h2 | 0, u = a, d = this.h3 | 0, f = d, l = this.h4 | 0, g = l;
     for (let w = 0; w < 5; w++) {
-      const k = 4 - w, S = H6[w], L = O6[w], O = Qp[w], D = e0[w], A = M6[w], E = P6[w];
+      const k = 4 - w, S = H6[w], L = O6[w], U = Qp[w], D = e0[w], A = M6[w], E = P6[w];
       for (let N = 0; N < 16; N++) {
-        const X = Rl(r + Wy(w, o, a, d) + zl[O[N]] + S, A[N]) + l | 0;
+        const X = Rl(r + Wy(w, o, a, d) + zl[U[N]] + S, A[N]) + l | 0;
         r = l, l = d, d = Rl(a, 10) | 0, a = o, o = X;
       }
       for (let N = 0; N < 16; N++) {
@@ -9396,7 +9396,7 @@ function oI(e, t, n, r) {
   const s = (t >>> 0) + (r >>> 0);
   return { h: e + n + (s / 2 ** 32 | 0) | 0, l: s | 0 };
 }
-const sI = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), iI = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, aI = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), cI = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, lI = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), uI = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Ot = {
+const sI = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), iI = (e, t, n, r) => t + n + r + (e / 2 ** 32 | 0) | 0, aI = (e, t, n, r) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0), cI = (e, t, n, r, s) => t + n + r + s + (e / 2 ** 32 | 0) | 0, lI = (e, t, n, r, s) => (e >>> 0) + (t >>> 0) + (n >>> 0) + (r >>> 0) + (s >>> 0), uI = (e, t, n, r, s, o) => t + n + r + s + o + (e / 2 ** 32 | 0) | 0, Ut = {
   fromBig: MS,
   split: V6,
   toBig: X6,
@@ -9419,7 +9419,7 @@ const sI = (e, t, n) => (e >>> 0) + (t >>> 0) + (n >>> 0), iI = (e, t, n, r) => 
   add4H: cI,
   add5H: uI,
   add5L: lI
-}, [dI, fI] = Ot.split([
+}, [dI, fI] = Ut.split([
   "0x428a2f98d728ae22",
   "0x7137449123ef65cd",
   "0xb5c0fbcfec4d3b2f",
@@ -9518,17 +9518,17 @@ class xd extends Zp {
     for (let A = 0; A < 16; A++, n += 4)
       Zs[A] = t.getUint32(n), Qs[A] = t.getUint32(n += 4);
     for (let A = 16; A < 80; A++) {
-      const E = Zs[A - 15] | 0, N = Qs[A - 15] | 0, X = Ot.rotrSH(E, N, 1) ^ Ot.rotrSH(E, N, 8) ^ Ot.shrSH(E, N, 7), re = Ot.rotrSL(E, N, 1) ^ Ot.rotrSL(E, N, 8) ^ Ot.shrSL(E, N, 7), j = Zs[A - 2] | 0, M = Qs[A - 2] | 0, b = Ot.rotrSH(j, M, 19) ^ Ot.rotrBH(j, M, 61) ^ Ot.shrSH(j, M, 6), _ = Ot.rotrSL(j, M, 19) ^ Ot.rotrBL(j, M, 61) ^ Ot.shrSL(j, M, 6), W = Ot.add4L(re, _, Qs[A - 7], Qs[A - 16]), z = Ot.add4H(W, X, b, Zs[A - 7], Zs[A - 16]);
+      const E = Zs[A - 15] | 0, N = Qs[A - 15] | 0, X = Ut.rotrSH(E, N, 1) ^ Ut.rotrSH(E, N, 8) ^ Ut.shrSH(E, N, 7), re = Ut.rotrSL(E, N, 1) ^ Ut.rotrSL(E, N, 8) ^ Ut.shrSL(E, N, 7), R = Zs[A - 2] | 0, M = Qs[A - 2] | 0, b = Ut.rotrSH(R, M, 19) ^ Ut.rotrBH(R, M, 61) ^ Ut.shrSH(R, M, 6), _ = Ut.rotrSL(R, M, 19) ^ Ut.rotrBL(R, M, 61) ^ Ut.shrSL(R, M, 6), W = Ut.add4L(re, _, Qs[A - 7], Qs[A - 16]), z = Ut.add4H(W, X, b, Zs[A - 7], Zs[A - 16]);
       Zs[A] = z | 0, Qs[A] = W | 0;
     }
-    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: O, Hl: D } = this;
+    let { Ah: r, Al: s, Bh: o, Bl: i, Ch: a, Cl: u, Dh: d, Dl: f, Eh: l, El: g, Fh: w, Fl: k, Gh: S, Gl: L, Hh: U, Hl: D } = this;
     for (let A = 0; A < 80; A++) {
-      const E = Ot.rotrSH(l, g, 14) ^ Ot.rotrSH(l, g, 18) ^ Ot.rotrBH(l, g, 41), N = Ot.rotrSL(l, g, 14) ^ Ot.rotrSL(l, g, 18) ^ Ot.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, j = Ot.add5L(D, N, re, fI[A], Qs[A]), M = Ot.add5H(j, O, E, X, dI[A], Zs[A]), b = j | 0, _ = Ot.rotrSH(r, s, 28) ^ Ot.rotrBH(r, s, 34) ^ Ot.rotrBH(r, s, 39), W = Ot.rotrSL(r, s, 28) ^ Ot.rotrBL(r, s, 34) ^ Ot.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
-      O = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Ot.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
-      const J = Ot.add3L(b, W, q);
-      r = Ot.add3H(J, M, _, z), s = J | 0;
+      const E = Ut.rotrSH(l, g, 14) ^ Ut.rotrSH(l, g, 18) ^ Ut.rotrBH(l, g, 41), N = Ut.rotrSL(l, g, 14) ^ Ut.rotrSL(l, g, 18) ^ Ut.rotrBL(l, g, 41), X = l & w ^ ~l & S, re = g & k ^ ~g & L, R = Ut.add5L(D, N, re, fI[A], Qs[A]), M = Ut.add5H(R, U, E, X, dI[A], Zs[A]), b = R | 0, _ = Ut.rotrSH(r, s, 28) ^ Ut.rotrBH(r, s, 34) ^ Ut.rotrBH(r, s, 39), W = Ut.rotrSL(r, s, 28) ^ Ut.rotrBL(r, s, 34) ^ Ut.rotrBL(r, s, 39), z = r & o ^ r & a ^ o & a, q = s & i ^ s & u ^ i & u;
+      U = S | 0, D = L | 0, S = w | 0, L = k | 0, w = l | 0, k = g | 0, { h: l, l: g } = Ut.add(d | 0, f | 0, M | 0, b | 0), d = a | 0, f = u | 0, a = o | 0, u = i | 0, o = r | 0, i = s | 0;
+      const J = Ut.add3L(b, W, q);
+      r = Ut.add3H(J, M, _, z), s = J | 0;
     }
-    ({ h: r, l: s } = Ot.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Ot.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Ot.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Ot.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Ot.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Ot.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Ot.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: O, l: D } = Ot.add(this.Hh | 0, this.Hl | 0, O | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, O, D);
+    ({ h: r, l: s } = Ut.add(this.Ah | 0, this.Al | 0, r | 0, s | 0)), { h: o, l: i } = Ut.add(this.Bh | 0, this.Bl | 0, o | 0, i | 0), { h: a, l: u } = Ut.add(this.Ch | 0, this.Cl | 0, a | 0, u | 0), { h: d, l: f } = Ut.add(this.Dh | 0, this.Dl | 0, d | 0, f | 0), { h: l, l: g } = Ut.add(this.Eh | 0, this.El | 0, l | 0, g | 0), { h: w, l: k } = Ut.add(this.Fh | 0, this.Fl | 0, w | 0, k | 0), { h: S, l: L } = Ut.add(this.Gh | 0, this.Gl | 0, S | 0, L | 0), { h: U, l: D } = Ut.add(this.Hh | 0, this.Hl | 0, U | 0, D | 0), this.set(r, s, o, i, a, u, d, f, l, g, w, k, S, L, U, D);
   }
   roundClean() {
     Zs.fill(0), Qs.fill(0);
@@ -9560,7 +9560,7 @@ function t0(e) {
   if (bn(e).byteLength != bd)
     throw Error("Invalid signature");
   return {
-    type: it.MessageSignature,
+    type: st.MessageSignature,
     data: e
   };
 }
@@ -9593,7 +9593,7 @@ function mI(e, t) {
   }
 }
 function ja(e, t) {
-  return { type: it.Address, version: e, hash160: t };
+  return { type: st.Address, version: e, hash160: t };
 }
 function li(e) {
   return da.c32address(e.version, e.hash160);
@@ -9603,7 +9603,7 @@ function xi(e, t, n) {
   if (QS(e, s))
     throw new Error(`String length exceeds maximum bytes ${s}`);
   return {
-    type: it.LengthPrefixedString,
+    type: st.LengthPrefixedString,
     content: e,
     lengthPrefixBytes: r,
     maxLengthBytes: s
@@ -9612,7 +9612,7 @@ function xi(e, t, n) {
 function dl(e) {
   const t = da.c32addressDecode(e);
   return {
-    type: it.Address,
+    type: st.Address,
     version: t[0],
     hash160: t[1]
   };
@@ -9627,7 +9627,7 @@ function wI(e) {
 function bI(e, t) {
   const n = dl(e), r = xi(t);
   return {
-    type: it.Principal,
+    type: st.Principal,
     prefix: sa.Contract,
     address: n,
     contractName: r
@@ -9636,19 +9636,19 @@ function bI(e, t) {
 function PS(e) {
   const t = dl(e);
   return {
-    type: it.Principal,
+    type: st.Principal,
     prefix: sa.Standard,
     address: t
   };
 }
-var Ee;
+var $e;
 (function(e) {
   e[e.Int = 0] = "Int", e[e.UInt = 1] = "UInt", e[e.Buffer = 2] = "Buffer", e[e.BoolTrue = 3] = "BoolTrue", e[e.BoolFalse = 4] = "BoolFalse", e[e.PrincipalStandard = 5] = "PrincipalStandard", e[e.PrincipalContract = 6] = "PrincipalContract", e[e.ResponseOk = 7] = "ResponseOk", e[e.ResponseErr = 8] = "ResponseErr", e[e.OptionalNone = 9] = "OptionalNone", e[e.OptionalSome = 10] = "OptionalSome", e[e.List = 11] = "List", e[e.Tuple = 12] = "Tuple", e[e.StringASCII = 13] = "StringASCII", e[e.StringUTF8 = 14] = "StringUTF8";
-})(Ee || (Ee = {}));
+})($e || ($e = {}));
 function SI(e) {
-  if (e.type === Ee.PrincipalStandard)
+  if (e.type === $e.PrincipalStandard)
     return li(e.address);
-  if (e.type === Ee.PrincipalContract)
+  if (e.type === $e.PrincipalContract)
     return `${li(e.address)}.${e.contractName.content}`;
   throw new Error(`Unexpected principal data: ${JSON.stringify(e)}`);
 }
@@ -9661,10 +9661,10 @@ function HS(e) {
 }
 function n0(e) {
   const t = dl(e);
-  return { type: Ee.PrincipalStandard, address: t };
+  return { type: $e.PrincipalStandard, address: t };
 }
 function xI(e) {
-  return { type: Ee.PrincipalStandard, address: e };
+  return { type: $e.PrincipalStandard, address: e };
 }
 function kI(e, t) {
   const n = dl(e), r = xi(t);
@@ -9673,48 +9673,48 @@ function kI(e, t) {
 function OS(e, t) {
   if (yc(t.content).byteLength >= 128)
     throw new Error("Contract name must be less than 128 bytes");
-  return { type: Ee.PrincipalContract, address: e, contractName: t };
+  return { type: $e.PrincipalContract, address: e, contractName: t };
 }
 function sf(e, t = !1) {
   switch (e.type) {
-    case Ee.BoolTrue:
+    case $e.BoolTrue:
       return !0;
-    case Ee.BoolFalse:
+    case $e.BoolFalse:
       return !1;
-    case Ee.Int:
-    case Ee.UInt:
+    case $e.Int:
+    case $e.UInt:
       return t ? e.value.toString() : e.value;
-    case Ee.Buffer:
-      return `0x${zt(e.buffer)}`;
-    case Ee.OptionalNone:
+    case $e.Buffer:
+      return `0x${Vt(e.buffer)}`;
+    case $e.OptionalNone:
       return null;
-    case Ee.OptionalSome:
+    case $e.OptionalSome:
       return Er(e.value);
-    case Ee.ResponseErr:
+    case $e.ResponseErr:
       return Er(e.value);
-    case Ee.ResponseOk:
+    case $e.ResponseOk:
       return Er(e.value);
-    case Ee.PrincipalStandard:
-    case Ee.PrincipalContract:
+    case $e.PrincipalStandard:
+    case $e.PrincipalContract:
       return SI(e);
-    case Ee.List:
+    case $e.List:
       return e.list.map((r) => Er(r));
-    case Ee.Tuple:
+    case $e.Tuple:
       const n = {};
       return Object.keys(e.data).forEach((r) => {
         n[r] = Er(e.data[r]);
       }), n;
-    case Ee.StringASCII:
+    case $e.StringASCII:
       return e.data;
-    case Ee.StringUTF8:
+    case $e.StringUTF8:
       return e.data;
   }
 }
 function Er(e) {
   switch (e.type) {
-    case Ee.ResponseErr:
+    case $e.ResponseErr:
       return { type: ii(e), value: sf(e, !0), success: !1 };
-    case Ee.ResponseOk:
+    case $e.ResponseOk:
       return { type: ii(e), value: sf(e, !0), success: !0 };
     default:
       return { type: ii(e), value: sf(e, !0) };
@@ -9722,77 +9722,77 @@ function Er(e) {
 }
 function ii(e) {
   switch (e.type) {
-    case Ee.BoolTrue:
-    case Ee.BoolFalse:
+    case $e.BoolTrue:
+    case $e.BoolFalse:
       return "bool";
-    case Ee.Int:
+    case $e.Int:
       return "int";
-    case Ee.UInt:
+    case $e.UInt:
       return "uint";
-    case Ee.Buffer:
+    case $e.Buffer:
       return `(buff ${e.buffer.length})`;
-    case Ee.OptionalNone:
+    case $e.OptionalNone:
       return "(optional none)";
-    case Ee.OptionalSome:
+    case $e.OptionalSome:
       return `(optional ${ii(e.value)})`;
-    case Ee.ResponseErr:
+    case $e.ResponseErr:
       return `(response UnknownType ${ii(e.value)})`;
-    case Ee.ResponseOk:
+    case $e.ResponseOk:
       return `(response ${ii(e.value)} UnknownType)`;
-    case Ee.PrincipalStandard:
-    case Ee.PrincipalContract:
+    case $e.PrincipalStandard:
+    case $e.PrincipalContract:
       return "principal";
-    case Ee.List:
+    case $e.List:
       return `(list ${e.list.length} ${e.list.length ? ii(e.list[0]) : "UnknownType"})`;
-    case Ee.Tuple:
+    case $e.Tuple:
       return `(tuple ${Object.keys(e.data).map((t) => `(${t} ${ii(e.data[t])})`).join(" ")})`;
-    case Ee.StringASCII:
+    case $e.StringASCII:
       return `(string-ascii ${$S(e.data).length})`;
-    case Ee.StringUTF8:
+    case $e.StringUTF8:
       return `(string-utf8 ${yc(e.data).length})`;
   }
 }
-const US = () => ({ type: Ee.BoolTrue }), DS = () => ({ type: Ee.BoolFalse }), vI = (e) => e ? US() : DS(), Jy = BigInt("0xffffffffffffffffffffffffffffffff"), AI = BigInt(0), Zy = BigInt("0x7fffffffffffffffffffffffffffffff"), Qy = BigInt("-170141183460469231731687303715884105728"), EI = (e) => {
-  const t = xr(e, !0);
+const US = () => ({ type: $e.BoolTrue }), DS = () => ({ type: $e.BoolFalse }), vI = (e) => e ? US() : DS(), Jy = BigInt("0xffffffffffffffffffffffffffffffff"), AI = BigInt(0), Zy = BigInt("0x7fffffffffffffffffffffffffffffff"), Qy = BigInt("-170141183460469231731687303715884105728"), EI = (e) => {
+  const t = kr(e, !0);
   if (t > Zy)
     throw new RangeError(`Cannot construct clarity integer from value greater than ${Zy}`);
   if (t < Qy)
     throw new RangeError(`Cannot construct clarity integer form value less than ${Qy}`);
-  return { type: Ee.Int, value: t };
+  return { type: $e.Int, value: t };
 }, Fn = (e) => {
-  const t = xr(e, !1);
+  const t = kr(e, !1);
   if (t < AI)
     throw new RangeError("Cannot construct unsigned clarity integer from negative value");
   if (t > Jy)
     throw new RangeError(`Cannot construct unsigned clarity integer greater than ${Jy}`);
-  return { type: Ee.UInt, value: t };
+  return { type: $e.UInt, value: t };
 }, kd = (e) => {
   if (e.byteLength > 1048576)
     throw new Error("Cannot construct clarity buffer that is greater than 1MB");
-  return { type: Ee.Buffer, buffer: e };
+  return { type: $e.Buffer, buffer: e };
 };
 function FS() {
-  return { type: Ee.OptionalNone };
+  return { type: $e.OptionalNone };
 }
 function jS(e) {
-  return { type: Ee.OptionalSome, value: e };
+  return { type: $e.OptionalSome, value: e };
 }
 function $I(e) {
-  return { type: Ee.ResponseErr, value: e };
+  return { type: $e.ResponseErr, value: e };
 }
 function II(e) {
-  return { type: Ee.ResponseOk, value: e };
+  return { type: $e.ResponseOk, value: e };
 }
 function r0(e) {
-  return { type: Ee.List, list: e };
+  return { type: $e.List, list: e };
 }
-function dr(e) {
+function fr(e) {
   for (const t in e)
     if (!gC(t))
       throw new Error(`"${t}" is not a valid Clarity name`);
-  return { type: Ee.Tuple, data: e };
+  return { type: $e.Tuple, data: e };
 }
-const Gt = (e) => ({ type: Ee.StringASCII, data: e }), CI = (e) => ({ type: Ee.StringUTF8, data: e });
+const qt = (e) => ({ type: $e.StringASCII, data: e }), CI = (e) => ({ type: $e.StringUTF8, data: e });
 class RS extends TS {
   constructor(t, n) {
     super(), this.finished = !1, this.destroyed = !1, ji.hash(t);
@@ -9835,42 +9835,42 @@ Dn.hmacSha256Sync = (e, ...t) => {
   return t.forEach((r) => n.update(r)), n.digest();
 };
 function LI(e, t = Ko.Mainnet) {
-  e = typeof e == "string" ? e : zt(e);
+  e = typeof e == "string" ? e : Vt(e);
   const n = mI(Zt.SerializeP2PKH, t), r = ja(n, e2(bn(e)));
   return li(r);
 }
 function ic(e) {
   return {
-    type: it.PublicKey,
+    type: st.PublicKey,
     data: bn(e)
   };
 }
 function VS(e, t, n = En.Compressed) {
-  const r = d6(t.data), s = new Zr(Ry(r.r), Ry(r.s)), o = Rt.fromSignature(e, s, r.recoveryId), i = n === En.Compressed;
+  const r = d6(t.data), s = new Zr(Ry(r.r), Ry(r.s)), o = zt.fromSignature(e, s, r.recoveryId), i = n === En.Compressed;
   return o.toHex(i);
 }
 function TI(e, t, n = En.Compressed) {
   return VS(e, { ...t, data: f6(t.data) }, n);
 }
 function NI(e) {
-  return { type: it.PublicKey, data: e };
+  return { type: st.PublicKey, data: e };
 }
 function mc(e) {
-  return !zt(e.data).startsWith("04");
+  return !Vt(e.data).startsWith("04");
 }
 function Du(e) {
   return e.data.slice();
 }
 function BI(e) {
   const t = PI(e), n = sl(t.data.slice(0, 32), t.compressed);
-  return ic(zt(n));
+  return ic(Vt(n));
 }
 function _I(e) {
-  const t = typeof e == "string" ? e : zt(e), n = Rt.fromHex(t).toHex(!0);
+  const t = typeof e == "string" ? e : Vt(e), n = zt.fromHex(t).toHex(!0);
   return ic(n);
 }
 function MI(e) {
-  const t = typeof e == "string" ? e : zt(e), n = Rt.fromHex(t).toHex(!1);
+  const t = typeof e == "string" ? e : Vt(e), n = zt.fromHex(t).toHex(!1);
   return ic(n);
 }
 function Ph(e) {
@@ -9896,17 +9896,17 @@ function OI(e) {
 }
 function UI(e, t, n) {
   return typeof e == "string" && (e = HS(e)), typeof n == "string" && (n = nm(n)), {
-    type: it.Payload,
-    payloadType: jt.TokenTransfer,
+    type: st.Payload,
+    payloadType: Rt.TokenTransfer,
     recipient: e,
-    amount: xr(t, !1),
+    amount: kr(t, !1),
     memo: n ?? nm("")
   };
 }
 function DI(e, t, n, r) {
   return typeof e == "string" && (e = dl(e)), typeof t == "string" && (t = xi(t)), typeof n == "string" && (n = xi(n)), {
-    type: it.Payload,
-    payloadType: jt.ContractCall,
+    type: st.Payload,
+    payloadType: Rt.ContractCall,
     contractAddress: e,
     contractName: t,
     functionName: n,
@@ -9915,32 +9915,32 @@ function DI(e, t, n, r) {
 }
 function em(e, t, n) {
   return typeof e == "string" && (e = xi(e)), typeof t == "string" && (t = KI(t)), typeof n == "number" ? {
-    type: it.Payload,
-    payloadType: jt.VersionedSmartContract,
+    type: st.Payload,
+    payloadType: Rt.VersionedSmartContract,
     clarityVersion: n,
     contractName: e,
     codeBody: t
   } : {
-    type: it.Payload,
-    payloadType: jt.SmartContract,
+    type: st.Payload,
+    payloadType: Rt.SmartContract,
     contractName: e,
     codeBody: t
   };
 }
 function FI() {
-  return { type: it.Payload, payloadType: jt.PoisonMicroblock };
+  return { type: st.Payload, payloadType: Rt.PoisonMicroblock };
 }
 function tm(e, t) {
   if (e.byteLength != Gi)
     throw Error(`Coinbase buffer size must be ${Gi} bytes`);
   return t != null ? {
-    type: it.Payload,
-    payloadType: jt.CoinbaseToAltRecipient,
+    type: st.Payload,
+    payloadType: Rt.CoinbaseToAltRecipient,
     coinbaseBytes: e,
     recipient: t
   } : {
-    type: it.Payload,
-    payloadType: jt.Coinbase,
+    type: st.Payload,
+    payloadType: Rt.Coinbase,
     coinbaseBytes: e
   };
 }
@@ -9950,10 +9950,10 @@ function jI(e, t, n) {
   if (n.byteLength != Th)
     throw Error(`VRF proof buffer size must be ${Th} bytes`);
   return {
-    type: it.Payload,
-    payloadType: jt.NakamotoCoinbase,
+    type: st.Payload,
+    payloadType: Rt.NakamotoCoinbase,
     coinbaseBytes: e,
-    recipient: t.type === Ee.OptionalSome ? t.value : void 0,
+    recipient: t.type === $e.OptionalSome ? t.value : void 0,
     vrfProof: n
   };
 }
@@ -9963,8 +9963,8 @@ var Hh;
 })(Hh || (Hh = {}));
 function RI(e, t, n, r, s, o, i) {
   return {
-    type: it.Payload,
-    payloadType: jt.TenureChange,
+    type: st.Payload,
+    payloadType: Rt.TenureChange,
     tenureHash: e,
     previousTenureHash: t,
     burnViewHash: n,
@@ -9977,81 +9977,81 @@ function RI(e, t, n, r, s, o, i) {
 function XS(e) {
   const t = [];
   switch (t.push(e.payloadType), e.payloadType) {
-    case jt.TokenTransfer:
-      t.push(Ln(e.recipient)), t.push(bi(e.amount, !1, 8)), t.push(ls(e.memo));
+    case Rt.TokenTransfer:
+      t.push(Ln(e.recipient)), t.push(bi(e.amount, !1, 8)), t.push(us(e.memo));
       break;
-    case jt.ContractCall:
-      t.push(ls(e.contractAddress)), t.push(ls(e.contractName)), t.push(ls(e.functionName));
+    case Rt.ContractCall:
+      t.push(us(e.contractAddress)), t.push(us(e.contractName)), t.push(us(e.functionName));
       const n = new Uint8Array(4);
       oa(n, e.functionArgs.length, 0), t.push(n), e.functionArgs.forEach((r) => {
         t.push(Ln(r));
       });
       break;
-    case jt.SmartContract:
-      t.push(ls(e.contractName)), t.push(ls(e.codeBody));
+    case Rt.SmartContract:
+      t.push(us(e.contractName)), t.push(us(e.codeBody));
       break;
-    case jt.VersionedSmartContract:
-      t.push(e.clarityVersion), t.push(ls(e.contractName)), t.push(ls(e.codeBody));
+    case Rt.VersionedSmartContract:
+      t.push(e.clarityVersion), t.push(us(e.contractName)), t.push(us(e.codeBody));
       break;
-    case jt.PoisonMicroblock:
+    case Rt.PoisonMicroblock:
       break;
-    case jt.Coinbase:
+    case Rt.Coinbase:
       t.push(e.coinbaseBytes);
       break;
-    case jt.CoinbaseToAltRecipient:
+    case Rt.CoinbaseToAltRecipient:
       t.push(e.coinbaseBytes), t.push(Ln(e.recipient));
       break;
-    case jt.NakamotoCoinbase:
+    case Rt.NakamotoCoinbase:
       t.push(e.coinbaseBytes), t.push(Ln(e.recipient ? jS(e.recipient) : FS())), t.push(e.vrfProof);
       break;
-    case jt.TenureChange:
+    case Rt.TenureChange:
       t.push(bn(e.tenureHash)), t.push(bn(e.previousTenureHash)), t.push(bn(e.burnViewHash)), t.push(bn(e.previousTenureEnd)), t.push(oa(new Uint8Array(4), e.previousTenureBlocks)), t.push(m6(new Uint8Array(1), e.cause)), t.push(bn(e.publicKeyHash));
       break;
   }
   return zn(t);
 }
 function zI(e) {
-  switch (e.readUInt8Enum(jt, (n) => {
+  switch (e.readUInt8Enum(Rt, (n) => {
     throw new Error(`Cannot recognize PayloadType: ${n}`);
   })) {
-    case jt.TokenTransfer:
-      const n = uo(e), r = xr(e.readBytes(8), !1), s = qS(e);
+    case Rt.TokenTransfer:
+      const n = uo(e), r = kr(e.readBytes(8), !1), s = qS(e);
       return UI(n, r, s);
-    case jt.ContractCall:
+    case Rt.ContractCall:
       const o = ac(e), i = lo(e), a = lo(e), u = [], d = e.readUInt32BE();
       for (let A = 0; A < d; A++) {
         const E = uo(e);
         u.push(E);
       }
       return DI(o, i, a, u);
-    case jt.SmartContract:
+    case Rt.SmartContract:
       const f = lo(e), l = lo(e, 4, 1e5);
       return em(f, l);
-    case jt.VersionedSmartContract: {
+    case Rt.VersionedSmartContract: {
       const A = e.readUInt8Enum(Nh, (X) => {
         throw new Error(`Cannot recognize ClarityVersion: ${X}`);
       }), E = lo(e), N = lo(e, 4, 1e5);
       return em(E, N, A);
     }
-    case jt.PoisonMicroblock:
+    case Rt.PoisonMicroblock:
       return FI();
-    case jt.Coinbase: {
+    case Rt.Coinbase: {
       const A = e.readBytes(Gi);
       return tm(A);
     }
-    case jt.CoinbaseToAltRecipient: {
+    case Rt.CoinbaseToAltRecipient: {
       const A = e.readBytes(Gi), E = uo(e);
       return tm(A, E);
     }
-    case jt.NakamotoCoinbase: {
+    case Rt.NakamotoCoinbase: {
       const A = e.readBytes(Gi), E = uo(e), N = e.readBytes(Th);
       return jI(A, E, N);
     }
-    case jt.TenureChange:
-      const g = zt(e.readBytes(20)), w = zt(e.readBytes(20)), k = zt(e.readBytes(20)), S = zt(e.readBytes(32)), L = e.readUInt32BE(), O = e.readUInt8Enum(Hh, (A) => {
+    case Rt.TenureChange:
+      const g = Vt(e.readBytes(20)), w = Vt(e.readBytes(20)), k = Vt(e.readBytes(20)), S = Vt(e.readBytes(32)), L = e.readUInt32BE(), U = e.readUInt8Enum(Hh, (A) => {
         throw new Error(`Cannot recognize TenureChangeCause: ${A}`);
-      }), D = zt(e.readBytes(20));
-      return RI(g, w, k, S, L, O, D);
+      }), D = Vt(e.readBytes(20));
+      return RI(g, w, k, S, L, U, D);
   }
 }
 class vd extends Error {
@@ -10084,12 +10084,12 @@ var $o;
   e[e.PublicKeyCompressed = 0] = "PublicKeyCompressed", e[e.PublicKeyUncompressed = 1] = "PublicKeyUncompressed", e[e.SignatureCompressed = 2] = "SignatureCompressed", e[e.SignatureUncompressed = 3] = "SignatureUncompressed";
 })($o || ($o = {}));
 function Oh(e) {
-  return t0(zt(e.readBytes(bd)));
+  return t0(Vt(e.readBytes(bd)));
 }
 function Ra(e, t) {
   return {
     pubKeyEncoding: e,
-    type: it.TransactionAuthField,
+    type: st.TransactionAuthField,
     contents: t
   };
 }
@@ -10116,44 +10116,44 @@ function o0(e) {
 function XI(e) {
   const t = [];
   switch (e.contents.type) {
-    case it.PublicKey:
+    case st.PublicKey:
       t.push(e.pubKeyEncoding === En.Compressed ? $o.PublicKeyCompressed : $o.PublicKeyUncompressed), t.push(Du(_I(e.contents.data)));
       break;
-    case it.MessageSignature:
+    case st.MessageSignature:
       t.push(e.pubKeyEncoding === En.Compressed ? $o.SignatureCompressed : $o.SignatureUncompressed), t.push(o0(e.contents));
       break;
   }
   return zn(t);
 }
-function ls(e) {
+function us(e) {
   switch (e.type) {
-    case it.Address:
+    case st.Address:
       return fl(e);
-    case it.Principal:
+    case st.Principal:
       return GS(e);
-    case it.LengthPrefixedString:
+    case st.LengthPrefixedString:
       return cc(e);
-    case it.MemoString:
+    case st.MemoString:
       return YI(e);
-    case it.AssetInfo:
+    case st.AssetInfo:
       return KS(e);
-    case it.PostCondition:
+    case st.PostCondition:
       return WS(e);
-    case it.PublicKey:
+    case st.PublicKey:
       return Du(e);
-    case it.LengthPrefixedList:
+    case st.LengthPrefixedList:
       return a0(e);
-    case it.Payload:
+    case st.Payload:
       return XS(e);
-    case it.TransactionAuthField:
+    case st.TransactionAuthField:
       return XI(e);
-    case it.MessageSignature:
+    case st.MessageSignature:
       return o0(e);
   }
 }
 function GI() {
   return {
-    type: it.Address,
+    type: st.Address,
     version: ci.MainnetSingleSig,
     hash160: "0".repeat(40)
   };
@@ -10183,8 +10183,8 @@ function fl(e) {
   return t.push(bn(ll(e.version, 1))), t.push(bn(e.hash160)), zn(t);
 }
 function ac(e) {
-  const t = wd(zt(e.readBytes(1))), n = zt(e.readBytes(20));
-  return { type: it.Address, version: t, hash160: n };
+  const t = wd(Vt(e.readBytes(1))), n = Vt(e.readBytes(20));
+  return { type: st.Address, version: t, hash160: n };
 }
 function GS(e) {
   const t = [];
@@ -10195,10 +10195,10 @@ function qI(e) {
     throw new Jr(`Unexpected Principal payload type: ${s}`);
   }), n = ac(e);
   if (t === sa.Standard)
-    return { type: it.Principal, prefix: t, address: n };
+    return { type: st.Principal, prefix: t, address: n };
   const r = lo(e);
   return {
-    type: it.Principal,
+    type: st.Principal,
     prefix: t,
     address: n,
     contractName: r
@@ -10210,7 +10210,7 @@ function cc(e) {
 }
 function lo(e, t, n) {
   t = t || 1;
-  const r = wd(zt(e.readBytes(t))), s = Wp(e.readBytes(r));
+  const r = wd(Vt(e.readBytes(t))), s = Wp(e.readBytes(r));
   return xi(s, t, n ?? 128);
 }
 function KI(e) {
@@ -10219,15 +10219,15 @@ function KI(e) {
 function nm(e) {
   if (e && QS(e, Uu))
     throw new Error(`Memo exceeds maximum length of ${Uu} bytes`);
-  return { type: it.MemoString, content: e };
+  return { type: st.MemoString, content: e };
 }
 function YI(e) {
-  const t = [], n = yc(e.content), r = dC(zt(n), Uu * 2);
+  const t = [], n = yc(e.content), r = dC(Vt(n), Uu * 2);
   return t.push(bn(r)), zn(t);
 }
 function qS(e) {
   let t = Wp(e.readBytes(Uu));
-  return t = t.replace(/\u0000*$/, ""), { type: it.MemoString, content: t };
+  return t = t.replace(/\u0000*$/, ""), { type: st.MemoString, content: t };
 }
 function KS(e) {
   const t = [];
@@ -10235,7 +10235,7 @@ function KS(e) {
 }
 function Uh(e) {
   return {
-    type: it.AssetInfo,
+    type: st.AssetInfo,
     address: ac(e),
     contractName: lo(e),
     assetName: lo(e)
@@ -10243,7 +10243,7 @@ function Uh(e) {
 }
 function i0(e, t) {
   return {
-    type: it.LengthPrefixedList,
+    type: st.LengthPrefixedList,
     lengthPrefixBytes: t || 4,
     values: e
   };
@@ -10252,32 +10252,32 @@ function a0(e) {
   const t = e.values, n = [];
   n.push(bn(ll(t.length, e.lengthPrefixBytes)));
   for (const r of t)
-    n.push(ls(r));
+    n.push(us(r));
   return zn(n);
 }
 function YS(e, t, n) {
-  const r = wd(zt(e.readBytes(4))), s = [];
+  const r = wd(Vt(e.readBytes(4))), s = [];
   for (let o = 0; o < r; o++)
     switch (t) {
-      case it.Address:
+      case st.Address:
         s.push(ac(e));
         break;
-      case it.LengthPrefixedString:
+      case st.LengthPrefixedString:
         s.push(lo(e));
         break;
-      case it.MemoString:
+      case st.MemoString:
         s.push(qS(e));
         break;
-      case it.AssetInfo:
+      case st.AssetInfo:
         s.push(Uh(e));
         break;
-      case it.PostCondition:
+      case st.PostCondition:
         s.push(WI(e));
         break;
-      case it.PublicKey:
+      case st.PublicKey:
         s.push(Ph(e));
         break;
-      case it.TransactionAuthField:
+      case st.TransactionAuthField:
         s.push(VI(e));
         break;
     }
@@ -10301,8 +10301,8 @@ function WI(e) {
     case Ar.STX:
       return r = e.readUInt8Enum(sc, (a) => {
         throw new Jr(`Could not read ${a} as FungibleConditionCode`);
-      }), o = BigInt(`0x${zt(e.readBytes(8))}`), {
-        type: it.PostCondition,
+      }), o = BigInt(`0x${Vt(e.readBytes(8))}`), {
+        type: st.PostCondition,
         conditionType: Ar.STX,
         principal: n,
         conditionCode: r,
@@ -10311,8 +10311,8 @@ function WI(e) {
     case Ar.Fungible:
       return s = Uh(e), r = e.readUInt8Enum(sc, (a) => {
         throw new Jr(`Could not read ${a} as FungibleConditionCode`);
-      }), o = BigInt(`0x${zt(e.readBytes(8))}`), {
-        type: it.PostCondition,
+      }), o = BigInt(`0x${Vt(e.readBytes(8))}`), {
+        type: st.PostCondition,
         conditionType: Ar.Fungible,
         principal: n,
         conditionCode: r,
@@ -10325,7 +10325,7 @@ function WI(e) {
       return r = e.readUInt8Enum(Bh, (a) => {
         throw new Jr(`Could not read ${a} as FungibleConditionCode`);
       }), {
-        type: it.PostCondition,
+        type: st.PostCondition,
         conditionType: Ar.NonFungible,
         principal: n,
         conditionCode: r,
@@ -10341,7 +10341,7 @@ function JI(e) {
   return new Uint8Array([e.type]);
 }
 function ZI(e) {
-  return e.type === Ee.OptionalNone ? new Uint8Array([e.type]) : Qo(e.type, Ln(e.value));
+  return e.type === $e.OptionalNone ? new Uint8Array([e.type]) : Qo(e.type, Ln(e.value));
 }
 function QI(e) {
   const t = new Uint8Array(4);
@@ -10397,32 +10397,32 @@ function cC(e) {
 }
 function Ln(e) {
   switch (e.type) {
-    case Ee.BoolTrue:
-    case Ee.BoolFalse:
+    case $e.BoolTrue:
+    case $e.BoolFalse:
       return JI(e);
-    case Ee.OptionalNone:
-    case Ee.OptionalSome:
+    case $e.OptionalNone:
+    case $e.OptionalSome:
       return ZI(e);
-    case Ee.Buffer:
+    case $e.Buffer:
       return QI(e);
-    case Ee.UInt:
+    case $e.UInt:
       return tC(e);
-    case Ee.Int:
+    case $e.Int:
       return eC(e);
-    case Ee.PrincipalStandard:
+    case $e.PrincipalStandard:
       return nC(e);
-    case Ee.PrincipalContract:
+    case $e.PrincipalContract:
       return rC(e);
-    case Ee.ResponseOk:
-    case Ee.ResponseErr:
+    case $e.ResponseOk:
+    case $e.ResponseErr:
       return oC(e);
-    case Ee.List:
+    case $e.List:
       return sC(e);
-    case Ee.Tuple:
+    case $e.Tuple:
       return iC(e);
-    case Ee.StringASCII:
+    case $e.StringASCII:
       return aC(e);
-    case Ee.StringUTF8:
+    case $e.StringUTF8:
       return cC(e);
     default:
       throw new Hi("Unable to serialize. Invalid Clarity Value.");
@@ -10458,11 +10458,11 @@ class Dc {
     return p6(this.readBytes(2), 0);
   }
   readBigUIntLE(t) {
-    const n = this.readBytes(t).slice().reverse(), r = zt(n);
+    const n = this.readBytes(t).slice().reverse(), r = Vt(n);
     return BigInt(`0x${r}`);
   }
   readBigUIntBE(t) {
-    const n = this.readBytes(t), r = zt(n);
+    const n = this.readBytes(t), r = Vt(n);
     return BigInt(`0x${r}`);
   }
   get readOffset() {
@@ -10487,40 +10487,40 @@ function uo(e) {
     const r = e.slice(0, 2).toLowerCase() === "0x";
     t = new Dc(bn(r ? e.slice(2) : e));
   } else e instanceof Uint8Array ? t = new Dc(e) : t = e;
-  switch (t.readUInt8Enum(Ee, (r) => {
+  switch (t.readUInt8Enum($e, (r) => {
     throw new Jr(`Cannot recognize Clarity Type: ${r}`);
   })) {
-    case Ee.Int:
+    case $e.Int:
       return EI(t.readBytes(16));
-    case Ee.UInt:
+    case $e.UInt:
       return Fn(t.readBytes(16));
-    case Ee.Buffer:
+    case $e.Buffer:
       const r = t.readUInt32BE();
       return kd(t.readBytes(r));
-    case Ee.BoolTrue:
+    case $e.BoolTrue:
       return US();
-    case Ee.BoolFalse:
+    case $e.BoolFalse:
       return DS();
-    case Ee.PrincipalStandard:
+    case $e.PrincipalStandard:
       const s = ac(t);
       return xI(s);
-    case Ee.PrincipalContract:
+    case $e.PrincipalContract:
       const o = ac(t), i = lo(t);
       return OS(o, i);
-    case Ee.ResponseOk:
+    case $e.ResponseOk:
       return II(uo(t));
-    case Ee.ResponseErr:
+    case $e.ResponseErr:
       return $I(uo(t));
-    case Ee.OptionalNone:
+    case $e.OptionalNone:
       return FS();
-    case Ee.OptionalSome:
+    case $e.OptionalSome:
       return jS(uo(t));
-    case Ee.List:
+    case $e.List:
       const a = t.readUInt32BE(), u = [];
       for (let S = 0; S < a; S++)
         u.push(uo(t));
       return r0(u);
-    case Ee.Tuple:
+    case $e.Tuple:
       const d = t.readUInt32BE(), f = {};
       for (let S = 0; S < d; S++) {
         const L = lo(t).content;
@@ -10528,11 +10528,11 @@ function uo(e) {
           throw new Jr('"content" is undefined');
         f[L] = uo(t);
       }
-      return dr(f);
-    case Ee.StringASCII:
+      return fr(f);
+    case $e.StringASCII:
       const l = t.readUInt32BE(), g = l6(t.readBytes(l));
-      return Gt(g);
-    case Ee.StringUTF8:
+      return qt(g);
+    case $e.StringUTF8:
       const w = t.readUInt32BE(), k = Wp(t.readBytes(w));
       return CI(k);
     default:
@@ -10543,9 +10543,9 @@ const uC = (e) => e.length % 2 == 0 ? e : `0${e}`, dC = (e, t) => e.padEnd(t, "0
 function Dh(e) {
   return m1(e);
 }
-const Zc = (e) => D6(Sd(e)), c0 = (e) => zt(yI(e)), e2 = (e) => zt(Zc(e)), fC = (e) => {
+const Zc = (e) => D6(Sd(e)), c0 = (e) => Vt(yI(e)), e2 = (e) => Vt(Zc(e)), fC = (e) => {
   const t = Zc(e), n = ul(new Uint8Array([0]), new Uint8Array([t.length]), t), r = Zc(n);
-  return zt(r);
+  return Vt(r);
 }, hC = (e, t) => {
   if (e > 15 || t.length > 15)
     throw Error("P2SH multisig address can only contain up to 15 public keys");
@@ -10554,7 +10554,7 @@ const Zc = (e) => D6(Sd(e)), c0 = (e) => zt(yI(e)), e2 = (e) => zt(Zc(e)), fC = 
     n.push(o.length), n.push(o);
   }), n.push(80 + t.length), n.push(174);
   const r = zn(n), s = Zc(r);
-  return zt(s);
+  return Vt(s);
 }, pC = (e, t) => {
   if (e > 15 || t.length > 15)
     throw Error("P2WSH multisig address can only contain up to 15 public keys");
@@ -10565,14 +10565,14 @@ const Zc = (e) => D6(Sd(e)), c0 = (e) => zt(yI(e)), e2 = (e) => zt(Zc(e)), fC = 
   const r = zn(n), s = Sd(r), o = [];
   o.push(0), o.push(s.length), o.push(s);
   const i = zn(o), a = Zc(i);
-  return zt(a);
+  return Vt(a);
 };
 function gC(e) {
   return /^[a-zA-Z]([a-zA-Z0-9]|[-_!?+<>=/*])*$|^[-+=/*]$|^[<>]=?$/.test(e) && e.length < 128;
 }
 function t2(e) {
   const t = Ln(e);
-  return `0x${zt(t)}`;
+  return `0x${Vt(t)}`;
 }
 function yC(e) {
   return uo(e);
@@ -10586,8 +10586,8 @@ const pi = (e) => {
 };
 function l0() {
   return {
-    type: it.MessageSignature,
-    data: zt(new Uint8Array(bd))
+    type: st.MessageSignature,
+    data: Vt(new Uint8Array(bd))
   };
 }
 function n2(e, t, n, r) {
@@ -10595,8 +10595,8 @@ function n2(e, t, n, r) {
   return {
     hashMode: e,
     signer: s,
-    nonce: xr(n, !1),
-    fee: xr(r, !1),
+    nonce: kr(n, !1),
+    fee: kr(r, !1),
     keyEncoding: o,
     signature: l0()
   };
@@ -10641,7 +10641,7 @@ function bC(e) {
   return g6(r, e.signaturesRequired, 0), t.push(r), zn(t);
 }
 function SC(e, t) {
-  const n = zt(t.readBytes(20)), r = BigInt(`0x${zt(t.readBytes(8))}`), s = BigInt(`0x${zt(t.readBytes(8))}`), o = t.readUInt8Enum(En, (a) => {
+  const n = Vt(t.readBytes(20)), r = BigInt(`0x${Vt(t.readBytes(8))}`), s = BigInt(`0x${Vt(t.readBytes(8))}`), o = t.readUInt8Enum(En, (a) => {
     throw new Jr(`Could not parse ${a} as PubKeyEncoding`);
   });
   if (e === Zt.SerializeP2WPKH && o != En.Compressed)
@@ -10657,14 +10657,14 @@ function SC(e, t) {
   };
 }
 function xC(e, t) {
-  const n = zt(t.readBytes(20)), r = BigInt("0x" + zt(t.readBytes(8))), s = BigInt("0x" + zt(t.readBytes(8))), o = YS(t, it.TransactionAuthField).values;
+  const n = Vt(t.readBytes(20)), r = BigInt("0x" + Vt(t.readBytes(8))), s = BigInt("0x" + Vt(t.readBytes(8))), o = YS(t, st.TransactionAuthField).values;
   let i = !1, a = 0;
   for (const d of o)
     switch (d.contents.type) {
-      case it.PublicKey:
+      case st.PublicKey:
         mc(d.contents) || (i = !0);
         break;
-      case it.MessageSignature:
+      case st.MessageSignature:
         if (d.pubKeyEncoding === En.Uncompressed && (i = !0), a += 1, a === 65536)
           throw new Ri("Failed to parse multisig spending condition: too many signatures");
         break;
@@ -10691,7 +10691,7 @@ function cf(e) {
   return t === Zt.SerializeP2PKH || t === Zt.SerializeP2WPKH ? SC(t, e) : xC(t, e);
 }
 function r2(e, t, n, r) {
-  const o = e + zt(new Uint8Array([t])) + zt(bi(n, !1, 8)) + zt(bi(r, !1, 8));
+  const o = e + Vt(new Uint8Array([t])) + Vt(bi(n, !1, 8)) + Vt(bi(r, !1, 8));
   if (bn(o).byteLength !== 49)
     throw Error("Invalid signature hash length");
   return c0(bn(o));
@@ -10734,10 +10734,10 @@ function EC(e, t, n) {
   let s = t, o = !1, i = 0;
   for (const u of e.fields)
     switch (u.contents.type) {
-      case it.PublicKey:
+      case st.PublicKey:
         mc(u.contents) || (o = !0), r.push(u.contents);
         break;
-      case it.MessageSignature:
+      case st.MessageSignature:
         u.pubKeyEncoding === En.Uncompressed && (o = !0);
         const { pubKey: d, nextSigHash: f } = s2(s, n, e.fee, e.nonce, u.pubKeyEncoding, u.contents);
         if (om(e.hashMode) && (s = f), r.push(d), i += 1, i === 65536)
@@ -10793,13 +10793,13 @@ function IC(e, t) {
     case Un.Standard:
       const n = {
         ...e.spendingCondition,
-        fee: xr(t, !1)
+        fee: kr(t, !1)
       };
       return { ...e, spendingCondition: n };
     case Un.Sponsored:
       const r = {
         ...e.sponsorSpendingCondition,
-        fee: xr(t, !1)
+        fee: kr(t, !1)
       };
       return { ...e, sponsorSpendingCondition: r };
   }
@@ -10807,7 +10807,7 @@ function IC(e, t) {
 function CC(e, t) {
   const n = {
     ...e.spendingCondition,
-    nonce: xr(t, !1)
+    nonce: kr(t, !1)
   };
   return {
     ...e,
@@ -10817,7 +10817,7 @@ function CC(e, t) {
 function LC(e, t) {
   const n = {
     ...e.sponsorSpendingCondition,
-    nonce: xr(t, !1)
+    nonce: kr(t, !1)
   };
   return {
     ...e,
@@ -10827,8 +10827,8 @@ function LC(e, t) {
 function TC(e, t) {
   const n = {
     ...t,
-    nonce: xr(t.nonce, !1),
-    fee: xr(t.fee, !1)
+    nonce: kr(t.nonce, !1),
+    fee: kr(t.fee, !1)
   };
   return {
     ...e,
@@ -10863,33 +10863,33 @@ function BC(e) {
 }
 function _C(e, t, n) {
   return typeof e == "string" && (e = wI(e)), {
-    type: it.PostCondition,
+    type: st.PostCondition,
     conditionType: Ar.STX,
     principal: e,
     conditionCode: t,
-    amount: xr(n, !1)
+    amount: kr(n, !1)
   };
 }
 class MC {
   constructor(t, n, r, s, o, i, a) {
     if (this.version = t, this.auth = n, "amount" in r ? this.payload = {
       ...r,
-      amount: xr(r.amount, !1)
+      amount: kr(r.amount, !1)
     } : this.payload = r, this.chainId = a ?? b6, this.postConditionMode = o ?? Si.Deny, this.postConditions = s ?? i0([]), i)
       this.anchorMode = A6(i);
     else
       switch (r.payloadType) {
-        case jt.Coinbase:
-        case jt.CoinbaseToAltRecipient:
-        case jt.NakamotoCoinbase:
-        case jt.PoisonMicroblock:
-        case jt.TenureChange:
+        case Rt.Coinbase:
+        case Rt.CoinbaseToAltRecipient:
+        case Rt.NakamotoCoinbase:
+        case Rt.PoisonMicroblock:
+        case Rt.TenureChange:
           this.anchorMode = Or.OnChainOnly;
           break;
-        case jt.ContractCall:
-        case jt.SmartContract:
-        case jt.VersionedSmartContract:
-        case jt.TokenTransfer:
+        case Rt.ContractCall:
+        case Rt.SmartContract:
+        case Rt.VersionedSmartContract:
+        case Rt.TokenTransfer:
           this.anchorMode = Or.Any;
           break;
       }
@@ -10975,7 +10975,7 @@ function oi(e) {
     throw new Error(`Could not parse ${d} as AnchorMode`);
   }), i = t.readUInt8Enum(Si, (d) => {
     throw new Error(`Could not parse ${d} as PostConditionMode`);
-  }), a = YS(t, it.PostCondition), u = zI(t);
+  }), a = YS(t, st.PostCondition), u = zI(t);
   return new MC(n, s, u, a, i, o, r);
 }
 function PC(e, t, n) {
@@ -10986,7 +10986,7 @@ function cm(e) {
   return Sd(Ln(e));
 }
 function DC(e) {
-  return !(e.type !== Ee.Tuple || !["name", "version", "chain-id"].every((t) => t in e.data) || !["name", "version"].every((t) => e.data[t].type === Ee.StringASCII) || e.data["chain-id"].type !== Ee.UInt);
+  return !(e.type !== $e.Tuple || !["name", "version", "chain-id"].every((t) => t in e.data) || !["name", "version"].every((t) => e.data[t].type === $e.StringASCII) || e.data["chain-id"].type !== $e.UInt);
 }
 function FC({ message: e, domain: t }) {
   const n = cm(e);
@@ -11023,7 +11023,7 @@ const c2 = (e) => {
     }
     return window;
   }
-}, hs = (e, t) => {
+}, ps = (e, t) => {
   if (!(!e || !t))
     return t.split(".").reduce((n, r) => n == null ? void 0 : n[r], e);
 }, VC = (e, t) => e.id === t.id || !!(e.name && t.name && e.name.toLowerCase() === t.name.toLowerCase()), l2 = (e) => {
@@ -11052,19 +11052,19 @@ const c2 = (e) => {
     }
   );
   for (const n of t) {
-    const r = hs(e, n.id);
+    const r = ps(e, n.id);
     if (typeof (r == null ? void 0 : r.request) == "function")
       return r;
   }
   for (const n of RC) {
-    const r = hs(e, n) ?? (e === window ? void 0 : hs(window, n));
+    const r = ps(e, n) ?? (e === window ? void 0 : ps(window, n));
     if (typeof (r == null ? void 0 : r.request) == "function")
       return r;
   }
 }, XC = (e) => {
   if (typeof window > "u" || !e)
     return;
-  const t = ga(), n = hs(t, e) ?? (t === window ? void 0 : hs(window, e)) ?? ld(e);
+  const t = ga(), n = ps(t, e) ?? (t === window ? void 0 : ps(window, e)) ?? ld(e);
   if (n)
     return n;
   if (Ad(e) || u2(e))
@@ -11221,7 +11221,7 @@ const Ed = (e) => e.startsWith("0x") || e.startsWith("0X") ? e.slice(2) : e, Kr 
     return;
   const e = ga();
   for (const t of ["XverseProviders.StacksProvider", "xverseProviders.StacksProvider"]) {
-    const n = hs(e, t) ?? (e === window ? void 0 : hs(window, t));
+    const n = ps(e, t) ?? (e === window ? void 0 : ps(window, t));
     if (n)
       return n;
   }
@@ -11233,13 +11233,13 @@ const Ed = (e) => e.startsWith("0x") || e.startsWith("0X") ? e.slice(2) : e, Kr 
     return e;
   const t = ga();
   for (const n of ["StacksProvider", "BlockstackProvider"]) {
-    const r = hs(t, n) ?? (t === window ? void 0 : hs(window, n));
+    const r = ps(t, n) ?? (t === window ? void 0 : ps(window, n));
     if (typeof (r == null ? void 0 : r.transactionRequest) == "function")
       return r;
   }
 }, Xa = (e) => {
   var r, s;
-  const t = gs();
+  const t = ys();
   if (Ad(t) || u2(t))
     return !0;
   if (typeof window > "u")
@@ -11510,7 +11510,7 @@ const cL = (e, t) => {
     const u = nL(t);
     console.info("[wallet:contract-call]", {
       stage: "XVERSE_SIGNING_REQUEST",
-      providerId: gs(),
+      providerId: ys(),
       contract: u.contract,
       functionName: u.functionName,
       functionArgCount: u.functionArgs.length,
@@ -11535,7 +11535,7 @@ const cL = (e, t) => {
           new Error(
             `Xverse did not answer the ${r} request within ${Math.round(
               fm / 1e3
-            )}s (provider=${gs() ?? "unknown"}, expected=${t.stxAddress ?? "none"}, active=${s ?? "unknown"}, call=${t.contractAddress}.${t.contractName}::${t.functionName}). If Xverse showed an error toast, note its exact text; if you approved a transaction, it may still broadcast.`
+            )}s (provider=${ys() ?? "unknown"}, expected=${t.stxAddress ?? "none"}, active=${s ?? "unknown"}, call=${t.contractAddress}.${t.contractName}::${t.functionName}). If Xverse showed an error toast, note its exact text; if you approved a transaction, it may still broadcast.`
           ),
           { code: "XVERSE_SIGNING_TIMEOUT", stage: r }
         )
@@ -11583,11 +11583,11 @@ const cL = (e, t) => {
     t.stxAddress
   );
   return jc(s);
-}, dL = () => gs(), h0 = () => {
+}, dL = () => ys(), h0 = () => {
   var r, s;
   if (typeof window > "u")
     return;
-  const e = gs(), t = e ? XC(e) : void 0;
+  const e = ys(), t = e ? XC(e) : void 0;
   if (t)
     return t;
   const n = ga() ?? window;
@@ -11628,7 +11628,7 @@ const cL = (e, t) => {
     if (s)
       return console.info("[wallet:stx-transfer]", {
         stage: "PROVIDER_ROUTE",
-        providerId: gs(),
+        providerId: ys(),
         route: "legacy-transaction-request"
       }), jl(r, s);
   }
@@ -11642,7 +11642,7 @@ const cL = (e, t) => {
       if (a) {
         console.info("[wallet:stx-transfer]", {
           stage: "PROVIDER_ROUTE_RECOVERY",
-          providerId: gs(),
+          providerId: ys(),
           route: "legacy-transaction-request"
         }), jl(r, a);
         return;
@@ -11942,14 +11942,14 @@ class TL extends CL {
   }
 }
 const NL = /* @__PURE__ */ AL(() => new TL()), g0 = NL, BL = "xtrata.xyz/radio/listening-wallet", _L = "Link a temporary listening wallet for pay-per-play; no spending permission", jn = (e) => typeof e == "string" && /^SP[0-9A-HJKMNP-TV-Z]{20,41}$/.test(e) && pi(e), ML = (e) => ({
-  domain: dr({ name: Gt(BL), version: Gt("1"), "chain-id": Fn(1) }),
-  message: dr({
-    purpose: Gt(_L),
-    main: Gt(e.main),
-    listening: Gt(e.listening),
+  domain: fr({ name: qt(BL), version: qt("1"), "chain-id": Fn(1) }),
+  message: fr({
+    purpose: qt(_L),
+    main: qt(e.main),
+    listening: qt(e.listening),
     issued: Fn(e.issued)
   })
-}), Sm = 1000000n, ds = 1000000n, zu = 50n, Tn = 3000n, fo = 300n, Ic = 3000n, PL = 50000n, HL = 300n, OL = 200n, Id = 15000n, Gn = (e) => e + zu;
+}), Sm = 1000000n, fs = 1000000n, zu = 50n, Tn = 3000n, fo = 300n, Ic = 3000n, PL = 50000n, HL = 300n, OL = 200n, Id = 15000n, Gn = (e) => e + zu;
 function ao(e) {
   const t = e < 0n ? "-" : "", n = e < 0n ? -e : e;
   return `${t}${n / Sm}.${(n % Sm).toString().padStart(6, "0")}`;
@@ -11958,11 +11958,11 @@ function df(e, t = fo) {
   return e <= Tn ? 0 : Number((e - Tn) / Gn(t));
 }
 function ff(e, t = 0n) {
-  const n = ds - e - t;
+  const n = fs - e - t;
   return n > 0n ? n : 0n;
 }
 function UL(e, t = fo) {
-  return e > ds ? "over" : e < Tn + Gn(t) ? "empty" : e < PL ? "low" : "ok";
+  return e > fs ? "over" : e < Tn + Gn(t) ? "empty" : e < PL ? "low" : "ok";
 }
 const m2 = 10000n, y0 = 1000000n, Vu = 3000n, DL = (e, t) => `${e}#gift=${t}`, FL = 100, Cc = (e, t = fo) => e <= Tn ? 0 : Number((e - Tn) / Gn(t)), xm = (e) => typeof e == "string" && /^[A-Za-z0-9_-]{22}$/.test(e), m0 = "xtrata.xyz/radio/gifts", zc = 40, jL = "Create an Xtrata radio gift player", yu = (e) => typeof e == "string" && /^[0-9a-f]{16}$/.test(e), RL = /^[^\u0000-\u001f\u007f<>]+$/u;
 function km(e, t, n) {
@@ -11990,28 +11990,28 @@ const w2 = (e) => {
   const t = [...new Set(e.explicit ?? [])].sort((n, r) => n - r);
   return p0(g0(new TextEncoder().encode(JSON.stringify({ title: e.title, subtitle: e.subtitle ?? "", tracks: e.tracks, cover: e.cover ?? null, ...t.length ? { explicit: t } : {} }))));
 }, zL = (e) => ({
-  domain: dr({ name: Gt(m0), version: Gt("1"), "chain-id": Fn(1) }),
-  message: dr({
-    purpose: Gt(jL),
-    admin: Gt(e.admin),
-    player: Gt(e.hash),
+  domain: fr({ name: qt(m0), version: qt("1"), "chain-id": Fn(1) }),
+  message: fr({
+    purpose: qt(jL),
+    admin: qt(e.admin),
+    player: qt(e.hash),
     issued: Fn(e.issued)
   })
 }), Ur = (e) => e.tracks.filter((t) => !t.hidden), VL = (e) => e.tracks.find((t) => t.hidden) ?? null, hf = [300, 500, 1e3], b2 = "xtrata.xyz/music/release", XL = "Release music on Xtrata Music; no spending permission", GL = (e) => ({
-  domain: dr({ name: Gt(b2), version: Gt("1"), "chain-id": Fn(1) }),
-  message: dr({ purpose: Gt(XL), artist: Gt(e.artist), release: Gt(e.hash), issued: Fn(e.issued) })
+  domain: fr({ name: qt(b2), version: qt("1"), "chain-id": Fn(1) }),
+  message: fr({ purpose: qt(XL), artist: qt(e.artist), release: qt(e.hash), issued: Fn(e.issued) })
 }), qL = "Set the price of my release on Xtrata Music; no spending permission", S2 = 100000n, x2 = 1000000000n, KL = (e) => e === 0n || e >= S2 && e <= x2, YL = (e) => ({
-  domain: dr({ name: Gt(b2), version: Gt("1"), "chain-id": Fn(1) }),
-  message: dr({ purpose: Gt(qL), artist: Gt(e.artist), release: Gt(e.release), price: Fn(BigInt(e.price)), issued: Fn(e.issued) })
+  domain: fr({ name: qt(b2), version: qt("1"), "chain-id": Fn(1) }),
+  message: fr({ purpose: qt(qL), artist: qt(e.artist), release: qt(e.release), price: Fn(BigInt(e.price)), issued: Fn(e.issued) })
 }), mu = (e, t) => [
   ...e.legs.map((n) => ({ to: n.to, ustx: BigInt(n.amount), memo: t })),
   ...e.playsTo && e.plays && e.plays !== "0" && e.playsMemo ? [{ to: e.playsTo, ustx: BigInt(e.plays), memo: e.playsMemo }] : []
 ];
 function WL(e, t) {
-  return [r0(mu(e, t).map((n) => dr({ to: n0(n.to), ustx: Fn(n.ustx), memo: kd(new TextEncoder().encode(n.memo)) })))];
+  return [r0(mu(e, t).map((n) => fr({ to: n0(n.to), ustx: Fn(n.ustx), memo: kd(new TextEncoder().encode(n.memo)) })))];
 }
 function JL(e) {
-  const t = (n, r, s) => dr({ to: n0(n), ustx: Fn(BigInt(r)), memo: kd(new TextEncoder().encode(s)) });
+  const t = (n, r, s) => fr({ to: n0(n), ustx: Fn(BigInt(r)), memo: kd(new TextEncoder().encode(s)) });
   return [r0([t(e.artist, e.artistAmount, e.memo), t(e.playsTo, e.plays, e.playsMemo)])];
 }
 const Xr = (e) => {
@@ -12147,7 +12147,7 @@ async function gT(e, t, n = 4) {
     return { ok: !1 };
   }
 }
-const is = 50, yT = 6, mT = 20, Em = (e, t) => e.blockHeight - t.blockHeight || e.txIndex - t.txIndex;
+const as = 50, yT = 6, mT = 20, Em = (e, t) => e.blockHeight - t.blockHeight || e.txIndex - t.txIndex;
 function $m(e, t) {
   const n = e;
   if (!n || typeof n.total != "number" || !Number.isSafeInteger(n.total) || n.total < 0 || !Array.isArray(n.results)) return null;
@@ -12169,22 +12169,22 @@ async function wT(e, t, n) {
   try {
     const r = /* @__PURE__ */ new Map(), s = /* @__PURE__ */ new Set(), o = (u) => {
       s.add(`${u.txId}:${u.txIndex}:${u.transferType ?? ""}`), r.set(`${u.txId}:${u.txIndex}:${u.sender}:${u.amount}`, u);
-    }, i = Xu(await t(`/extended/v1/address/${e}/stx_inbound?limit=${is}&offset=0`));
-    if (!i || i.total > yT * is) return { ok: !1 };
+    }, i = Xu(await t(`/extended/v1/address/${e}/stx_inbound?limit=${as}&offset=0`));
+    if (!i || i.total > yT * as) return { ok: !1 };
     i.transfers.forEach(o);
-    for (let u = is; u < i.total; u += is) {
-      const d = Xu(await t(`/extended/v1/address/${e}/stx_inbound?limit=${is}&offset=${u}`));
+    for (let u = as; u < i.total; u += as) {
+      const d = Xu(await t(`/extended/v1/address/${e}/stx_inbound?limit=${as}&offset=${u}`));
       if (!d || !d.transfers.length) return { ok: !1 };
       d.transfers.forEach(o);
     }
     if (s.size !== i.total) return { ok: !1 };
     const a = /* @__PURE__ */ new Map();
     if (n) {
-      const u = (l) => `/extended/v1/address/${e}/transactions?limit=${is}&offset=${l}`, d = $m(await t(u(0)), e);
-      if (!d || d.total > mT * is) return { ok: !1 };
+      const u = (l) => `/extended/v1/address/${e}/transactions?limit=${as}&offset=${l}`, d = $m(await t(u(0)), e);
+      if (!d || d.total > mT * as) return { ok: !1 };
       const f = new Set(d.rows);
       for (const l of d.sent) a.set(l.txId, l);
-      for (let l = is; l < d.total; l += is) {
+      for (let l = as; l < d.total; l += as) {
         const g = $m(await t(u(l)), e);
         if (!g || !g.rows.length) return { ok: !1 };
         for (const w of g.rows) f.add(w);
@@ -12252,14 +12252,14 @@ const La = 1500n, gf = 3000n, yf = 6000n, wu = [100, 250, 500], xT = (e, t) => B
   return (t == null ? void 0 : t.feeRejected) === !0 || /\(400\)/.test((t == null ? void 0 : t.message) ?? "");
 }, vT = 3e3, qu = "Your album keeps playing. Likes need a little STX in your main listener wallet, which is empty right now: top it up and your likes carry on.", mf = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (e) => e.toString(16).padStart(2, "0")).join("");
 function AT(e) {
-  let t = null, n = -1 / 0, r, s = null, o = null, i, a = -1 / 0, u = null, d = null, f = !1, l = !1, g = !1, w = null, k = !1, S = "", L = "", O = 0, D, A = null, E, N = [], X, re = -1 / 0;
-  const j = /* @__PURE__ */ new Set();
-  let M = null, b = !1, _ = 0, W = null, z = null, q = !1, J = null, ye = !1, Pe = null, Ue = !1, $ = !1, P = !1, ce = !1, $e = !1, Te = 0, Qe = null, Vt = Promise.resolve();
-  const nt = () => BigInt((t == null ? void 0 : t.limits.playFee) ?? fo.toString()), ke = (x) => !!o && !(o.features ?? []).includes(x), ne = (x, T) => `xtrata.ppp.v1.${x}:${T}`, he = "xtrata.ppp.v1.as-main", te = () => {
+  let t = null, n = -1 / 0, r, s = null, o = null, i, a = -1 / 0, u = null, d = null, f = !1, l = !1, g = !1, w = null, k = !1, S = "", L = "", U = 0, D, A = null, E, N = [], X, re = -1 / 0;
+  const R = /* @__PURE__ */ new Set();
+  let M = null, b = !1, _ = 0, W = null, z = null, q = !1, J = null, ye = !1, Pe = null, Ue = !1, $ = !1, P = !1, ce = !1, Ie = !1, Ne = 0, et = null, Xt = Promise.resolve();
+  const tt = () => BigInt((t == null ? void 0 : t.limits.playFee) ?? fo.toString()), ke = (x) => !!o && !(o.features ?? []).includes(x), ne = (x, T) => `xtrata.ppp.v1.${x}:${T}`, fe = "xtrata.ppp.v1.as-main", te = () => {
     if (e.main()) return;
-    const x = e.store.get(he);
+    const x = e.store.get(fe);
     return x && jn(x) ? x : void 0;
-  }, v = () => e.main() ?? te(), R = (x = o == null ? void 0 : o.address) => {
+  }, v = () => e.main() ?? te(), F = (x = o == null ? void 0 : o.address) => {
     if (!x) return [];
     try {
       const T = JSON.parse(e.store.get(ne("entries", x)) || "[]");
@@ -12268,11 +12268,11 @@ function AT(e) {
       return [];
     }
   }, se = (x) => {
-    const T = [x, ...R(x.address).filter((y) => !(y.txid === x.txid && y.kind === x.kind))].slice(0, 200);
+    const T = [x, ...F(x.address).filter((y) => !(y.txid === x.txid && y.kind === x.kind))].slice(0, 200);
     e.store.set(ne("entries", x.address), JSON.stringify(T));
   }, xe = (x = o == null ? void 0 : o.address) => !!x && e.store.get(ne("on", x)) !== "0", be = (x) => {
     o != null && o.address && e.store.set(ne("on", o.address), x ? "1" : "0");
-  }, H = () => R().filter((x) => Ta.includes(x.status)), ie = () => _e() ? [...H(), ...R(De()).filter((x) => Ta.includes(x.status))] : H(), ue = () => V(o == null ? void 0 : o.address), V = (x) => {
+  }, H = () => F().filter((x) => Ta.includes(x.status)), ie = () => ht() ? [...H(), ...F(Fe()).filter((x) => Ta.includes(x.status))] : H(), ue = () => V(o == null ? void 0 : o.address), V = (x) => {
     if (!x) return null;
     try {
       return JSON.parse(e.store.get(ne("deposit", x)) || "null");
@@ -12282,39 +12282,39 @@ function AT(e) {
   }, oe = (x, T = o == null ? void 0 : o.address) => {
     T && e.store.set(ne("deposit", T), JSON.stringify(x));
   };
-  let fe = null;
-  const rt = (x = Gu) => {
+  let he = null;
+  const nt = (x = Gu) => {
     const T = e.now();
-    fe = { since: fe && T < fe.until ? fe.since : T, until: Math.max((fe == null ? void 0 : fe.until) ?? 0, T + x) };
-  }, at = () => !!fe && e.now() < fe.until && (i === void 0 || i < Tn + Gn(nt())), Ae = () => !!ue() || at(), De = () => ke("rootLike") ? o == null ? void 0 : o.address : (o == null ? void 0 : o.root) ?? (o == null ? void 0 : o.address), _e = () => !!(o != null && o.address) && De() !== o.address, Fe = () => _e() ? u && u.for === De() ? u.value : void 0 : i, et = () => ke("likeFee") ? OL : HL, tt = (x) => x !== void 0 && x < Tn + et(), qt = () => H().filter((x) => e.now() - x.created > kT && j.has(x.txid)), Ge = () => (t == null ? void 0 : t.passkeyOnly) === !0 && (!v() || r === v() && !t.allowed), B = () => Ge() && !(o != null && o.linked), U = () => {
+    he = { since: he && T < he.until ? he.since : T, until: Math.max((he == null ? void 0 : he.until) ?? 0, T + x) };
+  }, it = () => !!he && e.now() < he.until && (i === void 0 || i < Tn + Gn(tt())), Ae = () => !!ue() || it(), Fe = () => ke("rootLike") ? o == null ? void 0 : o.address : (o == null ? void 0 : o.root) ?? (o == null ? void 0 : o.address), ht = () => !!(o != null && o.address) && Fe() !== o.address, Ee = () => ht() ? u && u.for === Fe() ? u.value : void 0 : i, Ye = () => ke("likeFee") ? OL : HL, He = (x) => x !== void 0 && x < Tn + Ye(), Tt = () => H().filter((x) => e.now() - x.created > kT && R.has(x.txid)), We = () => (t == null ? void 0 : t.passkeyOnly) === !0 && (!v() || r === v() && !t.allowed), B = () => We() && !(o != null && o.linked), O = () => {
     const x = v();
     return !B() && !!x && !!(o != null && o.linked) && o.linked !== x;
   }, ae = (x) => ne("return-to", x), de = (x = o == null ? void 0 : o.address) => {
     if (!x) return;
     const T = e.store.get(ae(x));
     return T && jn(T) && T !== x ? T : void 0;
-  }, Ie = (x = o == null ? void 0 : o.address) => M && M.for === x ? M.res : null;
-  function ct() {
+  }, Ce = (x = o == null ? void 0 : o.address) => M && M.for === x ? M.res : null;
+  function at() {
     if (!(o != null && o.address)) return;
     if (o.linked) return { to: o.linked, kind: "linked" };
     const x = de();
     if (x) return { to: x, kind: "chosen" };
-    const T = Ie();
+    const T = Ce();
     if (T != null && T.ok && T.funder) return { to: T.funder, kind: "funder" };
   }
-  const Be = (x) => ne("gift", x);
+  const _e = (x) => ne("gift", x);
   function pe() {
     const x = o == null ? void 0 : o.address;
     if (!x) return null;
     if ((J == null ? void 0 : J.for) === x) return J.info;
     try {
-      const T = JSON.parse(e.store.get(Be(x)) || "null");
+      const T = JSON.parse(e.store.get(_e(x)) || "null");
       return T && typeof T.returnTo == "string" && typeof T.treasury == "string" ? T : null;
     } catch {
       return null;
     }
   }
-  const ze = () => (o == null ? void 0 : o.state) === "unlocked" ? o.root ?? o.address : ((o == null ? void 0 : o.slot) ?? 0) === 0 ? o == null ? void 0 : o.address : void 0;
+  const Ve = () => (o == null ? void 0 : o.state) === "unlocked" ? o.root ?? o.address : ((o == null ? void 0 : o.slot) ?? 0) === 0 ? o == null ? void 0 : o.address : void 0;
   let je = null, It = null, on = !1;
   const dn = (x) => ne("award-claim", x), I = (x) => ne("award-send", x), Q = (x) => {
     try {
@@ -12339,10 +12339,10 @@ function AT(e) {
     }
   };
   async function ve(x = !1) {
-    var Ne;
-    const T = ze();
+    var Be;
+    const T = Ve();
     if (!T || !e.awardStatus || on) return;
-    const y = (je == null ? void 0 : je.for) === T ? je : null, C = y == null ? void 0 : y.view.state, G = C === "not-a-player" && ((Ne = pe()) == null ? void 0 : Ne.drop) === "players", K = y ? G ? 2e4 : C === "off" || C === "not-a-player" ? 30 * 6e4 : ee(T) || Q(T) ? 2e4 : C === "claimed" ? 10 * 6e4 : 6e4 : 0;
+    const y = (je == null ? void 0 : je.for) === T ? je : null, C = y == null ? void 0 : y.view.state, G = C === "not-a-player" && ((Be = pe()) == null ? void 0 : Be.drop) === "players", K = y ? G ? 2e4 : C === "off" || C === "not-a-player" ? 30 * 6e4 : ee(T) || Q(T) ? 2e4 : C === "claimed" ? 10 * 6e4 : 6e4 : 0;
     if (!(y && !x && e.now() - y.at < K)) {
       on = !0;
       try {
@@ -12360,15 +12360,15 @@ function AT(e) {
       }
     }
   }
-  function We() {
-    const x = ze();
+  function Je() {
+    const x = Ve();
     if (!x || (je == null ? void 0 : je.for) !== x) return null;
     const T = je.view;
     if (T.state === "off" || T.state === "not-a-player") return null;
     const y = T.state === "claimed" ? null : ee(x), C = T.state === "claimed" && T.holds !== !1 ? Q(x) : null;
     return { ...T, ...(It == null ? void 0 : It.for) === x ? { name: It.name } : {}, ...y ? { claimTx: y.txid } : {}, ...C ? { sendTx: C.txid } : {} };
   }
-  async function Ve() {
+  async function Xe() {
     var G;
     const x = o == null ? void 0 : o.address;
     if (!x || !e.giftInfo || !((G = t == null ? void 0 : t.gifts) != null && G.enabled) || ye) return;
@@ -12378,30 +12378,30 @@ function AT(e) {
     const C = pe();
     try {
       const K = await e.giftInfo(x);
-      J = { for: x, info: K, ok: !0, at: e.now() }, e.store.set(Be(x), JSON.stringify(K));
+      J = { for: x, info: K, ok: !0, at: e.now() }, e.store.set(_e(x), JSON.stringify(K));
     } catch {
       J = { for: x, info: C, ok: !1, at: e.now() };
     } finally {
       ye = !1;
     }
   }
-  const Me = (x) => x.reduce((T, y) => Ta.includes(y.status) ? T + BigInt(y.amount || "0") + BigInt(y.fee || "0") : T, 0n), Tt = () => Me(R());
-  function lt() {
+  const Me = (x) => x.reduce((T, y) => Ta.includes(y.status) ? T + BigInt(y.amount || "0") + BigInt(y.fee || "0") : T, 0n), Nt = () => Me(F());
+  function ct() {
     if (i === void 0) return 0;
-    if (At()) {
-      const T = Fe() - Me(R(De())) - BigInt(wn.length) * Gn(nt());
-      return T > 0n ? df(T, nt()) : 0;
+    if (Et()) {
+      const T = Ee() - Me(F(Fe())) - BigInt(wn.length) * Gn(tt());
+      return T > 0n ? df(T, tt()) : 0;
     }
-    const x = i - Tt() - BigInt(wn.length) * Gn(nt());
-    return x > 0n ? df(x, nt()) : 0;
+    const x = i - Nt() - BigInt(wn.length) * Gn(tt());
+    return x > 0n ? df(x, tt()) : 0;
   }
-  function At() {
-    if (!_e() || ke("rootPlay") || i === void 0 || i >= Tn + Gn(nt())) return !1;
-    const x = Fe();
-    return x !== void 0 && x - Me(R(De())) >= Tn + Gn(nt());
-  }
-  const Xt = "OUT OF PLAYS — ADD MORE TO KEEP LISTENING", Dt = "EMPTY — ADD STX TO PLAY";
   function Et() {
+    if (!ht() || ke("rootPlay") || i === void 0 || i >= Tn + Gn(tt())) return !1;
+    const x = Ee();
+    return x !== void 0 && x - Me(F(Fe())) >= Tn + Gn(tt());
+  }
+  const Gt = "OUT OF PLAYS — ADD MORE TO KEEP LISTENING", Ft = "EMPTY — ADD STX TO PLAY";
+  function $t() {
     if (!(t != null && t.here)) return null;
     const x = (T, y) => ({ reason: T, text: y });
     switch (Br()) {
@@ -12424,16 +12424,16 @@ function AT(e) {
       case "over":
         return x("over", "OVER 1 STX — RETURN THE EXCESS");
       case "fund":
-        return Ae() ? x("arriving", "YOUR PLAYS ARE ARRIVING") : x("out", _e() ? Xt : Dt);
+        return Ae() ? x("arriving", "YOUR PLAYS ARE ARRIVING") : x("out", ht() ? Gt : Ft);
       case "ready":
-        return !xe() || !(o != null && o.session) || o.session.playsLeft < 1 || o.session.expires <= e.now() ? x("off", "SWITCH ON MUSIC SUPPORT TO LISTEN") : P ? lt() < 1 ? x("out", _e() ? Xt : Dt) : null : x("tab", "PLAYING IN ANOTHER TAB");
+        return !xe() || !(o != null && o.session) || o.session.playsLeft < 1 || o.session.expires <= e.now() ? x("off", "SWITCH ON MUSIC SUPPORT TO LISTEN") : P ? ct() < 1 ? x("out", ht() ? Gt : Ft) : null : x("tab", "PLAYING IN ANOTHER TAB");
       default:
         return null;
     }
   }
   const mn = () => {
     var x;
-    return !!(o != null && o.address) && _e() && !!((x = pe()) != null && x.player);
+    return !!(o != null && o.address) && ht() && !!((x = pe()) != null && x.player);
   };
   function qn() {
     return mn() ? { locked: !0, known: !0 } : null;
@@ -12442,10 +12442,10 @@ function AT(e) {
   async function Fr() {
     const x = o.address, T = pe(), { balance: y, nonce: C } = await e.chain.account(x), G = await e.history(x, !0);
     if (!G.ok) return null;
-    const K = de(), Ne = bT({ self: x, balance: y, inbound: G.inbound, outgoing: G.outgoing, gift: { sender: T.treasury, payer: T.returnTo }, ...K ? { chosen: K } : {} });
-    if (!Ne.ok) return null;
-    const me = Ne.parts.filter((yt) => yt.kind === "deposit"), Ze = K && me.length ? [...Ne.parts.filter((yt) => yt.kind !== "deposit"), { to: K, kind: "deposit", amount: me.reduce((yt, mt) => yt + mt.amount, 0n), newest: Math.max(...me.map((yt) => yt.newest)) }].sort((yt, mt) => yt.newest - mt.newest) : Ne.parts, ot = ST(Ze, Ic);
-    return { balance: y, nonce: C, parts: Ze, steps: ot.steps, tooSmall: ot.tooSmall.length };
+    const K = de(), Be = bT({ self: x, balance: y, inbound: G.inbound, outgoing: G.outgoing, gift: { sender: T.treasury, payer: T.returnTo }, ...K ? { chosen: K } : {} });
+    if (!Be.ok) return null;
+    const me = Be.parts.filter((yt) => yt.kind === "deposit"), Qe = K && me.length ? [...Be.parts.filter((yt) => yt.kind !== "deposit"), { to: K, kind: "deposit", amount: me.reduce((yt, mt) => yt + mt.amount, 0n), newest: Math.max(...me.map((yt) => yt.newest)) }].sort((yt, mt) => yt.newest - mt.newest) : Be.parts, rt = ST(Qe, Ic);
+    return { balance: y, nonce: C, parts: Qe, steps: rt.steps, tooSmall: rt.tooSmall.length };
   }
   const ya = () => Ue ? { state: "unavailable" } : !Pe || e.now() - Pe.at > hn || i !== void 0 && i !== Pe.balance ? { state: "none" } : Pe.plan;
   function Br() {
@@ -12456,7 +12456,7 @@ function AT(e) {
       if (!x) return "connect";
       if (!t.allowed) return "not-invited";
     }
-    return o ? o.state === "unsupported" ? "unsupported" : o.state === "none" ? "intro" : U() ? "wrong-wallet" : o.state === "known" ? "locked" : !B() && o.linked !== x ? "link" : i === void 0 ? "loading" : i > ds && !o.backedUp ? "over" : i < Tn + Gn(nt()) ? At() ? "ready" : "fund" : "ready" : "loading";
+    return o ? o.state === "unsupported" ? "unsupported" : o.state === "none" ? "intro" : O() ? "wrong-wallet" : o.state === "known" ? "locked" : !B() && o.linked !== x ? "link" : i === void 0 ? "loading" : i > fs && !o.backedUp ? "over" : i < Tn + Gn(tt()) ? Et() ? "ready" : "fund" : "ready" : "loading";
   }
   const ma = () => {
     var x, T, y, C, G;
@@ -12472,22 +12472,22 @@ function AT(e) {
       standIn: te(),
       listening: o == null ? void 0 : o.address,
       linked: o == null ? void 0 : o.linked,
-      award: We(),
+      award: Je(),
       unproven: !!(o != null && o.unproven),
       phrase: !!(o != null && o.hasBackup),
       backedUp: !!(o != null && o.backedUp),
       balance: i,
-      balanceState: i === void 0 ? void 0 : ((K) => K === "over" && (o != null && o.backedUp) ? "ok" : K)(UL(i, nt())),
+      balanceState: i === void 0 ? void 0 : ((K) => K === "over" && (o != null && o.backedUp) ? "ok" : K)(UL(i, tt())),
       // backed up: over 1 STX reads as a healthy balance
-      aboveTarget: i !== void 0 && i > ds && !!(o != null && o.backedUp),
-      playsLeft: i === void 0 ? 0 : df(i, nt()),
-      allowance: i === void 0 ? ds : ff(i, BigInt(((x = ue()) == null ? void 0 : x.amount) ?? "0")),
+      aboveTarget: i !== void 0 && i > fs && !!(o != null && o.backedUp),
+      playsLeft: i === void 0 ? 0 : df(i, tt()),
+      allowance: i === void 0 ? fs : ff(i, BigInt(((x = ue()) == null ? void 0 : x.amount) ?? "0")),
       session: (o == null ? void 0 : o.session) ?? null,
       payingOn: xe(),
-      entries: R(),
+      entries: F(),
       depositTxid: ((T = ue()) == null ? void 0 : T.txid) ?? D,
       depositPending: Ae(),
-      arrival: Ae() ? { since: ((y = ue()) == null ? void 0 : y.at) ?? (fe == null ? void 0 : fe.since) ?? e.now(), graceMs: Gu } : null,
+      arrival: Ae() ? { since: ((y = ue()) == null ? void 0 : y.at) ?? (he == null ? void 0 : he.since) ?? e.now(), graceMs: Gu } : null,
       walletOutdated: ke("like"),
       canAnother: !!o && !ke("another"),
       canForget: !!o && !ke("forget"),
@@ -12495,18 +12495,18 @@ function AT(e) {
       hadGift: o != null && o.address && (J == null ? void 0 : J.for) === o.address && J.ok ? !!J.info : null,
       linkedListening: X && X === v() ? N.map((K) => K.listening) : [],
       serverLinked: !!A && E === `${v()}:${o == null ? void 0 : o.address}`,
-      stuck: qt().length,
+      stuck: Tt().length,
       armed: ce,
       queued: wn.length,
       solo: B(),
-      returnTo: (C = ct()) == null ? void 0 : C.to,
-      returnToKind: (G = ct()) == null ? void 0 : G.kind,
+      returnTo: (C = at()) == null ? void 0 : C.to,
+      returnToKind: (G = at()) == null ? void 0 : G.kind,
       funderState: (() => {
-        const K = Ie();
+        const K = Ce();
         return K ? K.ok ? K.funder ? "found" : "none" : "failed" : "unknown";
       })(),
       funderMultiple: (() => {
-        const K = Ie();
+        const K = Ce();
         return !!K && K.ok && K.distinct > 1;
       })(),
       walletCannotSolo: B() && ke("standalone"),
@@ -12519,10 +12519,10 @@ function AT(e) {
         const K = pe();
         return K ? { player: K.player, from: K.from, source: K.source, amount: K.amount, ...K.drop !== void 0 ? { drop: K.drop } : {} } : null;
       })(),
-      giftPlays: pe() ? lt() : 0,
-      albumFromMain: At(),
-      playCost: Gn(nt()),
-      giftStop: Et(),
+      giftPlays: pe() ? ct() : 0,
+      albumFromMain: Et(),
+      playCost: Gn(tt()),
+      giftStop: $t(),
       albumLock: qn(),
       returnPlan: ya(),
       slot: (o == null ? void 0 : o.state) === "unlocked" ? o.slot ?? 0 : 0,
@@ -12530,13 +12530,13 @@ function AT(e) {
       walletCannotAlbums: ke("slots"),
       likeFunds: (() => {
         var me;
-        const K = De();
+        const K = Fe();
         if (!K || (o == null ? void 0 : o.state) !== "unlocked") return null;
-        const Ne = Fe();
-        return { address: K, balance: Ne, low: tt(Ne), album: _e(), pending: !!V(K), txid: (me = V(K)) == null ? void 0 : me.txid, main: v() };
+        const Be = Ee();
+        return { address: K, balance: Be, low: He(Be), album: ht(), pending: !!V(K), txid: (me = V(K)) == null ? void 0 : me.txid, main: v() };
       })()
     };
-  }, No = () => O ? O < 3 ? "Checking the network…" : "The network is slow to answer. Still trying: nothing is lost." : "", Ft = (x, T = "") => {
+  }, No = () => U ? U < 3 ? "Checking the network…" : "The network is slow to answer. Still trying: nothing is lost." : "", jt = (x, T = "") => {
     S = x, L = T, e.changed();
   };
   async function Sn(x, T) {
@@ -12546,14 +12546,14 @@ function AT(e) {
         await T();
       } catch (y) {
         const C = y instanceof Error ? y.message : String(y);
-        L = /Cancelled in the listening wallet/.test(C) ? "" : C, L || (S = "Not now. Nothing was signed.", $e = !0);
+        L = /Cancelled in the listening wallet/.test(C) ? "" : C, L || (S = "Not now. Nothing was signed.", Ie = !0);
       } finally {
         d = null, await Mr(!0);
       }
     }
   }
-  const wa = () => !!(t != null && t.enabled) && t.here && (B() || !!v() && t.allowed), ba = () => wa() && !U(), Bo = () => "This device's listening wallet belongs to another wallet. Connect that wallet to pay artists or like songs.", to = () => {
-    if (U()) throw new Error(Bo());
+  const wa = () => !!(t != null && t.enabled) && t.here && (B() || !!v() && t.allowed), ba = () => wa() && !O(), Bo = () => "This device's listening wallet belongs to another wallet. Connect that wallet to pay artists or like songs.", to = () => {
+    if (O()) throw new Error(Bo());
   };
   async function xn() {
     if (!wa()) throw new Error("Pay-per-play is not open to this wallet yet.");
@@ -12565,11 +12565,11 @@ function AT(e) {
     return x.request("listening.status", T ? { main: T } : void 0);
   };
   async function _r(x = !1) {
-    o != null && o.address && (!x && e.now() - a < 3e4 || (i = await e.chain.balance(o.address), a = e.now(), await F(x)));
+    o != null && o.address && (!x && e.now() - a < 3e4 || (i = await e.chain.balance(o.address), a = e.now(), await j(x)));
   }
-  async function F(x = !1) {
-    const T = De();
-    if (!(!_e() || !T || (o == null ? void 0 : o.state) !== "unlocked") && !(!x && (u == null ? void 0 : u.for) === T && e.now() - u.at < 3e4))
+  async function j(x = !1) {
+    const T = Fe();
+    if (!(!ht() || !T || (o == null ? void 0 : o.state) !== "unlocked") && !(!x && (u == null ? void 0 : u.for) === T && e.now() - u.at < 3e4))
       try {
         u = { for: T, value: await e.chain.balance(T), at: e.now() };
       } catch {
@@ -12583,7 +12583,7 @@ function AT(e) {
   async function Vn() {
     const x = o == null ? void 0 : o.address;
     if (!B() || !x || o != null && o.linked || !e.funder || b || !i || i <= 0n) return;
-    const T = Ie(x);
+    const T = Ce(x);
     if (T != null && T.ok && T.funder) return;
     const y = T != null && T.ok ? 3e4 : Math.min(6e4 * 2 ** Math.max(0, _ - 1), 30 * 6e4);
     if (!(M && M.for === x && e.now() - M.at < y)) {
@@ -12619,7 +12619,7 @@ function AT(e) {
       } catch {
       }
   }
-  async function bs() {
+  async function Ss() {
     var G;
     const x = o == null ? void 0 : o.address;
     if (!x) return !1;
@@ -12627,24 +12627,24 @@ function AT(e) {
     const C = /* @__PURE__ */ new Map();
     for (const K of ie())
       try {
-        const Ne = await e.chain.transaction(K.txid);
-        if (!Ne) {
-          if (j.add(K.txid), e.now() - K.created > 15 * 6e4 && !C.has(K.address) && C.set(K.address, await e.chain.confirmedNonce(K.address)), T = C.get(K.address), T !== void 0 && T > BigInt(K.nonce)) {
+        const Be = await e.chain.transaction(K.txid);
+        if (!Be) {
+          if (R.add(K.txid), e.now() - K.created > 15 * 6e4 && !C.has(K.address) && C.set(K.address, await e.chain.confirmedNonce(K.address)), T = C.get(K.address), T !== void 0 && T > BigInt(K.nonce)) {
             se({ ...K, status: "failed", note: "nonce used by another transaction", raw: void 0 });
             continue;
           }
           if ((K.status === "unknown" || K.status === "signed") && K.raw)
             try {
               await e.chain.broadcast(K.raw, K.txid), se({ ...K, status: "pending" });
-            } catch (Ze) {
-              Na(Ze) && se({ ...K, status: "failed", note: Ze.message, raw: void 0 });
+            } catch (Qe) {
+              Na(Qe) && se({ ...K, status: "failed", note: Qe.message, raw: void 0 });
             }
           continue;
         }
-        j.delete(K.txid);
-        const me = String(Ne.tx_status);
-        if (me === "success" && Ne.canonical !== !1 && Ne.is_unanchored === !1) {
-          if (se({ ...K, status: "confirmed", confirmedAt: e.now(), actualFee: String(Ne.fee_rate ?? K.fee), raw: void 0 }), y = !0, K.kind === "like" && (k = !0, K.status !== "confirmed" && typeof K.liked == "boolean"))
+        R.delete(K.txid);
+        const me = String(Be.tx_status);
+        if (me === "success" && Be.canonical !== !1 && Be.is_unanchored === !1) {
+          if (se({ ...K, status: "confirmed", confirmedAt: e.now(), actualFee: String(Be.fee_rate ?? K.fee), raw: void 0 }), y = !0, K.kind === "like" && (k = !0, K.status !== "confirmed" && typeof K.liked == "boolean"))
             try {
               (G = e.likeConfirmed) == null || G.call(e, K.song, K.liked);
             } catch {
@@ -12652,12 +12652,12 @@ function AT(e) {
         } else me.startsWith("abort_") || me.startsWith("dropped_") ? se({ ...K, status: "failed", note: me, raw: void 0 }) : K.status !== "pending" && se({ ...K, status: "pending" });
       } catch {
       }
-    for (const K of _e() ? [x, De()] : [x]) {
-      const Ne = V(K);
-      if (Ne)
+    for (const K of ht() ? [x, Fe()] : [x]) {
+      const Be = V(K);
+      if (Be)
         try {
-          const me = await e.chain.transaction(Ne.txid), Ze = String((me == null ? void 0 : me.tx_status) ?? "");
-          (Ze === "success" && me.is_unanchored === !1 || Ze.startsWith("abort_") || Ze.startsWith("dropped_") || !me && e.now() - Ne.at > 2 * 36e5) && (oe(null, K), Ze === "success" && rt(2e4), a = -1 / 0, u = null, /on its way/i.test(S) && (S = ""));
+          const me = await e.chain.transaction(Be.txid), Qe = String((me == null ? void 0 : me.tx_status) ?? "");
+          (Qe === "success" && me.is_unanchored === !1 || Qe.startsWith("abort_") || Qe.startsWith("dropped_") || !me && e.now() - Be.at > 2 * 36e5) && (oe(null, K), Qe === "success" && nt(2e4), a = -1 / 0, u = null, /on its way/i.test(S) && (S = ""));
         } catch {
         }
     }
@@ -12672,11 +12672,11 @@ function AT(e) {
         }), ce && Ei(), e.changed();
         return;
       }
-      await xn(), o = await Kn(s), U() && o.state === "unlocked" && (Bn(), await s.request("listening.lock").catch(() => {
-      }), i = void 0, o = await Kn(s)), y && t.allowed && await bt(y), (o == null ? void 0 : o.state) !== "unlocked" && es.clear(), await Ss().catch(() => {
-      }), await _r(x), await Vn(), await vi(), await Sa(), await Ve(), await ve(), await bs() && await _r(!0), await F(), await bc(), O = 0;
+      await xn(), o = await Kn(s), O() && o.state === "unlocked" && (Bn(), await s.request("listening.lock").catch(() => {
+      }), i = void 0, o = await Kn(s)), y && t.allowed && await bt(y), (o == null ? void 0 : o.state) !== "unlocked" && es.clear(), await xs().catch(() => {
+      }), await _r(x), await Vn(), await vi(), await Sa(), await Xe(), await ve(), await Ss() && await _r(!0), await j(), await bc(), U = 0;
     } catch {
-      O++;
+      U++;
     }
     if (Br() === "locked" ? ts() : ce && Ei(), k) {
       k = !1;
@@ -12688,7 +12688,7 @@ function AT(e) {
     e.changed(), wn.length && !go && mo();
   }
   const _o = (x) => ne("backup-sent", x), es = /* @__PURE__ */ new Map(), Ai = 10 * 6e4;
-  async function Ss() {
+  async function xs() {
     if (!e.backups || (o == null ? void 0 : o.state) !== "unlocked" || !o.hasBackup || ke("backupProof") || !s) return;
     const x = o.root ?? o.address;
     if (x) {
@@ -12716,7 +12716,7 @@ function AT(e) {
     if (!(!Number.isSafeInteger(y) || y < 1))
       try {
         const { balance: C } = await e.chain.account(o.address);
-        if (C >= Tn + Gn(nt())) return;
+        if (C >= Tn + Gn(tt())) return;
         await x.request("listening.openSlot", { slot: y }), o = await Kn(x), i = void 0, a = -1 / 0;
       } catch {
       }
@@ -12725,34 +12725,34 @@ function AT(e) {
     var K;
     to();
     const y = !(o != null && o.address) || xe(o.address), C = o != null && o.linked ? (K = e.nameOf) == null ? void 0 : K.call(e, o.linked) : void 0;
-    await x.request("listening.unlock", { mode: "unlock", terms: y ? $t() : void 0, anyPasskey: T, ...v() ? { main: v() } : {}, ...C ? { label: C } : {} }), o = await Kn(x), y && (xe(o.address) ? await no() : await x.request("listening.stop")), await wc(x), Ft(y ? "Unlocked ✓" : "Unlocked ✓ Paying is off.");
+    await x.request("listening.unlock", { mode: "unlock", terms: y ? St() : void 0, anyPasskey: T, ...v() ? { main: v() } : {}, ...C ? { label: C } : {} }), o = await Kn(x), y && (xe(o.address) ? await no() : await x.request("listening.stop")), await wc(x), jt(y ? "Unlocked ✓" : "Unlocked ✓ Paying is off.");
     const G = w;
-    w = null, G && e.now() - G.at < 12e4 && setTimeout(() => void Mr(!0).then(() => Qn(G)), 0);
+    w = null, G && e.now() - G.at < 12e4 && setTimeout(() => void Mr(!0).then(() => er(G)), 0);
   }
   function ts() {
-    ce || d || $e || Te >= 3 || !s || !(o != null && o.address) || (ce = !0, Vt = (async () => {
+    ce || d || Ie || Ne >= 3 || !s || !(o != null && o.address) || (ce = !0, Xt = (async () => {
       try {
-        await Mo(s, !1), Te = 0;
+        await Mo(s, !1), Ne = 0;
       } catch (x) {
         const T = x instanceof Error ? x.message : String(x);
-        /Cancelled in the listening wallet/.test(T) ? Qe || ($e = !0, Ft("Not now. Nothing was signed.")) : /did not answer/.test(T) ? await (s == null ? void 0 : s.request("listening.cancel").catch(() => {
-        })) : (Te++, L = T);
+        /Cancelled in the listening wallet/.test(T) ? et || (Ie = !0, jt("Not now. Nothing was signed.")) : /did not answer/.test(T) ? await (s == null ? void 0 : s.request("listening.cancel").catch(() => {
+        })) : (Ne++, L = T);
       } finally {
         ce = !1;
-        const x = Qe;
-        Qe = null, x ? await x() : await Mr(!0);
+        const x = et;
+        et = null, x ? await x() : await Mr(!0);
       }
     })());
   }
   async function Ei(x) {
-    ce && (Qe = async () => {
+    ce && (et = async () => {
     }, await (s == null ? void 0 : s.request("listening.cancel").catch(() => {
-    })), await Vt), x && await x(), e.changed();
+    })), await Xt), x && await x(), e.changed();
   }
-  const $t = () => ({
-    fee: nt().toString(),
+  const St = () => ({
+    fee: tt().toString(),
     maxPlays: t.limits.maxSessionPlays,
-    budget: ds.toString(),
+    budget: fs.toString(),
     expires: e.now() + t.limits.sessionHours * 36e5
   });
   async function no() {
@@ -12762,7 +12762,7 @@ function AT(e) {
       })), new Error("Pay-per-play is already running in another tab. Listen from that tab.");
     return !0;
   }
-  async function xs(x, T) {
+  async function ks(x, T) {
     const y = o.address, { balance: C, nonce: G } = T ?? await e.chain.account(y);
     i = C;
     const K = await s.request("listening.prepareReturn", {
@@ -12774,10 +12774,10 @@ function AT(e) {
       ...x.linked ? {} : { destination: x.to }
     });
     if (K.recipient !== x.to) throw new Error("Return destination does not match what you approved. Nothing was sent.");
-    const Ne = x.mode === "amount" ? x.amount : x.mode === "all" ? C - Ic : C - ds - Ic, me = oi(K.raw);
-    if (Er(me.payload.recipient).value !== x.to || String(me.payload.amount) !== K.amount || Ne !== void 0 && K.amount !== Ne.toString())
+    const Be = x.mode === "amount" ? x.amount : x.mode === "all" ? C - Ic : C - fs - Ic, me = oi(K.raw);
+    if (Er(me.payload.recipient).value !== x.to || String(me.payload.amount) !== K.amount || Be !== void 0 && K.amount !== Be.toString())
       throw new Error("Signed return does not match what you approved. Nothing was sent.");
-    const Ze = {
+    const Qe = {
       id: mf(),
       address: y,
       kind: "withdraw",
@@ -12792,11 +12792,11 @@ function AT(e) {
       raw: K.raw,
       txid: K.txid
     };
-    e.validate(Ze), se(Ze);
+    e.validate(Qe), se(Qe);
     try {
-      await e.chain.broadcast(K.raw, K.txid), se({ ...Ze, status: "pending" });
-    } catch (ot) {
-      throw se({ ...Ze, status: "unknown", note: ot.message }), ot;
+      await e.chain.broadcast(K.raw, K.txid), se({ ...Qe, status: "pending" });
+    } catch (rt) {
+      throw se({ ...Qe, status: "unknown", note: rt.message }), rt;
     }
     return K;
   }
@@ -12806,10 +12806,10 @@ function AT(e) {
     if (ke("slots") || ke("move")) throw new Error("The listening wallet box needs an update before it can move funds. Try again shortly.");
     const C = o.slot ?? 0;
     if (x === T || ![x, T].includes(C) || ![x, T].includes(0)) throw new Error("Funds move between My player and the open album only.");
-    const G = o.root ?? o.address, K = x === 0 ? G : o.address, Ne = T === 0 ? G : o.address, { balance: me, nonce: Ze } = await e.chain.account(K);
+    const G = o.root ?? o.address, K = x === 0 ? G : o.address, Be = T === 0 ? G : o.address, { balance: me, nonce: Qe } = await e.chain.account(K);
     if (me < y + jr + Tn) throw new Error(x === 0 ? "My player does not hold enough for that. Add STX to it first." : "This album does not hold enough to move.");
-    const ot = await s.request("listening.signMove", { from: x, to: T, amount: y.toString(), fee: jr.toString(), nonce: Ze.toString(), balance: me.toString() }), yt = oi(ot.raw);
-    if (ot.from !== K || ot.to !== Ne || ot.amount !== y.toString() || Er(yt.payload.recipient).value !== Ne || String(yt.payload.amount) !== y.toString())
+    const rt = await s.request("listening.signMove", { from: x, to: T, amount: y.toString(), fee: jr.toString(), nonce: Qe.toString(), balance: me.toString() }), yt = oi(rt.raw);
+    if (rt.from !== K || rt.to !== Be || rt.amount !== y.toString() || Er(yt.payload.recipient).value !== Be || String(yt.payload.amount) !== y.toString())
       throw new Error("Signed move does not match what was asked. Nothing was sent.");
     const mt = {
       id: mf(),
@@ -12817,47 +12817,47 @@ function AT(e) {
       kind: "withdraw",
       core: 0,
       song: 0,
-      recipient: Ne,
-      amount: ot.amount,
-      fee: ot.fee,
-      nonce: Ze.toString(),
+      recipient: Be,
+      amount: rt.amount,
+      fee: rt.fee,
+      nonce: Qe.toString(),
       created: e.now(),
       status: "signed",
-      raw: ot.raw,
-      txid: ot.txid
+      raw: rt.raw,
+      txid: rt.txid
     };
     e.validate(mt), se(mt);
     try {
-      await e.chain.broadcast(ot.raw, ot.txid), se({ ...mt, status: "pending" });
+      await e.chain.broadcast(rt.raw, rt.txid), se({ ...mt, status: "pending" });
     } catch ($n) {
       throw se({ ...mt, status: "unknown", note: $n.message }), $n;
     }
-    return oe({ txid: ot.txid, amount: ot.amount, at: e.now() }, Ne), Ne === G && G !== o.address ? u = null : a = -1 / 0, ot;
+    return oe({ txid: rt.txid, amount: rt.amount, at: e.now() }, Be), Be === G && G !== o.address ? u = null : a = -1 / 0, rt;
   }
-  let fr = !1;
-  const ns = /* @__PURE__ */ new Map(), ks = (x) => ne("float", x);
+  let hr = !1;
+  const ns = /* @__PURE__ */ new Map(), vs = (x) => ne("float", x);
   async function bc() {
-    if (fr || (o == null ? void 0 : o.state) !== "unlocked" || !_e() || ke("move") || ke("rootLike") || !o.address) return;
+    if (hr || (o == null ? void 0 : o.state) !== "unlocked" || !ht() || ke("move") || ke("rootLike") || !o.address) return;
     const x = o.address;
-    if (e.store.get(ks(x)) === "1") return;
+    if (e.store.get(vs(x)) === "1") return;
     const T = pe();
     if (!(T != null && T.player) || T.state !== "arrived") return;
-    const y = Fe();
+    const y = Ee();
     if (y === void 0 || i === void 0) return;
-    if (!tt(y)) {
-      e.store.set(ks(x), "1");
+    if (!He(y)) {
+      e.store.set(vs(x), "1");
       return;
     }
-    if (V(De()) || rs() || ie().length || i < ho * 4n + Tn + jr) return;
+    if (V(Fe()) || rs() || ie().length || i < ho * 4n + Tn + jr) return;
     const C = ns.get(x);
     if (!(C && (C.n >= 3 || e.now() - C.at < 5 * 6e4))) {
-      fr = !0, ns.set(x, { n: ((C == null ? void 0 : C.n) ?? 0) + 1, at: e.now() });
+      hr = !0, ns.set(x, { n: ((C == null ? void 0 : C.n) ?? 0) + 1, at: e.now() });
       try {
-        await po(o.slot ?? 0, 0, ho), e.store.set(ks(x), "1");
+        await po(o.slot ?? 0, 0, ho), e.store.set(vs(x), "1");
       } catch (G) {
         console.warn("[radio] likes float not sent yet", G);
       } finally {
-        fr = !1;
+        hr = !1;
       }
     }
   }
@@ -12872,27 +12872,27 @@ function AT(e) {
     if (x === "excess") {
       const me = Im(T.parts) ?? de();
       if (!me) throw new Error("Choose where to send the excess first.");
-      await xs({ mode: "excess", to: me, linked: !1 }, y), Pe = null, Ft("Excess returned ✓ Switch paying back on to continue.");
+      await ks({ mode: "excess", to: me, linked: !1 }, y), Pe = null, jt("Excess returned ✓ Switch paying back on to continue.");
       return;
     }
     const C = T.steps;
     if (!C.length) throw new Error("What is left is too small to return: the network fee would take all of it.");
-    if (!(!!Pe && Pe.balance === T.balance && e.now() - Pe.at <= hn && Pe.steps.length === C.length && Pe.steps.every((me, Ze) => me.to === C[Ze].to && me.mode === C[Ze].mode && me.send === C[Ze].send))) {
+    if (!(!!Pe && Pe.balance === T.balance && e.now() - Pe.at <= hn && Pe.steps.length === C.length && Pe.steps.every((me, Qe) => me.to === C[Qe].to && me.mode === C[Qe].mode && me.send === C[Qe].send))) {
       Pe = {
         at: e.now(),
         balance: T.balance,
         steps: C,
         parts: T.parts,
         plan: { state: "ready", steps: C.map((me) => ({ to: me.to, kind: me.kind, send: me.send.toString() })), kept: T.tooSmall, excess: Im(T.parts) }
-      }, Ft(C.length > 1 ? `This goes back in ${C.length} parts, each to whoever it came from. Check below, then confirm.` : "Check where it goes, then confirm.");
+      }, jt(C.length > 1 ? `This goes back in ${C.length} parts, each to whoever it came from. Check below, then confirm.` : "Check where it goes, then confirm.");
       return;
     }
-    const K = C[0], Ne = K.to ?? de();
-    if (!Ne) throw new Error("Choose where to send the rest first.");
+    const K = C[0], Be = K.to ?? de();
+    if (!Be) throw new Error("Choose where to send the rest first.");
     if (K.mode === "amount" && ke("partial")) throw new Error("The listening wallet box needs an update before it can return in parts. Try again shortly.");
-    await xs({ mode: K.mode, to: Ne, linked: !1, ...K.mode === "amount" ? { amount: K.send } : {} }, y), Pe = null, C.length === 1 ? (be(!1), Ft("Returned ✓ Paying is off.")) : Ft(`Returned ✓ ${C.length - 1} more ${C.length === 2 ? "part" : "parts"} to go. Return again once this one confirms.`);
+    await ks({ mode: K.mode, to: Be, linked: !1, ...K.mode === "amount" ? { amount: K.send } : {} }, y), Pe = null, C.length === 1 ? (be(!1), jt("Returned ✓ Paying is off.")) : jt(`Returned ✓ ${C.length - 1} more ${C.length === 2 ? "part" : "parts"} to go. Return again once this one confirms.`);
   }
-  async function kr() {
+  async function ar() {
     if (!(o != null && o.unproven)) return;
     const x = await xn();
     await x.request("listening.prove"), o = await Kn(x);
@@ -12906,7 +12906,7 @@ function AT(e) {
     useLinked: async (x) => {
       if (!e.main() && !(x !== null && !jn(x))) {
         if (x === te()) return Mr(!0);
-        e.store.set(he, x ?? ""), L = "", S = "", i = void 0, a = -1 / 0, u = null, await Mr(!0);
+        e.store.set(fe, x ?? ""), L = "", S = "", i = void 0, a = -1 / 0, u = null, await Mr(!0);
       }
     },
     /**
@@ -12920,12 +12920,12 @@ function AT(e) {
       if (i === void 0) throw new Error("Could not read what this player holds. Nothing was removed.");
       if (i > BigInt((t == null ? void 0 : t.limits.returnFee) ?? "3000")) throw new Error("Empty this player first. Nothing was removed.");
       if (H().length) throw new Error("Wait for the pending payment to confirm. Nothing was removed.");
-      Bn(), await x.request("listening.forget"), i = void 0, o = await Kn(x), be(!1), Ft("Removed from this device ✓");
+      Bn(), await x.request("listening.forget"), i = void 0, o = await Kn(x), be(!1), jt("Removed from this device ✓");
     }),
     /** `quick`: a free starter player is being claimed, so the wallet box may put off its second passkey check. */
     create: (x) => Sn("Waiting for your passkey…", async () => {
       const T = await xn(), y = !!(x != null && x.another) && !e.main() && !ke("another");
-      y && (o == null ? void 0 : o.state) === "unlocked" && await T.request("listening.lock"), await T.request("listening.unlock", { mode: "create", terms: $t(), ...e.main() ? { main: e.main() } : {}, ...x != null && x.quick && !e.main() ? { quick: !0 } : {}, ...y ? { another: !0 } : {} }), o = await Kn(T), o.address && e.store.set(ne("created", o.address), "1"), be(!0), Ft(B() ? "Wallet created ✓ Next: add 1 STX." : "Wallet created ✓ Next: link it."), await no();
+      y && (o == null ? void 0 : o.state) === "unlocked" && await T.request("listening.lock"), await T.request("listening.unlock", { mode: "create", terms: St(), ...e.main() ? { main: e.main() } : {}, ...x != null && x.quick && !e.main() ? { quick: !0 } : {}, ...y ? { another: !0 } : {} }), o = await Kn(T), o.address && e.store.set(ne("created", o.address), "1"), be(!0), jt(B() ? "Wallet created ✓ Next: add 1 STX." : "Wallet created ✓ Next: link it."), await no();
     }),
     /**
      * A gift funded this wallet (the server sent it from the gift treasury): tracked exactly like a
@@ -12937,10 +12937,10 @@ function AT(e) {
     },
     /** A gift claim started (true) or stopped for good (false): the plays are expected, so nothing reads as empty meanwhile. */
     giftClaiming: (x) => {
-      x ? rt() : fe = null, e.changed();
+      x ? nt() : he = null, e.changed();
     },
     giftSent: (x, T) => {
-      !(o != null && o.address) || ue() || (oe({ txid: x, amount: T.toString(), at: e.now() }), a = -1 / 0, J = null, je && (je = { ...je, at: -1 / 0 }), Ft("🎁 Gift on its way ✓ Usually arrives in a few minutes."));
+      !(o != null && o.address) || ue() || (oe({ txid: x, amount: T.toString(), at: e.now() }), a = -1 / 0, J = null, je && (je = { ...je, at: -1 / 0 }), jt("🎁 Gift on its way ✓ Usually arrives in a few minutes."));
     },
     /**
      * Albums live in numbered wallets of the open passkey. `bindAlbum` proves a number belongs to the passkey (both
@@ -12953,7 +12953,7 @@ function AT(e) {
     },
     /** An album's gift was sent to its wallet (the server sent it from the gift treasury): track it, and open the album. */
     albumArriving: async (x, T, y, C) => {
-      oe({ txid: y, amount: C.toString(), at: e.now() }, T), J = null, await vr.openAlbum(x), Ft("🎁 Album on its way ✓ Usually arrives in a few minutes.");
+      oe({ txid: y, amount: C.toString(), at: e.now() }, T), J = null, await vr.openAlbum(x), jt("🎁 Album on its way ✓ Usually arrives in a few minutes.");
     },
     /** Make a numbered wallet the open one (0 = the listener's own). Plays, funds and the heart's album follow it. */
     openAlbum: (x) => Sn("Opening…", async () => {
@@ -12963,13 +12963,13 @@ function AT(e) {
       if ((o.slot ?? 0) === x) return;
       Bn(), await s.request("listening.openSlot", { slot: x }), o = await Kn(s), i = void 0, a = -1 / 0, Pe = null, Ue = !1;
       const T = o.root;
-      T && x > 0 && e.store.set(ne("slot", T), String(x)), Ft(x === 0 ? "My player ✓" : "Album opened ✓");
+      T && x > 0 && e.store.set(ne("slot", T), String(x)), jt(x === 0 ? "My player ✓" : "Album opened ✓");
     }),
     unlock: (x = !1) => {
       const T = () => Sn("Waiting for your passkey…", async () => Mo(await xn(), x));
-      return ce ? x ? ke("cancel") ? (Ft("Tap Cancel in the listening wallet box first, then choose a different wallet."), Promise.resolve()) : Ei(async () => {
+      return ce ? x ? ke("cancel") ? (jt("Tap Cancel in the listening wallet box first, then choose a different wallet."), Promise.resolve()) : Ei(async () => {
         (Br() === "locked" || Br() === "intro") && await T();
-      }) : Vt : T();
+      }) : Xt : T();
     },
     link: () => Sn("Sign in your wallet…", async () => {
       to();
@@ -12982,61 +12982,61 @@ function AT(e) {
         const y = { main: x, listening: o.address, issued: e.now() }, C = await e.signWithMain(x, ML(y)), G = await s.request("listening.link", { main: x, issued: y.issued, mainSignature: C });
         await e.saveLink({ ...y, mainSignature: C, listeningSignature: G.listeningSignature }), re = -1 / 0;
       }
-      Ft("Linked ✓");
+      jt("Linked ✓");
     }),
     /**
      * Before the listener adds anything of their own: a starter player whose passkey was checked once gets its second
      * check now. Resolves true once the wallet is proven (or always was); false if the check failed or was closed.
      */
-    prove: async () => o != null && o.unproven ? (await Sn("One more passkey check…", kr), !(o != null && o.unproven)) : !0,
+    prove: async () => o != null && o.unproven ? (await Sn("One more passkey check…", ar), !(o != null && o.unproven)) : !0,
     deposit: () => Sn("Approve the deposit in your wallet…", async () => {
-      to(), await kr();
+      to(), await ar();
       const x = e.main();
       if (!x || !(o != null && o.address)) throw new Error("Connect your main wallet first.");
       if (ue()) throw new Error("A deposit is still confirming. Wait for it before adding more.");
-      if (at()) throw new Error("Your plays are still arriving. There is nothing to add: wait for them, and add STX only once they are used up.");
+      if (it()) throw new Error("Your plays are still arriving. There is nothing to add: wait for them, and add STX only once they are used up.");
       await _r(!0);
       const T = ff(i ?? 0n);
       if (T <= 0n) throw new Error("This wallet already holds 1 STX. No deposit needed.");
-      D = await e.deposit(x, o.address, T), D && oe({ txid: D, amount: T.toString(), at: e.now() }), Ft("Deposit sent ✓ Usually confirms in a few minutes.");
+      D = await e.deposit(x, o.address, T), D && oe({ txid: D, amount: T.toString(), at: e.now() }), jt("Deposit sent ✓ Usually confirms in a few minutes.");
     }),
     /**
      * Top up the main listener wallet (the one that signs every like) from the connected main wallet. Works whichever
      * album is open; with the main listener wallet open it is the same deposit as `deposit`.
      */
     topUpLikes: () => Sn("Approve the top-up in your wallet…", async () => {
-      to(), await kr();
-      const x = e.main(), T = De();
+      to(), await ar();
+      const x = e.main(), T = Fe();
       if (!x || !T) throw new Error("Connect your main wallet first, or send STX to the address shown.");
       if (V(T)) throw new Error("A top-up is still confirming. Wait for it before adding more.");
       const y = await e.chain.balance(T);
-      _e() ? u = { for: T, value: y, at: e.now() } : (i = y, a = e.now());
+      ht() ? u = { for: T, value: y, at: e.now() } : (i = y, a = e.now());
       const C = ff(y);
       if (C <= 0n) throw new Error("Your main listener wallet already holds 1 STX. No top-up needed.");
       const G = await e.deposit(x, T, C);
-      G && oe({ txid: G, amount: C.toString(), at: e.now() }, T), Ft("Top-up sent ✓ Likes carry on once it confirms, usually a few minutes.");
+      G && oe({ txid: G, amount: C.toString(), at: e.now() }, T), jt("Top-up sent ✓ Likes carry on once it confirms, usually a few minutes.");
     }),
     /** Add plays to the open album from My player (the first wallet). One of `TOP_UP_PLAYS`. */
     topUpAlbum: (x) => Sn("Adding plays…", async () => {
-      if (to(), !_e()) throw new Error("Open the album you want to add plays to first.");
+      if (to(), !ht()) throw new Error("Open the album you want to add plays to first.");
       if (!wu.includes(x)) throw new Error("Choose one of the amounts offered.");
-      const T = xT(x, nt());
+      const T = xT(x, tt());
       if (f || l || g) throw new Error("Still sending a payment. Try again in a moment.");
       if (ie().length || ue()) throw new Error("Wait for the pending payment to confirm, then add more.");
-      await po(0, o.slot ?? 0, T), Ft("Plays added ✓ They arrive in a few minutes.");
+      await po(0, o.slot ?? 0, T), jt("Plays added ✓ They arrive in a few minutes.");
     }),
     switchOn: () => Sn("Confirm in the listening wallet…", async () => {
       if (!ba()) throw new Error("Connect your wallet first.");
-      await no(), await s.request("listening.approveSession", $t()), be(!0), Ft("Paying is on ✓");
+      await no(), await s.request("listening.approveSession", St()), be(!0), jt("Paying is on ✓");
     }),
     /** Give up on payments the chain has never seen after 30 minutes. Their signed bytes are discarded. */
     clearStuck: () => Sn("Clearing…", async () => {
-      for (const x of qt())
+      for (const x of Tt())
         await e.chain.transaction(x.txid) || se({ ...x, status: "failed", note: "never seen on-chain; cleared by listener", raw: void 0 });
-      Ft("Cleared ✓");
+      jt("Cleared ✓");
     }),
     switchOff: () => Sn("Switching off…", async () => {
-      Bn(), await (s == null ? void 0 : s.request("listening.stop")), be(!1), Ft("Music support is off. Playback is paused.");
+      Bn(), await (s == null ? void 0 : s.request("listening.stop")), be(!1), jt("Music support is off. Playback is paused.");
     }),
     /**
      * Write down the backup words. The wallet box shows them and asks three back; this page never sees a word, only
@@ -13048,7 +13048,7 @@ function AT(e) {
       o = await Kn(x);
       const y = o.root ?? o.address;
       T != null && T.proof && y && e.backups && await e.backups.save(T.proof).then(() => e.store.set(_o(y), "1"), () => {
-      }), Ft("Backed up ✓ Keep those 24 words somewhere safe and private.");
+      }), jt("Backed up ✓ Keep those 24 words somewhere safe and private.");
     }),
     /**
      * The open player signs a request about the albums it keeps (releases.ts). No panel: it is a structured message
@@ -13133,8 +13133,8 @@ function AT(e) {
      * wallet box reads it, shows it and signs the claim; this page sends it. The player pays the network fee only.
      */
     claimAward: (x) => Sn("Confirm in the listening wallet…", async () => {
-      var Ze, ot, yt, mt;
-      const T = ze();
+      var Qe, rt, yt, mt;
+      const T = Ve();
       if ((o == null ? void 0 : o.state) !== "unlocked" || !T) throw new Error("Unlock your player first.");
       if (!e.awardNote) throw new Error("Awards are not available here.");
       if (ke("award")) throw new Error("The listening wallet box needs an update before it can claim a record. Try again shortly.");
@@ -13143,7 +13143,7 @@ function AT(e) {
       await no();
       const y = await e.awardNote(T, x), { balance: C, nonce: G } = await e.chain.account(T);
       if (C < La) throw new Error("Your player needs a little STX for the network fee to claim. Add plays first.");
-      const Ne = await (await xn()).request("listening.signAward", {
+      const Be = await (await xn()).request("listening.signAward", {
         cls: y.cls,
         number: y.number,
         plays: y.plays,
@@ -13152,18 +13152,18 @@ function AT(e) {
         fee: La.toString(),
         nonce: G.toString(),
         balance: C.toString()
-      }), me = oi(Ne.raw);
-      if (Ne.hero !== T || Ne.number !== y.number || ((ot = (Ze = me.payload) == null ? void 0 : Ze.functionName) == null ? void 0 : ot.content) !== "claim" || ((mt = (yt = me.payload) == null ? void 0 : yt.contractName) == null ? void 0 : mt.content) !== oT.split(".")[1])
+      }), me = oi(Be.raw);
+      if (Be.hero !== T || Be.number !== y.number || ((rt = (Qe = me.payload) == null ? void 0 : Qe.functionName) == null ? void 0 : rt.content) !== "claim" || ((mt = (yt = me.payload) == null ? void 0 : yt.contractName) == null ? void 0 : mt.content) !== oT.split(".")[1])
         throw new Error("The signed claim does not match what was asked. Nothing was sent.");
-      await e.chain.broadcast(Ne.raw, Ne.txid), e.store.set(dn(T), JSON.stringify({ txid: Ne.txid, at: e.now() })), a = -1 / 0, je && (je = { ...je, at: -1 / 0 }), Ft("Record claimed ✓ It is being made now: about a minute.");
+      await e.chain.broadcast(Be.raw, Be.txid), e.store.set(dn(T), JSON.stringify({ txid: Be.txid, at: e.now() })), a = -1 / 0, je && (je = { ...je, at: -1 / 0 }), jt("Record claimed ✓ It is being made now: about a minute.");
     }),
     /**
      * Send the player's claimed record to another address. The wallet box shows the inscription and the full address
      * and the listener confirms there; the transaction can move that one inscription and nothing else.
      */
     sendAward: (x) => Sn("Confirm in the listening wallet…", async () => {
-      var ot, yt, mt;
-      const T = ze(), y = We();
+      var rt, yt, mt;
+      const T = Ve(), y = Je();
       if ((o == null ? void 0 : o.state) !== "unlocked" || !T) throw new Error("Unlock your player first.");
       if ((y == null ? void 0 : y.state) !== "claimed" || y.inscription === void 0) throw new Error("There is no record to send yet.");
       if (y.holds === !1) throw new Error("This record has already been sent.");
@@ -13177,10 +13177,10 @@ function AT(e) {
       await no();
       const { balance: G, nonce: K } = await e.chain.account(T);
       if (G < La) throw new Error("Your player needs a little STX for the network fee. Add plays first.");
-      const me = await (await xn()).request("listening.signSendRecord", { inscription: y.inscription, recipient: C, fee: La.toString(), nonce: K.toString(), balance: G.toString() }), Ze = oi(me.raw);
-      if (me.from !== T || me.recipient !== C || me.inscription !== y.inscription || ((yt = (ot = Ze.payload) == null ? void 0 : ot.functionName) == null ? void 0 : yt.content) !== "transfer" || Er((mt = Ze.payload.functionArgs) == null ? void 0 : mt[2]).value !== C)
+      const me = await (await xn()).request("listening.signSendRecord", { inscription: y.inscription, recipient: C, fee: La.toString(), nonce: K.toString(), balance: G.toString() }), Qe = oi(me.raw);
+      if (me.from !== T || me.recipient !== C || me.inscription !== y.inscription || ((yt = (rt = Qe.payload) == null ? void 0 : rt.functionName) == null ? void 0 : yt.content) !== "transfer" || Er((mt = Qe.payload.functionArgs) == null ? void 0 : mt[2]).value !== C)
         throw new Error("The signed send does not match what was asked. Nothing was sent.");
-      await e.chain.broadcast(me.raw, me.txid), e.store.set(I(T), JSON.stringify({ txid: me.txid, at: e.now() })), a = -1 / 0, je && (je = { ...je, at: -1 / 0 }), Ft("Record sent ✓ It arrives in a minute or two.");
+      await e.chain.broadcast(me.raw, me.txid), e.store.set(I(T), JSON.stringify({ txid: me.txid, at: e.now() })), a = -1 / 0, je && (je = { ...je, at: -1 / 0 }), jt("Record sent ✓ It arrives in a minute or two.");
     }),
     /**
      * Send one inscription this player holds (a song, a cover, its record) to another address, as when moving to a new
@@ -13190,7 +13190,7 @@ function AT(e) {
      */
     sendInscription: (x, T) => Sn("Confirm in the listening wallet…", async () => {
       var yt, mt, $n, Yn;
-      const y = ze();
+      const y = Ve();
       if ((o == null ? void 0 : o.state) !== "unlocked" || !y) throw new Error("Unlock your player first.");
       if (!Number.isSafeInteger(x) || x < 0) throw new Error("That cannot be sent.");
       if (Z(y)[String(x)]) throw new Error("That is already on its way.");
@@ -13202,12 +13202,12 @@ function AT(e) {
       await no();
       const { balance: G, nonce: K } = await e.chain.account(y);
       if (G < La) throw new Error("Your player needs a little STX for the network fee.");
-      const me = await (await xn()).request("listening.signSendRecord", { inscription: x, recipient: C, fee: La.toString(), nonce: K.toString(), balance: G.toString() }), Ze = oi(me.raw);
-      if (me.from !== y || me.recipient !== C || me.inscription !== x || ((mt = (yt = Ze.payload) == null ? void 0 : yt.functionName) == null ? void 0 : mt.content) !== "transfer" || Er(($n = Ze.payload.functionArgs) == null ? void 0 : $n[0]).value !== String(x) || Er((Yn = Ze.payload.functionArgs) == null ? void 0 : Yn[2]).value !== C)
+      const me = await (await xn()).request("listening.signSendRecord", { inscription: x, recipient: C, fee: La.toString(), nonce: K.toString(), balance: G.toString() }), Qe = oi(me.raw);
+      if (me.from !== y || me.recipient !== C || me.inscription !== x || ((mt = (yt = Qe.payload) == null ? void 0 : yt.functionName) == null ? void 0 : mt.content) !== "transfer" || Er(($n = Qe.payload.functionArgs) == null ? void 0 : $n[0]).value !== String(x) || Er((Yn = Qe.payload.functionArgs) == null ? void 0 : Yn[2]).value !== C)
         throw new Error("The signed send does not match what was asked. Nothing was sent.");
       await e.chain.broadcast(me.raw, me.txid), e.store.set(le(y), JSON.stringify({ ...Z(y), [String(x)]: { txid: me.txid, at: e.now(), to: C } }));
-      const ot = We();
-      (ot == null ? void 0 : ot.state) === "claimed" && ot.inscription === x && (e.store.set(I(y), JSON.stringify({ txid: me.txid, at: e.now() })), je && (je = { ...je, at: -1 / 0 })), a = -1 / 0, Ft(`#${x} sent ✓ It arrives in a minute or two.`);
+      const rt = Je();
+      (rt == null ? void 0 : rt.state) === "claimed" && rt.inscription === x && (e.store.set(I(y), JSON.stringify({ txid: me.txid, at: e.now() })), je && (je = { ...je, at: -1 / 0 })), a = -1 / 0, jt(`#${x} sent ✓ It arrives in a minute or two.`);
     }),
     /**
      * Buy an edition with the player's own STX (claude/radio-pay-from-player.md). The wallet box shows the artist's full
@@ -13216,8 +13216,8 @@ function AT(e) {
      * the player, a payment still confirming, an older box). Not a task: the shop shows its own progress.
      */
     payFromPlayer: async (x, T) => {
-      var K, Ne;
-      const y = ze();
+      var K, Be;
+      const y = Ve();
       if ((o == null ? void 0 : o.state) !== "unlocked" || !y) throw new Error("Unlock your player first (under You).");
       if (ke("payFromPlayer")) throw new Error("The listening wallet box needs an update before your player can buy albums. Try again shortly, or pay from a Stacks wallet.");
       if (d) throw new Error("Your player is busy. Try again in a moment.");
@@ -13227,10 +13227,10 @@ function AT(e) {
       d = "Confirm in the listening wallet…", L = "", e.changed();
       try {
         await no();
-        const { balance: me, nonce: Ze } = await e.chain.account(y);
+        const { balance: me, nonce: Qe } = await e.chain.account(y);
         if (me < C + G) {
-          const ir = (Po) => ao(Po).replace(/\.?0+$/, "");
-          throw new Error(`Your player has ${ir(me)} STX: this costs ${ir(C)} STX plus a ${ir(G)} STX network fee. Add plays under You, or pay from a Stacks wallet.`);
+          const cr = (Po) => ao(Po).replace(/\.?0+$/, "");
+          throw new Error(`Your player has ${cr(me)} STX: this costs ${cr(C)} STX plus a ${cr(G)} STX network fee. Add plays under You, or pay from a Stacks wallet.`);
         }
         const yt = await (await xn()).request("listening.signPurchase", {
           order: x.order,
@@ -13240,19 +13240,19 @@ function AT(e) {
           memo: x.memo,
           ...x.shares ? { shares: x.shares } : x.split ? { split: x.split } : {},
           fee: G.toString(),
-          nonce: Ze.toString(),
+          nonce: Qe.toString(),
           balance: me.toString()
-        }), mt = oi(yt.raw), $n = yt.from === y && yt.to === x.to && yt.amount === x.amount, Yn = (ir) => {
+        }), mt = oi(yt.raw), $n = yt.from === y && yt.to === x.to && yt.amount === x.amount, Yn = (cr) => {
           var Po, ka, bo;
-          return ((ka = (Po = mt.payload) == null ? void 0 : Po.functionName) == null ? void 0 : ka.content) === "send-many" && `${li(mt.payload.contractAddress)}.${(bo = mt.payload.contractName) == null ? void 0 : bo.content}` === ir;
+          return ((ka = (Po = mt.payload) == null ? void 0 : Po.functionName) == null ? void 0 : ka.content) === "send-many" && `${li(mt.payload.contractAddress)}.${(bo = mt.payload.contractName) == null ? void 0 : bo.content}` === cr;
         }, wo = () => {
           try {
-            const ir = Er(mt.payload.functionArgs[0]).value, Po = mu(x.shares, x.memo), ka = (bo) => new TextDecoder().decode(Uint8Array.from((bo.replace(/^0x/, "").match(/../g) ?? []).map((As) => parseInt(As, 16))));
-            return ir.length === Po.length && Po.every((bo, As) => ir[As].value.to.value === bo.to && String(ir[As].value.ustx.value) === bo.ustx.toString() && ka(String(ir[As].value.memo.value)) === bo.memo);
+            const cr = Er(mt.payload.functionArgs[0]).value, Po = mu(x.shares, x.memo), ka = (bo) => new TextDecoder().decode(Uint8Array.from((bo.replace(/^0x/, "").match(/../g) ?? []).map((Es) => parseInt(Es, 16))));
+            return cr.length === Po.length && Po.every((bo, Es) => cr[Es].value.to.value === bo.to && String(cr[Es].value.ustx.value) === bo.ustx.toString() && ka(String(cr[Es].value.memo.value)) === bo.memo);
           } catch {
             return !1;
           }
-        }, Li = x.shares ? Yn(x.shares.contract) && wo() : x.split ? Yn(x.split.contract) : Er((K = mt.payload) == null ? void 0 : K.recipient).value === x.to && String((Ne = mt.payload) == null ? void 0 : Ne.amount) === x.amount;
+        }, Li = x.shares ? Yn(x.shares.contract) && wo() : x.split ? Yn(x.split.contract) : Er((K = mt.payload) == null ? void 0 : K.recipient).value === x.to && String((Be = mt.payload) == null ? void 0 : Be.amount) === x.amount;
         if (!$n || !Li) throw new Error("The signed payment does not match the order. Nothing was paid.");
         return await e.chain.broadcast(yt.raw, yt.txid), a = -1 / 0, yt.txid;
       } finally {
@@ -13260,13 +13260,13 @@ function AT(e) {
       }
     },
     /** The player's own balance (the wallet that buys), when known; and whether its wallet box can buy at all. */
-    ownBalance: () => Fe(),
-    canPayFromPlayer: () => (o == null ? void 0 : o.state) === "unlocked" && !!ze() && !ke("payFromPlayer"),
+    ownBalance: () => Ee(),
+    canPayFromPlayer: () => (o == null ? void 0 : o.state) === "unlocked" && !!Ve() && !ke("payFromPlayer"),
     /** The network fee for paying an order from the player: plain, split (plays included), or per song (more parts). */
     purchaseFee: (x) => typeof x == "boolean" ? x ? yf : gf : x.shares ? Am(mu(x.shares, x.memo ?? "").length) : x.split ? yf : gf,
     /** What this player sent on in the last day (by inscription number): where, and its transaction. */
     sentInscriptions: () => {
-      const x = ze();
+      const x = Ve();
       return x ? Z(x) : {};
     },
     /**
@@ -13275,7 +13275,7 @@ function AT(e) {
      */
     signGive: async (x, T, y = {}) => {
       var K;
-      const C = ze();
+      const C = Ve();
       if ((o == null ? void 0 : o.state) !== "unlocked" || !C) throw new Error("Unlock your player first.");
       if (ke("give")) throw new Error("The listening wallet box needs an update before it can give a copy. Try again shortly.");
       const G = String(T ?? "").trim();
@@ -13292,15 +13292,15 @@ function AT(e) {
       }
     },
     lock: () => Sn("Locking…", async () => {
-      Bn(), await (s == null ? void 0 : s.request("listening.lock")), i = void 0, Ft("Locked ✓");
+      Bn(), await (s == null ? void 0 : s.request("listening.lock")), i = void 0, jt("Locked ✓");
     }),
     /** Passkey-only: send returns to this address instead of the funder. Public data, kept on this device. */
     setReturnAddress: (x) => {
       const T = String(x ?? "").trim();
-      if (!(o != null && o.address)) return Ft("", "Unlock the listening wallet first.");
-      if (!jn(T)) return Ft("", "Enter a standard mainnet address (it starts with SP).");
-      if (T === o.address) return Ft("", "That is this listening wallet itself. Enter a different address.");
-      e.store.set(ae(o.address), T), Ft("Returns will go to that address. You confirm it in the listening wallet before anything is sent.");
+      if (!(o != null && o.address)) return jt("", "Unlock the listening wallet first.");
+      if (!jn(T)) return jt("", "Enter a standard mainnet address (it starts with SP).");
+      if (T === o.address) return jt("", "That is this listening wallet itself. Enter a different address.");
+      e.store.set(ae(o.address), T), jt("Returns will go to that address. You confirm it in the listening wallet before anything is sent.");
     },
     clearReturnAddress: () => {
       o != null && o.address && e.store.set(ae(o.address), ""), e.changed();
@@ -13309,19 +13309,19 @@ function AT(e) {
       if (!ba()) throw new Error("Connect your wallet first.");
       if (!(o != null && o.address)) throw new Error("Unlock the listening wallet first.");
       if (To()) return Sc(x);
-      const T = ct();
+      const T = at();
       if (!T) throw new Error(B() ? "Choose where to send the funds first." : "Link your main wallet first.");
       if (T.kind !== "linked" && ke("standalone")) throw new Error("The listening wallet box needs an update before it can return to another address. Try again shortly.");
       if (H().length) throw new Error("Wait for the pending payment to confirm, then return funds.");
-      await xs({ mode: x, to: T.to, linked: T.kind === "linked" }), x === "all" && be(!1), Ft(x === "all" ? T.kind === "linked" ? "Returned to your wallet ✓ Paying is off." : "Returned ✓ Paying is off." : "Excess returned ✓ Switch paying back on to continue.");
+      await ks({ mode: x, to: T.to, linked: T.kind === "linked" }), x === "all" && be(!1), jt(x === "all" ? T.kind === "linked" ? "Returned to your wallet ✓ Paying is off." : "Returned ✓ Paying is off." : "Excess returned ✓ Switch paying back on to continue.");
     })
-  }, wn = [], hr = 10, $i = 30 * 6e4;
+  }, wn = [], pr = 10, $i = 30 * 6e4;
   let go = !1, Ii = 0;
   const yo = (x) => e.now() < Ii && (x === "intro" || x === "locked" || x === "link" || x === "fund" && Ae()), rs = () => f || !!d || l || g, Bn = () => {
     wn.length && (wn.length = 0, e.changed());
   };
   async function Ci(x) {
-    if (!wn.some((T) => T.id === x.id) && !R().some((T) => T.id === x.id) && (wn.push({ ...x, at: e.now() }), wn.length > hr && wn.shift()), rs() || H().length) {
+    if (!wn.some((T) => T.id === x.id) && !F().some((T) => T.id === x.id) && (wn.push({ ...x, at: e.now() }), wn.length > pr && wn.shift()), rs() || H().length) {
       const T = wn.length;
       S = `Queued ${T === 1 ? "this song" : T + " songs"}: paid as soon as the wallet is free.`, e.changed();
     }
@@ -13349,22 +13349,22 @@ function AT(e) {
       const y = Br();
       if (y === "loading" || yo(y)) return "wait";
       if (y !== "ready" || !xe() || !(o != null && o.session) || o.session.playsLeft < 1 || !P) return "done";
-      const C = At();
-      if (C ? R(De()).some((mt) => Ta.includes(mt.status)) : H().length) return "wait";
+      const C = Et();
+      if (C ? F(Fe()).some((mt) => Ta.includes(mt.status)) : H().length) return "wait";
       $ || (await e.chain.verify(), $ = !0);
-      const G = C ? De() : o.address, { balance: K, nonce: Ne } = await e.chain.account(G);
+      const G = C ? Fe() : o.address, { balance: K, nonce: Be } = await e.chain.account(G);
       C ? u = { for: G, value: K, at: e.now() } : (i = K, a = e.now());
       const me = await e.chain.owner(pf, x.song);
       if (me === G || me === o.address || me === v()) return "done";
-      const Ze = await s.request("listening.signPlay", {
+      const Qe = await s.request("listening.signPlay", {
         core: pf,
         song: x.song,
         receipt: x.id,
-        fee: nt().toString(),
-        nonce: Ne.toString(),
+        fee: tt().toString(),
+        nonce: Be.toString(),
         balance: K.toString(),
         ...C ? { from: "root" } : {}
-      }), ot = {
+      }), rt = {
         id: x.id,
         address: G,
         kind: "play",
@@ -13372,22 +13372,22 @@ function AT(e) {
         song: x.song,
         recipient: me,
         amount: "50",
-        fee: nt().toString(),
-        nonce: Ne.toString(),
+        fee: tt().toString(),
+        nonce: Be.toString(),
         created: e.now(),
         status: "signed",
-        raw: Ze.raw,
-        txid: Ze.txid,
+        raw: Qe.raw,
+        txid: Qe.txid,
         // Display only: the radio's title and artist for this song, kept with the public history.
         ...x.title ? { title: String(x.title).slice(0, 120) } : {},
         ...x.artist ? { artist: String(x.artist).slice(0, 120) } : {}
       };
-      e.validate(ot), se(ot);
+      e.validate(rt), se(rt);
       const yt = x.title ? `“${x.title}”${x.artist ? ` by ${x.artist}` : ""}` : `song #${x.song}`;
       try {
-        await e.chain.broadcast(Ze.raw, Ze.txid), se({ ...ot, status: "pending" }), S = `♪ Paid ${yt}${C ? " from your main credits" : ""}`, L = "";
+        await e.chain.broadcast(Qe.raw, Qe.txid), se({ ...rt, status: "pending" }), S = `♪ Paid ${yt}${C ? " from your main credits" : ""}`, L = "";
       } catch (mt) {
-        se({ ...ot, status: Na(mt) ? "failed" : "unknown", note: mt.message, ...Na(mt) ? { raw: void 0 } : {} }), L = mt.message;
+        se({ ...rt, status: Na(mt) ? "failed" : "unknown", note: mt.message, ...Na(mt) ? { raw: void 0 } : {} }), L = mt.message;
       }
       return o = await Kn(s), "done";
     } catch (y) {
@@ -13397,10 +13397,10 @@ function AT(e) {
       f = !1, e.changed();
     }
   }
-  function vs(x) {
-    return !(t != null && t.here) || !["ready", "fund", "over", "locked", "link", "loading"].includes(Br()) || ke("like") ? !1 : (Qn(x), !0);
+  function As(x) {
+    return !(t != null && t.here) || !["ready", "fund", "over", "locked", "link", "loading"].includes(Br()) || ke("like") ? !1 : (er(x), !0);
   }
-  async function Qn(x) {
+  async function er(x) {
     const T = x.title ? `“${x.title}”` : `song #${x.song}`, y = (Yn) => {
       var wo;
       L = Yn, S = "";
@@ -13409,69 +13409,69 @@ function AT(e) {
       } catch {
       }
       e.changed();
-    }, C = _e(), G = Br(), K = v(), Ne = C && (G === "fund" || G === "over") ? "ready" : G, me = B() ? De() : K;
-    if (Ne === "locked") {
-      w = { ...x, at: e.now() }, Ft(`Unlock to like ${T}. It sends straight after.`);
+    }, C = ht(), G = Br(), K = v(), Be = C && (G === "fund" || G === "over") ? "ready" : G, me = B() ? Fe() : K;
+    if (Be === "locked") {
+      w = { ...x, at: e.now() }, jt(`Unlock to like ${T}. It sends straight after.`);
       return;
     }
-    if (Ne === "wrong-wallet") return y(Bo());
-    if (Ne === "link") return y("Link the listening wallet to your main wallet first, so your likes count for it.");
+    if (Be === "wrong-wallet") return y(Bo());
+    if (Be === "link") return y("Link the listening wallet to your main wallet first, so your likes count for it.");
     if (B() && ke("standalone")) return y("The listening wallet box needs an update before it can like on its own. Try again shortly.");
-    if (Ne === "fund") return y("Top up the listening wallet to like: each like or unlike costs 0.0003 STX.");
-    if (Ne === "over") return y("Return the excess first: the listening wallet holds more than 1 STX.");
+    if (Be === "fund") return y("Top up the listening wallet to like: each like or unlike costs 0.0003 STX.");
+    if (Be === "over") return y("Return the excess first: the listening wallet holds more than 1 STX.");
     if (C) {
-      await F(!0);
-      const Yn = Fe();
-      if (tt(Yn))
+      await j(!0);
+      const Yn = Ee();
+      if (He(Yn))
         return e.changed(), y(qu);
     }
-    if (Ne !== "ready" || !me) return y("Still checking the listening wallet. Try the heart again in a moment.");
+    if (Be !== "ready" || !me) return y("Still checking the listening wallet. Try the heart again in a moment.");
     if (!(o != null && o.session)) return y("Paying is switched off. Switch it on to like from the listening wallet.");
     if (!P) return y("Pay-per-play is running in another tab. Like from that tab.");
-    const Ze = R(De()).find((Yn) => Yn.kind === "like" && Yn.song === x.song);
-    if (Ze && Ta.includes(Ze.status))
+    const Qe = F(Fe()).find((Yn) => Yn.kind === "like" && Yn.song === x.song);
+    if (Qe && Ta.includes(Qe.status))
       return y(`Your last like for ${T} is still on its way. It can change again once it confirms.`);
     if (l) return y("One like at a time: your last one is still being sent.");
-    if ((Ze == null ? void 0 : Ze.status) === "confirmed" && e.now() - (Ze.confirmedAt ?? 0) < vT)
+    if ((Qe == null ? void 0 : Qe.status) === "confirmed" && e.now() - (Qe.confirmedAt ?? 0) < vT)
       return y(`Your like for ${T} has only just confirmed. Try again in a moment.`);
-    let ot;
+    let rt;
     g = !0;
     try {
-      ot = e.likeState ? (await e.likeState(me, x.song)).by : x.likedBy ?? [];
+      rt = e.likeState ? (await e.likeState(me, x.song)).by : x.likedBy ?? [];
     } catch {
-      ot = x.likedBy;
+      rt = x.likedBy;
     } finally {
       g = !1;
     }
-    if (!ot) return y(`Could not check ${T} right now. Try the heart again.`);
-    const yt = De(), $n = ((Ze == null ? void 0 : Ze.status) === "confirmed" && typeof Ze.liked == "boolean" && e.now() - (Ze.confirmedAt ?? Ze.created) < 5 * 6e4 ? Ze.liked : void 0) ?? ot.includes(yt);
-    if (!$n && ot.some((Yn) => Yn !== yt)) return y(B() ? `${T} was liked from another wallet of yours. Unlike it there.` : `${T} was liked from your main wallet${ot.includes(K) ? "" : " or another listening wallet"}. Unlike it there (♥ ON-CHAIN).`);
+    if (!rt) return y(`Could not check ${T} right now. Try the heart again.`);
+    const yt = Fe(), $n = ((Qe == null ? void 0 : Qe.status) === "confirmed" && typeof Qe.liked == "boolean" && e.now() - (Qe.confirmedAt ?? Qe.created) < 5 * 6e4 ? Qe.liked : void 0) ?? rt.includes(yt);
+    if (!$n && rt.some((Yn) => Yn !== yt)) return y(B() ? `${T} was liked from another wallet of yours. Unlike it there.` : `${T} was liked from your main wallet${rt.includes(K) ? "" : " or another listening wallet"}. Unlike it there (♥ ON-CHAIN).`);
     await os({ song: x.song, liked: !$n, title: x.title, artist: x.artist });
   }
   async function os(x) {
     var C, G, K;
     if (l) {
-      Ft("Still sending your last like. Try again in a moment.");
+      jt("Still sending your last like. Try again in a moment.");
       return;
     }
     l = !0;
-    const T = x.title ? `“${x.title}”${x.artist ? ` by ${x.artist}` : ""}` : `song #${x.song}`, y = e.wait ?? ((Ne) => new Promise((me) => setTimeout(me, Ne)));
+    const T = x.title ? `“${x.title}”${x.artist ? ` by ${x.artist}` : ""}` : `song #${x.song}`, y = e.wait ?? ((Be) => new Promise((me) => setTimeout(me, Be)));
     try {
-      Ft(`${x.liked ? "Liking" : "Unliking"} ${T}…`);
-      const Ne = e.now() + 12e4;
-      for (; f || (_e() ? R(De()).some(($n) => Ta.includes($n.status)) : H().length); ) {
-        if (e.now() > Ne) throw new Error("An earlier payment is still confirming. Try the like again shortly.");
+      jt(`${x.liked ? "Liking" : "Unliking"} ${T}…`);
+      const Be = e.now() + 12e4;
+      for (; f || (ht() ? F(Fe()).some(($n) => Ta.includes($n.status)) : H().length); ) {
+        if (e.now() > Be) throw new Error("An earlier payment is still confirming. Try the like again shortly.");
         await y(5e3), await Mr(!0);
       }
-      if (!_e() && Br() !== "ready" || (o == null ? void 0 : o.state) !== "unlocked" || !o.session) throw new Error("Paying stopped before the like was sent.");
-      const me = De(), { balance: Ze, nonce: ot } = await e.chain.account(me);
-      if (_e() ? u = { for: me, value: Ze, at: e.now() } : (i = Ze, a = e.now()), tt(Ze)) throw new Error(qu);
+      if (!ht() && Br() !== "ready" || (o == null ? void 0 : o.state) !== "unlocked" || !o.session) throw new Error("Paying stopped before the like was sent.");
+      const me = Fe(), { balance: Qe, nonce: rt } = await e.chain.account(me);
+      if (ht() ? u = { for: me, value: Qe, at: e.now() } : (i = Qe, a = e.now()), He(Qe)) throw new Error(qu);
       const yt = await s.request("listening.signLike", {
         song: x.song,
         liked: x.liked,
-        fee: et().toString(),
-        nonce: ot.toString(),
-        balance: Ze.toString()
+        fee: Ye().toString(),
+        nonce: rt.toString(),
+        balance: Qe.toString()
       }), mt = {
         id: mf(),
         address: me,
@@ -13481,8 +13481,8 @@ function AT(e) {
         liked: x.liked,
         recipient: "",
         amount: "0",
-        fee: et().toString(),
-        nonce: ot.toString(),
+        fee: Ye().toString(),
+        nonce: rt.toString(),
         created: e.now(),
         status: "signed",
         raw: yt.raw,
@@ -13504,8 +13504,8 @@ function AT(e) {
         }
       }
       o = await Kn(s);
-    } catch (Ne) {
-      L = "Like not sent: " + (Ne instanceof Error ? Ne.message : "the listening wallet is unavailable");
+    } catch (Be) {
+      L = "Like not sent: " + (Be instanceof Error ? Be.message : "the listening wallet is unavailable");
       try {
         (K = e.likeFailed) == null || K.call(e, x.song);
       } catch {
@@ -13514,7 +13514,7 @@ function AT(e) {
       l = !1, e.changed(), mo();
     }
   }
-  return { snapshot: ma, refresh: Mr, onListened: Ci, heart: vs, toggleLike: Qn, ...vr };
+  return { snapshot: ma, refresh: Mr, onListened: Ci, heart: As, toggleLike: er, ...vr };
 }
 const I2 = ["Connect", "Passkey", "Link & fund", "Listen"], C2 = ["Passkey", "Add 1 STX", "Listen"], Gh = (e) => e ? C2 : I2;
 function ET(e) {
@@ -14301,15 +14301,15 @@ function Xm(e, t = "") {
   return Object.hasOwn(Vm, String(e)) ? Vm[String(e)] : t;
 }
 const Mc = FL, FN = "Create a prefunded Xtrata radio gift batch", jN = (e) => ({
-  domain: dr({ name: Gt(m0), version: Gt("1"), "chain-id": Fn(1) }),
-  message: dr({
-    purpose: Gt(FN),
-    creator: Gt(e.creator),
+  domain: fr({ name: qt(m0), version: qt("1"), "chain-id": Fn(1) }),
+  message: fr({
+    purpose: qt(FN),
+    creator: qt(e.creator),
     count: Fn(e.count),
     amount: Fn(BigInt(e.amount)),
-    label: Gt(e.label),
+    label: qt(e.label),
     issued: Fn(e.issued),
-    ...e.player ? { player: Gt(e.player) } : {}
+    ...e.player ? { player: qt(e.player) } : {}
   })
 }), D2 = (e, t, n = fo) => Tn + BigInt(e) * Gn(n) + (t ? Id : 0n), RN = (e, t = fo) => Number((y0 - Tn - (e ? Id : 0n)) / Gn(t)), F2 = (e, t) => BigInt(e) * (t + Vu);
 function zN(e, t, n, r = fo) {
@@ -14328,8 +14328,8 @@ function zN(e, t, n, r = fo) {
   };
 }
 const VN = (e) => e >= m2 && e <= y0, XN = 90, Gm = [30, 90], GN = "Extend my prefunded Xtrata radio gift batches; no spending permission", qN = (e) => ({
-  domain: dr({ name: Gt(m0), version: Gt("1"), "chain-id": Fn(1) }),
-  message: dr({ purpose: Gt(GN), creator: Gt(e.creator), batch: Gt(e.batch), days: Fn(e.days), issued: Fn(e.issued) })
+  domain: fr({ name: qt(m0), version: qt("1"), "chain-id": Fn(1) }),
+  message: fr({ purpose: qt(GN), creator: qt(e.creator), batch: qt(e.batch), days: Fn(e.days), issued: Fn(e.issued) })
 }), Xc = [
   { id: "diamond", name: "Diamond", min: 1e3, mark: "◆" },
   { id: "gold", name: "Gold", min: 500, mark: "★" },
@@ -14435,11 +14435,11 @@ function Ku() {
   const e = window.XtrataRadioConnectStacks;
   e ? e() : (t = document.getElementById("radio-wallet-connect")) == null || t.click();
 }
-const Bi = "xtrata.radio.gift.incoming.v1", Wm = (e) => "xtrata.radio.gift.mine.v1:" + e, Jm = (e) => "xtrata.radio.gift.batches.v1:" + e, Xe = (e, t = "", n = "") => {
+const Bi = "xtrata.radio.gift.incoming.v1", Wm = (e) => "xtrata.radio.gift.mine.v1:" + e, Jm = (e) => "xtrata.radio.gift.batches.v1:" + e, Ge = (e, t = "", n = "") => {
   const r = document.createElement(e);
   return t && (r.textContent = t), n && (r.className = n), r;
 }, Pn = (e, t, n = "") => {
-  const r = Xe("button", e, n);
+  const r = Ge("button", e, n);
   return r.type = "button", r.onclick = t, r;
 }, Tc = (e, t) => {
   const n = document.createElement("option");
@@ -14496,7 +14496,7 @@ function nB(e) {
   let g = {};
   const w = (I) => {
     if (g.box) return g.box;
-    const Q = Xe("div", "", "ppp-gift-check");
+    const Q = Ge("div", "", "ppp-gift-check");
     g.box = Q;
     const le = () => {
       const Z = window.turnstile;
@@ -14517,39 +14517,39 @@ function nB(e) {
   };
   let S;
   async function L(I) {
-    var Z, ee, ve, We, Ve, Me, Tt, lt, At;
+    var Z, ee, ve, Je, Xe, Me, Nt, ct, Et;
     if (!t || t.claiming || !I.listening) return;
     const Q = !!((Z = t.view) != null && Z.player);
     if (Q && !I.root) return;
     t.claiming = !0, t.error = void 0, (ee = e.claiming) == null || ee.call(e, !0), e.changed();
-    const le = async (Xt) => {
-      const Dt = await fetch("/radio/gift/claim", {
+    const le = async (Gt) => {
+      const Ft = await fetch("/radio/gift/claim", {
         method: "POST",
         headers: { "content-type": "application/json" },
         cache: "no-store",
         signal: AbortSignal.timeout(3e4),
-        body: JSON.stringify({ code: t.code, turnstile: g.token, ...Xt })
+        body: JSON.stringify({ code: t.code, turnstile: g.token, ...Gt })
       });
-      return { res: Dt, r: await Dt.json().catch(() => ({})) };
+      return { res: Ft, r: await Ft.json().catch(() => ({})) };
     };
     try {
-      let Xt = 0, Dt = I.listening, Et;
+      let Gt = 0, Ft = I.listening, $t;
       if (Q) {
         const hn = Number((ve = await e.json("/radio/gift/slots?root=" + encodeURIComponent(I.root))) == null ? void 0 : ve.next);
         if (!Number.isSafeInteger(hn) || hn < 1) throw new Error("Could not pick a wallet number for this album. Try again.");
-        Xt = hn;
+        Gt = hn;
         for (let To = 0; ; To++) {
-          const Fr = await e.album.bind(Xt);
-          if (Dt = Fr.address, Et = await le({ wallet: Dt, binding: Fr }), Et.res.status === 409 && /just taken/.test(((We = Et.r) == null ? void 0 : We.error) || "") && To < 5) {
-            Xt += 1;
+          const Fr = await e.album.bind(Gt);
+          if (Ft = Fr.address, $t = await le({ wallet: Ft, binding: Fr }), $t.res.status === 409 && /just taken/.test(((Je = $t.r) == null ? void 0 : Je.error) || "") && To < 5) {
+            Gt += 1;
             continue;
           }
           break;
         }
-      } else Et = await le({ wallet: Dt });
-      const { res: mn, r: qn } = Et;
+      } else $t = await le({ wallet: Ft });
+      const { res: mn, r: qn } = $t;
       if (mn.status === 503 && /sending another gift/.test((qn == null ? void 0 : qn.error) || "")) {
-        t.waiting = !0, (Ve = e.claiming) == null || Ve.call(e, !0), clearTimeout(S), S = setTimeout(() => {
+        t.waiting = !0, (Xe = e.claiming) == null || Xe.call(e, !0), clearTimeout(S), S = setTimeout(() => {
           t && (t.waiting = !1, e.changed());
         }, 12e3);
         return;
@@ -14562,64 +14562,64 @@ function nB(e) {
         const Fr = /topping up/.test(hn) ? "Your gift is waiting for the gift fund to be topped up. It arrives by itself once it is: you can leave this page open." : /not paid for yet/.test(hn) ? "Your gift is waiting for its sender’s payment to confirm. It arrives by itself once it does." : /being sent to another wallet/.test(hn) ? "Your gift is busy for a moment. Checking again…" : "Still sending your gift… the network is slow, trying again.";
         throw Object.assign(new Error(Fr), { retry: !0, slow: /topping up|not paid for yet/.test(hn) });
       }
-      t.done = !0, e.store.set(Bi, null), Q ? await e.album.arrived(Xt, Dt, qn.txid, BigInt(qn.amount)) : e.giftSent(qn.txid, BigInt(qn.amount));
-    } catch (Xt) {
-      const Dt = Xt, Et = Dt.name === "TypeError" || Dt.name === "AbortError" || Dt.name === "TimeoutError" || /wallet number/i.test(Dt.message);
-      if (Dt.retry || Et) {
+      t.done = !0, e.store.set(Bi, null), Q ? await e.album.arrived(Gt, Ft, qn.txid, BigInt(qn.amount)) : e.giftSent(qn.txid, BigInt(qn.amount));
+    } catch (Gt) {
+      const Ft = Gt, $t = Ft.name === "TypeError" || Ft.name === "AbortError" || Ft.name === "TimeoutError" || /wallet number/i.test(Ft.message);
+      if (Ft.retry || $t) {
         const mn = t.tries ?? 0;
-        t.tries = mn + 1, t.retry = { text: Dt.retry ? Dt.message : "Still sending your gift… the network is slow, trying again." }, (Me = e.claiming) == null || Me.call(e, !0), clearTimeout(S), S = setTimeout(() => {
+        t.tries = mn + 1, t.retry = { text: Ft.retry ? Ft.message : "Still sending your gift… the network is slow, trying again." }, (Me = e.claiming) == null || Me.call(e, !0), clearTimeout(S), S = setTimeout(() => {
           t && (t.retry = void 0, e.changed());
-        }, Dt.slow ? 6e4 : n(mn));
+        }, Ft.slow ? 6e4 : n(mn));
       } else
-        t.error = Dt.message, (Tt = e.claiming) == null || Tt.call(e, !1);
+        t.error = Ft.message, (Nt = e.claiming) == null || Nt.call(e, !1);
       g.token = void 0;
       try {
-        (At = (lt = window.turnstile) == null ? void 0 : lt.reset) == null || At.call(lt, g.box);
+        (Et = (ct = window.turnstile) == null ? void 0 : ct.reset) == null || Et.call(ct, g.box);
       } catch {
       }
     } finally {
       t.claiming = !1, e.changed();
     }
   }
-  let O = null;
+  let U = null;
   function D(I) {
     if (!I.listening || !I.depositPending || I.step !== "fund")
-      return O = null, [];
-    if (!O || O.wallet !== I.listening || e.now() - O.at > 3e4) {
+      return U = null, [];
+    if (!U || U.wallet !== I.listening || e.now() - U.at > 3e4) {
       const le = I.listening;
-      O = { ...(O == null ? void 0 : O.wallet) === le ? O : {}, wallet: le, at: e.now() }, e.json("/radio/gift/for?wallet=" + encodeURIComponent(le)).then((Z) => {
+      U = { ...(U == null ? void 0 : U.wallet) === le ? U : {}, wallet: le, at: e.now() }, e.json("/radio/gift/for?wallet=" + encodeURIComponent(le)).then((Z) => {
         var ee, ve;
-        (O == null ? void 0 : O.wallet) === le && (O.state = (ee = Z == null ? void 0 : Z.gift) == null ? void 0 : ee.state, O.problem = ((ve = Z == null ? void 0 : Z.gift) == null ? void 0 : ve.problem) ?? null, e.changed());
+        (U == null ? void 0 : U.wallet) === le && (U.state = (ee = Z == null ? void 0 : Z.gift) == null ? void 0 : ee.state, U.problem = ((ve = Z == null ? void 0 : Z.gift) == null ? void 0 : ve.problem) ?? null, e.changed());
       }).catch(() => {
       });
     }
-    if (!(O.state === "sending" && O.problem)) return [];
-    const Q = Xe("p", "🎁 Your gift is taking a little longer than usual to go out. It is retried automatically: no need to do anything.", "ppp-warn");
-    return Q.title = `Network reply: ${O.problem}`, [Q];
+    if (!(U.state === "sending" && U.problem)) return [];
+    const Q = Ge("p", "🎁 Your gift is taking a little longer than usual to go out. It is retried automatically: no need to do anything.", "ppp-warn");
+    return Q.title = `Network reply: ${U.problem}`, [Q];
   }
   function A(I, Q, le = !1) {
-    var Me, Tt;
-    const Z = Q.player, ee = BigInt(Q.amount), ve = le ? [] : [Xe("p", `🎁 ${l(Q)} sent you “${Z.title}”${Z.subtitle ? ` by ${Z.subtitle}` : ""}: ${Ur(Z).length} ${Ur(Z).length === 1 ? "song" : "songs"} and ${Cc(ee).toLocaleString()} plays of on-chain music.`, "ppp-gift")];
+    var Me, Nt;
+    const Z = Q.player, ee = BigInt(Q.amount), ve = le ? [] : [Ge("p", `🎁 ${l(Q)} sent you “${Z.title}”${Z.subtitle ? ` by ${Z.subtitle}` : ""}: ${Ur(Z).length} ${Ur(Z).length === 1 ? "song" : "songs"} and ${Cc(ee).toLocaleString()} plays of on-chain music.`, "ppp-gift")];
     if (!(!!I.root && ["fund", "ready", "over", "link"].includes(I.step))) {
       if (le) return ve;
-      if (ve.push(Xe("p", I.step === "intro" ? "Tap below and use your face or fingerprint. Your album arrives in a few seconds." : I.step === "locked" ? "Unlock your player and the album arrives." : "Open your player and the album arrives.", "ppp-mute")), I.step === "intro") {
-        const lt = document.createElement("details");
-        lt.className = "ppp-how";
-        const At = document.createElement("summary");
-        At.textContent = "How does this work?", lt.append(At, Xe("p", "Your device makes a passkey: a private key that never leaves it, and that works as your wallet on Stacks. Each album goes into its own numbered wallet under that passkey, so you can keep as many albums as you like.", "ppp-mute")), ve.push(lt);
+      if (ve.push(Ge("p", I.step === "intro" ? "Tap below and use your face or fingerprint. Your album arrives in a few seconds." : I.step === "locked" ? "Unlock your player and the album arrives." : "Open your player and the album arrives.", "ppp-mute")), I.step === "intro") {
+        const ct = document.createElement("details");
+        ct.className = "ppp-how";
+        const Et = document.createElement("summary");
+        Et.textContent = "How does this work?", ct.append(Et, Ge("p", "Your device makes a passkey: a private key that never leaves it, and that works as your wallet on Stacks. Each album goes into its own numbered wallet under that passkey, so you can keep as many albums as you like.", "ppp-mute")), ve.push(ct);
       }
       return ve;
     }
     if (I.walletCannotAlbums)
-      return ve.push(Xe("p", "The listening wallet box is still updating. The album arrives as soon as it has: reload in a few minutes.", "ppp-warn")), ve;
-    const Ve = (Tt = (Me = I.gate) == null ? void 0 : Me.gifts) == null ? void 0 : Tt.turnstileSiteKey;
-    return Ve && !g.token ? ve.push(Xe("p", "One quick check and it is yours:", "ppp-mute"), w(Ve)) : !t.claiming && !t.error && !t.waiting && !t.retry && k(() => L(I)), ve.push(...E(I, "Sending your album…")), ve;
+      return ve.push(Ge("p", "The listening wallet box is still updating. The album arrives as soon as it has: reload in a few minutes.", "ppp-warn")), ve;
+    const Xe = (Nt = (Me = I.gate) == null ? void 0 : Me.gifts) == null ? void 0 : Nt.turnstileSiteKey;
+    return Xe && !g.token ? ve.push(Ge("p", "One quick check and it is yours:", "ppp-mute"), w(Xe)) : !t.claiming && !t.error && !t.waiting && !t.retry && k(() => L(I)), ve.push(...E(I, "Sending your album…")), ve;
   }
   function E(I, Q) {
     const le = [];
-    return t.claiming || t.waiting ? le.push(Xe("p", t.waiting ? "Another gift is on its way out first. Yours is next…" : Q, "ppp-cyan")) : t.retry && le.push(Xe("p", t.retry.text, "ppp-warn"), Pn("Try now", () => {
+    return t.claiming || t.waiting ? le.push(Ge("p", t.waiting ? "Another gift is on its way out first. Yours is next…" : Q, "ppp-cyan")) : t.retry && le.push(Ge("p", t.retry.text, "ppp-warn"), Pn("Try now", () => {
       clearTimeout(S), t.retry = void 0, L(I);
-    }, "quiet")), t.error && /already have this album/i.test(t.error) ? le.push(Xe("p", "You already have this album: it is in My albums. This copy is still free, so pass it on to a friend who would love it.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")) : t.error && le.push(Xe("p", t.error, "ppp-bad"), Pn("Try again", () => {
+    }, "quiet")), t.error && /already have this album/i.test(t.error) ? le.push(Ge("p", "You already have this album: it is in My albums. This copy is still free, so pass it on to a friend who would love it.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")) : t.error && le.push(Ge("p", t.error, "ppp-bad"), Pn("Try again", () => {
       t.error = void 0, L(I);
     })), le;
   }
@@ -14630,39 +14630,39 @@ function nB(e) {
     (!!(t.claiming || t.waiting || t.retry) || !I.linked && !I.creditedTo && (I.createdHere || I.brandNew || !!((Q = t.view) != null && Q.player)) && (I.balance ?? 0n) === 0n && !I.entries.length);
   };
   function X(I, Q = {}) {
-    var Dt, Et, mn, qn;
+    var Ft, $t, mn, qn;
     const le = D(I);
     if (!t || ["off", "elsewhere"].includes(I.step)) return le;
     const Z = t.view;
-    if (t.error && !Z) return [Xe("p", `🎁 ${t.error}`, "ppp-warn")];
-    if (!Z) return [Xe("p", t.retry ? `🎁 ${t.retry.text}` : "🎁 Checking your gift…", t.retry ? "ppp-warn" : "ppp-mute")];
+    if (t.error && !Z) return [Ge("p", `🎁 ${t.error}`, "ppp-warn")];
+    if (!Z) return [Ge("p", t.retry ? `🎁 ${t.retry.text}` : "🎁 Checking your gift…", t.retry ? "ppp-warn" : "ppp-mute")];
     if (t.done) return le;
-    if (Z.status === "claimed" || Z.status === "claiming") return [Xe("p", "🎁 This gift link has already been used.", "ppp-mute")];
-    if (["expired", "refunding", "refunded"].includes(Z.status)) return [Xe("p", "🎁 This gift link has expired.", "ppp-mute")];
-    if (Z.status === "pending-deposit") return [Xe("p", `🎁 ${l(Z)} is still sending this gift. Check back in a few minutes.`, "ppp-warn")];
+    if (Z.status === "claimed" || Z.status === "claiming") return [Ge("p", "🎁 This gift link has already been used.", "ppp-mute")];
+    if (["expired", "refunding", "refunded"].includes(Z.status)) return [Ge("p", "🎁 This gift link has expired.", "ppp-mute")];
+    if (Z.status === "pending-deposit") return [Ge("p", `🎁 ${l(Z)} is still sending this gift. Check back in a few minutes.`, "ppp-warn")];
     if (Z.player) return [...A(I, Z, !!Q.bare), ...le];
-    const ee = !!I.listening && (!(I.createdHere || I.brandNew) || !!I.linked || !!I.creditedTo || (I.balance ?? 0n) > 0n || I.entries.length > 0), ve = ee ? ((Dt = e.claimNew) == null ? void 0 : Dt.call(e, I)) ?? null : null, We = ve ? ((Et = e.replaceOld) == null ? void 0 : Et.call(e, I)) ?? null : null;
-    if (ve && We)
+    const ee = !!I.listening && (!(I.createdHere || I.brandNew) || !!I.linked || !!I.creditedTo || (I.balance ?? 0n) > 0n || I.entries.length > 0), ve = ee ? ((Ft = e.claimNew) == null ? void 0 : Ft.call(e, I)) ?? null : null, Je = ve ? (($t = e.replaceOld) == null ? void 0 : $t.call(e, I)) ?? null : null;
+    if (ve && Je)
       return [
-        Xe("p", "🎁 A free player is waiting, and this device already has a player you made before. Replace the old one to end up with a single player that has 24 backup words: its balance is sent back first, then it is removed from this device. Or keep both as two separate players.", "ppp-mute"),
-        Pn("Replace my old player", We, "primary"),
+        Ge("p", "🎁 A free player is waiting, and this device already has a player you made before. Replace the old one to end up with a single player that has 24 backup words: its balance is sent back first, then it is removed from this device. Or keep both as two separate players.", "ppp-mute"),
+        Pn("Replace my old player", Je, "primary"),
         Pn("Keep both players", ve, "quiet"),
         Pn("Not now", f, "quiet")
       ];
     if (ve)
       return [
-        Xe("p", "🎁 This device already has a player you made before. You can claim this free one as a new, separate player with its own passkey. Your existing player, and anything in it, stays exactly as it is; you can switch between them with “Use a different listening wallet”.", "ppp-mute"),
+        Ge("p", "🎁 This device already has a player you made before. You can claim this free one as a new, separate player with its own passkey. Your existing player, and anything in it, stays exactly as it is; you can switch between them with “Use a different listening wallet”.", "ppp-mute"),
         Pn("Claim it as a new player", ve, "primary"),
         Pn("Not now", f, "quiet")
       ];
     if (ee)
-      return [Xe("p", "🎁 You already have a player, so this free one is for someone new. Know a friend or someone in your family who loves music? Pass it on and bring them in.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")];
-    const Ve = BigInt(Z.amount), Me = Cc(Ve).toLocaleString(), Tt = Xe(
+      return [Ge("p", "🎁 You already have a player, so this free one is for someone new. Know a friend or someone in your family who loves music? Pass it on and bring them in.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")];
+    const Xe = BigInt(Z.amount), Me = Cc(Xe).toLocaleString(), Nt = Ge(
       "p",
-      `🎁 ${l(Z)} sent you ${Hr(Ve)} STX of on-chain music: about ${Me} paid plays.`,
+      `🎁 ${l(Z)} sent you ${Hr(Xe)} STX of on-chain music: about ${Me} paid plays.`,
       "ppp-gift"
-    ), lt = Q.bare ? [] : [Tt], At = !!I.listening && (I.createdHere || I.brandNew) && !I.linked && !I.creditedTo && I.step === "fund" && (I.balance ?? 1n) === 0n && !I.depositPending && !I.entries.length, Xt = (qn = (mn = I.gate) == null ? void 0 : mn.gifts) == null ? void 0 : qn.turnstileSiteKey;
-    return At ? (Xt && !g.token ? lt.push(Xe("p", "One quick check and it is yours:", "ppp-mute"), w(Xt)) : !t.claiming && !t.error && !t.waiting && !t.retry && k(() => L(I)), lt.push(...E(I, "Sending your gift…"))) : I.step === "intro" ? Q.bare || lt.push(Xe("p", "Tap below and use your face or fingerprint. Your gift arrives in a few seconds.", "ppp-mute")) : I.listening && I.linked ? lt.push(Xe("p", "You already have a player linked to your Stacks wallet, so this free one is for someone new. Know a friend who loves music? Pass it on and bring them in.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")) : I.listening && (I.balance ?? 0n) > 0n && lt.push(Xe("p", "Your player already has plays, so this free one is for someone new. Know a friend or someone in your family who loves music? Pass it on and bring them in.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")), lt;
+    ), ct = Q.bare ? [] : [Nt], Et = !!I.listening && (I.createdHere || I.brandNew) && !I.linked && !I.creditedTo && I.step === "fund" && (I.balance ?? 1n) === 0n && !I.depositPending && !I.entries.length, Gt = (qn = (mn = I.gate) == null ? void 0 : mn.gifts) == null ? void 0 : qn.turnstileSiteKey;
+    return Et ? (Gt && !g.token ? ct.push(Ge("p", "One quick check and it is yours:", "ppp-mute"), w(Gt)) : !t.claiming && !t.error && !t.waiting && !t.retry && k(() => L(I)), ct.push(...E(I, "Sending your gift…"))) : I.step === "intro" ? Q.bare || ct.push(Ge("p", "Tap below and use your face or fingerprint. Your gift arrives in a few seconds.", "ppp-mute")) : I.listening && I.linked ? ct.push(Ge("p", "You already have a player linked to your Stacks wallet, so this free one is for someone new. Know a friend who loves music? Pass it on and bring them in.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")) : I.listening && (I.balance ?? 0n) > 0n && ct.push(Ge("p", "Your player already has plays, so this free one is for someone new. Know a friend or someone in your family who loves music? Pass it on and bring them in.", "ppp-mute"), ...d(), Pn("Forget this gift link here", f, "quiet")), ct;
   }
   async function re(I, Q, le) {
     var Z;
@@ -14674,7 +14674,7 @@ function nB(e) {
     }
     return Q();
   }
-  const j = Xe("div", "", "ppp-gift-fold");
+  const R = Ge("div", "", "ppp-gift-fold");
   let M = 250000n, b = "", _ = "";
   const W = (I) => {
     try {
@@ -14703,7 +14703,7 @@ function nB(e) {
       Q = await e.json("/radio/gift/create", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ gifter: I, amount: M.toString() }) });
       const le = W(I);
       le.unshift({ id: Q.id, code: Q.code, amount: M.toString(), at: e.now() }), z(I, le), b = "Approve the gift in your wallet…", e.changed();
-      const Z = await e.pay(I, Q.depositTo, BigInt(Q.deposit), Q.memo), ee = W(I), ve = ee.find((We) => We.id === Q.id);
+      const Z = await e.pay(I, Q.depositTo, BigInt(Q.deposit), Q.memo), ee = W(I), ve = ee.find((Je) => Je.id === Q.id);
       ve && (ve.txid = Z, ve.view = { status: "pending-deposit", amount: M.toString(), source: "friend", from: I, label: "", expires: 0 }), z(I, ee), _ = "Sent ✓ Your link works as soon as the payment confirms (a few minutes).", q(I);
     } catch (le) {
       _ = le.message || "Not sent.";
@@ -14724,12 +14724,12 @@ function nB(e) {
     if (!b) {
       b = "Checking the player…", _ = "", e.changed();
       try {
-        const Z = Q.tracks.split(/[\s,]+/).filter(Boolean).map((lt) => Number(lt.replace(/^#/, ""))), ee = (Q.explicit ?? "").split(/[\s,]+/).map((lt) => lt.replace(/^#/, "")).filter(Boolean).map(Number), ve = w0({ title: Q.title.trim(), subtitle: Q.subtitle.trim(), tracks: Z, cover: (le = Q.cover) != null && le.trim() ? Number(Q.cover.trim().replace(/^#/, "")) : null, ...ee.length ? { explicit: ee } : {} });
+        const Z = Q.tracks.split(/[\s,]+/).filter(Boolean).map((ct) => Number(ct.replace(/^#/, ""))), ee = (Q.explicit ?? "").split(/[\s,]+/).map((ct) => ct.replace(/^#/, "")).filter(Boolean).map(Number), ve = w0({ title: Q.title.trim(), subtitle: Q.subtitle.trim(), tracks: Z, cover: (le = Q.cover) != null && le.trim() ? Number(Q.cover.trim().replace(/^#/, "")) : null, ...ee.length ? { explicit: ee } : {} });
         b = "Sign in your wallet…", e.changed();
-        const We = { admin: I, hash: w2(ve), issued: e.now() }, Ve = await e.sign(I, zL(We));
+        const Je = { admin: I, hash: w2(ve), issued: e.now() }, Xe = await e.sign(I, zL(Je));
         b = "Making the player…", e.changed();
-        const Me = await e.json("/radio/gift/player", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ definition: ve, request: We, signature: Ve }) }), Tt = Pe(I).filter((lt) => lt.id !== Me.id);
-        Tt.unshift({ id: Me.id, title: Me.title, tracks: Me.tracks }), e.store.set(ye(I), JSON.stringify(Tt.slice(0, 30))), _ = `${Me.existing ? "That player already exists" : "Player made"} ✓ “${Me.title}” · ${Me.tracks} songs. Pick it below for a batch.`;
+        const Me = await e.json("/radio/gift/player", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ definition: ve, request: Je, signature: Xe }) }), Nt = Pe(I).filter((ct) => ct.id !== Me.id);
+        Nt.unshift({ id: Me.id, title: Me.title, tracks: Me.tracks }), e.store.set(ye(I), JSON.stringify(Nt.slice(0, 30))), _ = `${Me.existing ? "That player already exists" : "Player made"} ✓ “${Me.title}” · ${Me.tracks} songs. Pick it below for a batch.`;
       } catch (Z) {
         _ = Z.message || "Not made.";
       } finally {
@@ -14744,21 +14744,21 @@ function nB(e) {
     } catch {
       return [];
     }
-  }, ce = (I, Q) => e.store.set(Jm(I), JSON.stringify([...Q.filter((le) => le.codes.length), ...Q.filter((le) => !le.codes.length)].slice(0, 80))), $e = (I) => !!I.view && I.view.status === "live" && I.view.copies.waiting + I.view.copies.claiming + I.view.copies.refunding === 0, Te = (I, Q) => e.json(I, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Q) });
-  let Qe = 0;
-  async function Vt(I) {
+  }, ce = (I, Q) => e.store.set(Jm(I), JSON.stringify([...Q.filter((le) => le.codes.length), ...Q.filter((le) => !le.codes.length)].slice(0, 80))), Ie = (I) => !!I.view && I.view.status === "live" && I.view.copies.waiting + I.view.copies.claiming + I.view.copies.refunding === 0, Ne = (I, Q) => e.json(I, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Q) });
+  let et = 0;
+  async function Xt(I) {
     const Q = P(I);
     for (const Z of Q)
-      if (!$e(Z))
+      if (!Ie(Z))
         try {
-          Z.view = !Z.view || Z.view.status === "pending-deposit" ? await Te("/radio/gift/batch/confirm", { id: Z.id, ...Z.txid ? { txid: Z.txid } : {} }) : await e.json("/radio/gift/batch?id=" + Z.id), Z.error = void 0;
+          Z.view = !Z.view || Z.view.status === "pending-deposit" ? await Ne("/radio/gift/batch/confirm", { id: Z.id, ...Z.txid ? { txid: Z.txid } : {} }) : await e.json("/radio/gift/batch?id=" + Z.id), Z.error = void 0;
         } catch (ee) {
           Z.error = ee.message;
         }
     try {
       const Z = await e.json("/radio/gift/batches?creator=" + encodeURIComponent(I));
       for (const ee of (Z == null ? void 0 : Z.batches) ?? []) {
-        const ve = Q.find((We) => We.id === ee.id);
+        const ve = Q.find((Je) => Je.id === ee.id);
         if (ve) {
           ve.error || (ve.view = ee);
           continue;
@@ -14775,13 +14775,13 @@ function nB(e) {
     }
     ce(I, [...le.values()]), e.changed();
   }
-  async function nt(I, Q) {
+  async function tt(I, Q) {
     const le = P(I).find((Z) => Z.id === Q);
     if (!(!le || !le.depositTo || b)) {
       b = "Approve the payment in your wallet…", _ = "", e.changed();
       try {
-        const Z = await e.pay(I, le.depositTo, BigInt(le.deposit), le.memo), ee = P(I), ve = ee.find((We) => We.id === Q);
-        ve && (ve.txid = Z), ce(I, ee), _ = "Paid ✓ Your links work as soon as the payment confirms (a few minutes).", b = "", Vt(I);
+        const Z = await e.pay(I, le.depositTo, BigInt(le.deposit), le.memo), ee = P(I), ve = ee.find((Je) => Je.id === Q);
+        ve && (ve.txid = Z), ce(I, ee), _ = "Paid ✓ Your links work as soon as the payment confirms (a few minutes).", b = "", Xt(I);
       } catch (Z) {
         _ = `${/cancel/i.test(Z.message) ? "Payment cancelled." : Z.message || "Not paid."} Your links are saved below. Tap Pay now when you are ready.`;
       } finally {
@@ -14798,15 +14798,15 @@ function nB(e) {
     b = "Sign in your wallet…", _ = "", e.changed();
     let ee = null;
     try {
-      const ve = { creator: I, count: Q.count, amount: Q.amount.toString(), label: le, issued: e.now(), ...Z ? { player: Z } : {} }, We = await e.sign(I, jN(ve));
-      b = "Making your links…", e.changed(), ee = await Te("/radio/gift/batch", { request: ve, signature: We });
-      const Ve = P(I);
-      Ve.unshift({ id: ee.id, codes: ee.codes, count: Q.count, amount: ee.amount, label: le, player: Z ?? null, depositTo: ee.depositTo, deposit: ee.deposit, memo: ee.memo, at: e.now() }), ce(I, Ve);
+      const ve = { creator: I, count: Q.count, amount: Q.amount.toString(), label: le, issued: e.now(), ...Z ? { player: Z } : {} }, Je = await e.sign(I, jN(ve));
+      b = "Making your links…", e.changed(), ee = await Ne("/radio/gift/batch", { request: ve, signature: Je });
+      const Xe = P(I);
+      Xe.unshift({ id: ee.id, codes: ee.codes, count: Q.count, amount: ee.amount, label: le, player: Z ?? null, depositTo: ee.depositTo, deposit: ee.deposit, memo: ee.memo, at: e.now() }), ce(I, Xe);
     } catch (ve) {
       _ = ve.message || "Not made.", b = "", e.changed();
       return;
     }
-    b = "", e.changed(), await nt(I, ee.id);
+    b = "", e.changed(), await tt(I, ee.id);
   }
   async function ne(I, Q, le) {
     if (!b) {
@@ -14814,12 +14814,12 @@ function nB(e) {
       try {
         const Z = { creator: I, batch: Q, days: le, issued: e.now() }, ee = await e.sign(I, qN(Z));
         b = "Extending…", e.changed();
-        const ve = await Te("/radio/gift/batch/extend", { request: Z, signature: ee }), We = P(I);
-        for (const Ve of (ve == null ? void 0 : ve.batches) ?? []) {
-          const Me = We.find((Tt) => Tt.id === Ve.id);
-          Me && (Me.view = Ve, Me.error = void 0);
+        const ve = await Ne("/radio/gift/batch/extend", { request: Z, signature: ee }), Je = P(I);
+        for (const Xe of (ve == null ? void 0 : ve.batches) ?? []) {
+          const Me = Je.find((Nt) => Nt.id === Xe.id);
+          Me && (Me.view = Xe, Me.error = void 0);
         }
-        ce(I, We), _ = ve != null && ve.extended ? `Extended ✓ ${ve.extended === 1 ? "That batch has" : `${ve.extended} batches have`} ${le} more days.` : "There was nothing live to extend.";
+        ce(I, Je), _ = ve != null && ve.extended ? `Extended ✓ ${ve.extended === 1 ? "That batch has" : `${ve.extended} batches have`} ${le} more days.` : "There was nothing live to extend.";
       } catch (Z) {
         _ = /cancel/i.test(Z.message || "") ? "Cancelled. Nothing changed." : Z.message || "Not extended.";
       } finally {
@@ -14827,23 +14827,23 @@ function nB(e) {
       }
     }
   }
-  const he = (I) => Math.max(0, Math.ceil((I - e.now()) / 864e5));
+  const fe = (I) => Math.max(0, Math.ceil((I - e.now()) / 864e5));
   function te(I, Q) {
     const le = Q.filter((ve) => {
-      var We;
-      return ((We = ve.view) == null ? void 0 : We.status) === "live" && ve.view.copies.waiting > 0;
+      var Je;
+      return ((Je = ve.view) == null ? void 0 : Je.status) === "live" && ve.view.copies.waiting > 0;
     });
     if (!le.length) return null;
-    const Z = Math.min(...le.map((ve) => ve.view.expires)), ee = Xe("p", "", "ppp-batch-extend");
-    ee.append(Xe("span", `${le.length} live ${le.length === 1 ? "batch" : "batches"} · the first runs out in ${he(Z)} days. Extend ${le.length === 1 ? "it" : "them all"}: `));
+    const Z = Math.min(...le.map((ve) => ve.view.expires)), ee = Ge("p", "", "ppp-batch-extend");
+    ee.append(Ge("span", `${le.length} live ${le.length === 1 ? "batch" : "batches"} · the first runs out in ${fe(Z)} days. Extend ${le.length === 1 ? "it" : "them all"}: `));
     for (const ve of Gm) {
-      const We = Pn(`+${ve} days`, () => void ne(I, "all", ve), "tiny");
-      We.disabled = !!b, ee.append(We);
+      const Je = Pn(`+${ve} days`, () => void ne(I, "all", ve), "tiny");
+      Je.disabled = !!b, ee.append(Je);
     }
     return ee;
   }
-  const v = () => R(!!_e.value, Fe.value, et.value);
-  function R(I, Q, le) {
+  const v = () => F(!!ht.value, Ee.value, Ye.value);
+  function F(I, Q, le) {
     const Z = Q === "max" ? RN(I) : Number(Q), ee = D2(Z, I), ve = Number(le);
     return !Number.isInteger(ve) || ve < 1 || ve > Mc ? { ok: !1, reason: `Make 1 to ${Mc} copies at a time.`, album: I, plays: Z, amount: ee, count: ve } : VN(ee) ? { ok: !0, reason: "", album: I, plays: Z, amount: ee, count: ve, bill: zN(ve, ee, I) } : { ok: !1, reason: "Each copy must be 0.01 to 1 STX.", album: I, plays: Z, amount: ee, count: ve };
   }
@@ -14854,9 +14854,9 @@ function nB(e) {
     if (!I.ok) return I.reason;
     const Q = I.bill;
     return `Each copy: ${I.plays.toLocaleString()} paid plays (${Hr(Q.holders)} to song holders, ${Hr(Q.fees)} network fees)${I.album ? `, ${Hr(Q.float)} for the album’s likes` : ""}, ${Hr(Q.reserve)} kept so a listener can return what is left, + ${Hr(Q.sendFee)} to send it = ${Hr(Q.perCopy)} STX. ${I.count} copies = ${Hr(Q.total)} STX, paid now in one payment. Copies nobody claims within ${se()} days come back to you, and you can extend that at any time.`;
-  }, be = (I, Q) => Q.codes.map((le) => $(I, le)), H = Xe("input");
+  }, be = (I, Q) => Q.codes.map((le) => $(I, le)), H = Ge("input");
   H.type = "range", H.min = String(m2), H.max = String(y0), H.step = "10000", H.value = String(M), H.setAttribute("aria-label", "Gift amount");
-  const ie = Xe("p", "", "ppp-gift-amount"), ue = Pn("", () => {
+  const ie = Ge("p", "", "ppp-gift-amount"), ue = Pn("", () => {
     const I = e.main();
     I && J(I);
   }, "primary"), V = () => {
@@ -14867,35 +14867,35 @@ function nB(e) {
   };
   const oe = () => `${Hr(M)} STX · about ${Cc(M).toLocaleString()} paid plays · you pay ${Hr(M + Vu)} STX with the network fee`;
   V();
-  const fe = Xe("input");
-  fe.maxLength = 60, fe.placeholder = "Title, e.g. Proof of Sound", fe.setAttribute("aria-label", "Player title");
-  const rt = Xe("input");
-  rt.maxLength = 80, rt.placeholder = "Artist (optional)", rt.setAttribute("aria-label", "Player subtitle");
-  const at = Xe("textarea");
-  at.rows = 3, at.placeholder = "Radio song numbers in play order, e.g. 1021, 1022, 1023", at.setAttribute("aria-label", "Songs");
-  const Ae = Xe("input");
+  const he = Ge("input");
+  he.maxLength = 60, he.placeholder = "Title, e.g. Proof of Sound", he.setAttribute("aria-label", "Player title");
+  const nt = Ge("input");
+  nt.maxLength = 80, nt.placeholder = "Artist (optional)", nt.setAttribute("aria-label", "Player subtitle");
+  const it = Ge("textarea");
+  it.rows = 3, it.placeholder = "Radio song numbers in play order, e.g. 1021, 1022, 1023", it.setAttribute("aria-label", "Songs");
+  const Ae = Ge("input");
   Ae.placeholder = "Explicit songs (optional): their numbers, e.g. 1022. Never played unless asked for, with a warning", Ae.setAttribute("aria-label", "Explicit songs");
-  const De = Xe("input");
-  De.inputMode = "numeric", De.placeholder = "Cover inscription number (optional), shown when the album loads", De.setAttribute("aria-label", "Cover inscription");
-  const _e = Xe("select");
-  _e.setAttribute("aria-label", "Batch album");
-  const Fe = Xe("select");
-  Fe.setAttribute("aria-label", "Plays per copy");
-  for (const I of [.../* @__PURE__ */ new Set([50, 100, 250, ...hf])].sort((Q, le) => Q - le)) Fe.append(Tc(`${I.toLocaleString()} plays`, String(I)));
-  Fe.append(Tc("Max (1 STX)", "max")), Fe.value = String(hf[0]);
-  const et = Xe("input");
-  et.type = "number", et.min = "1", et.max = String(Mc), et.value = "10", et.setAttribute("aria-label", "Copies");
-  const tt = Xe("input");
-  tt.maxLength = 40, tt.placeholder = "Label, e.g. Opera launch", tt.setAttribute("aria-label", "Batch label");
-  const qt = Xe("p", "", "ppp-mute"), Ge = () => {
-    qt.textContent = xe();
+  const Fe = Ge("input");
+  Fe.inputMode = "numeric", Fe.placeholder = "Cover inscription number (optional), shown when the album loads", Fe.setAttribute("aria-label", "Cover inscription");
+  const ht = Ge("select");
+  ht.setAttribute("aria-label", "Batch album");
+  const Ee = Ge("select");
+  Ee.setAttribute("aria-label", "Plays per copy");
+  for (const I of [.../* @__PURE__ */ new Set([50, 100, 250, ...hf])].sort((Q, le) => Q - le)) Ee.append(Tc(`${I.toLocaleString()} plays`, String(I)));
+  Ee.append(Tc("Max (1 STX)", "max")), Ee.value = String(hf[0]);
+  const Ye = Ge("input");
+  Ye.type = "number", Ye.min = "1", Ye.max = String(Mc), Ye.value = "10", Ye.setAttribute("aria-label", "Copies");
+  const He = Ge("input");
+  He.maxLength = 40, He.placeholder = "Label, e.g. Opera launch", He.setAttribute("aria-label", "Batch label");
+  const Tt = Ge("p", "", "ppp-mute"), We = () => {
+    Tt.textContent = xe();
   };
-  for (const I of [_e, Fe, et])
-    I.oninput = Ge, I.onchange = Ge;
-  Ge();
-  let B = null, U = 0;
+  for (const I of [ht, Ee, Ye])
+    I.oninput = We, I.onchange = We;
+  We();
+  let B = null, O = 0;
   async function ae() {
-    U = e.now();
+    O = e.now();
     try {
       B = eB(await e.json("/radio/giveaway/players"));
     } catch {
@@ -14909,147 +14909,147 @@ function nB(e) {
       _ = "That batch is already made. Check again.", e.changed();
       return;
     }
-    ke(I, R(!1, String(Q.plays), String(Q.count)), Q.label);
+    ke(I, F(!1, String(Q.plays), String(Q.count)), Q.label);
   };
-  function Ie(I) {
-    var We;
-    const Q = Km(P(I), e.now()), le = v0(), Z = Xe("div", "", "ppp-drop");
+  function Ce(I) {
+    var Je;
+    const Q = Km(P(I), e.now()), le = v0(), Z = Ge("div", "", "ppp-drop");
     Z.append(
-      Xe("p", `The ${le.players.toLocaleString("en-GB")} players (admin) · ${Q.done} of ${le.batches} batches live`, "ppp-cyan"),
-      Xe("p", `${le.tiers.map((Ve) => `${Ve.count} ${Vi(Ve.id).name}`).join(", ")}. ${le.batches} batches, ${Hr(le.deposit)} STX in all, paid from this wallet. One batch at a time, top to bottom: each is a signature, then a payment. The links are saved on this device the moment they are made, so make every batch in this browser.`, "ppp-mute")
+      Ge("p", `The ${le.players.toLocaleString("en-GB")} players (admin) · ${Q.done} of ${le.batches} batches live`, "ppp-cyan"),
+      Ge("p", `${le.tiers.map((Xe) => `${Xe.count} ${Vi(Xe.id).name}`).join(", ")}. ${le.batches} batches, ${Hr(le.deposit)} STX in all, paid from this wallet. One batch at a time, top to bottom: each is a signature, then a payment. The links are saved on this device the moment they are made, so make every batch in this browser.`, "ppp-mute")
     );
-    const ee = Xe("ol", "", "ppp-gift-list ppp-drop-steps");
-    for (const Ve of Q.steps) {
-      const Me = Xe("li"), Tt = Ve.state === "live" ? "✓" : Ve.state === "touched" ? "!" : Ve.state === "todo" ? "○" : "…";
-      if (Me.append(Xe("span", `${Tt} ${Ve.step.n}. ${Vi(Ve.step.tier).name} · ${Ve.step.count} × ${Ve.step.plays.toLocaleString("en-GB")} plays · ${Hr(Ve.step.deposit)} STX`, "t"), Xe("span", Ve.detail, Ve.state === "live" ? "ppp-ok" : Ve.state === "touched" ? "ppp-warn" : "ppp-mute")), Ve.state === "todo" && ((We = Q.next) == null ? void 0 : We.n) === Ve.step.n) {
-        const lt = Pn("Sign and pay", () => de(I, Ve.step), "tiny");
-        lt.disabled = !!b, Me.append(lt);
+    const ee = Ge("ol", "", "ppp-gift-list ppp-drop-steps");
+    for (const Xe of Q.steps) {
+      const Me = Ge("li"), Nt = Xe.state === "live" ? "✓" : Xe.state === "touched" ? "!" : Xe.state === "todo" ? "○" : "…";
+      if (Me.append(Ge("span", `${Nt} ${Xe.step.n}. ${Vi(Xe.step.tier).name} · ${Xe.step.count} × ${Xe.step.plays.toLocaleString("en-GB")} plays · ${Hr(Xe.step.deposit)} STX`, "t"), Ge("span", Xe.detail, Xe.state === "live" ? "ppp-ok" : Xe.state === "touched" ? "ppp-warn" : "ppp-mute")), Xe.state === "todo" && ((Je = Q.next) == null ? void 0 : Je.n) === Xe.step.n) {
+        const ct = Pn("Sign and pay", () => de(I, Xe.step), "tiny");
+        ct.disabled = !!b, Me.append(ct);
       }
-      if (Ve.state === "unpaid" && Ve.batch) {
-        const lt = Pn("Pay now", () => void nt(I, Ve.batch.id), "tiny");
-        lt.disabled = !!b, Me.append(lt);
+      if (Xe.state === "unpaid" && Xe.batch) {
+        const ct = Pn("Pay now", () => void tt(I, Xe.batch.id), "tiny");
+        ct.disabled = !!b, Me.append(ct);
       }
       ee.append(Me);
     }
     Z.append(ee);
-    for (const Ve of Q.problems) Z.append(Xe("p", Ve, "ppp-warn"));
+    for (const Xe of Q.problems) Z.append(Ge("p", Xe, "ppp-warn"));
     Q.ready ? Z.append(
-      Xe("p", `All ${le.batches} batches are live: ${Q.codes.length.toLocaleString("en-GB")} links, none claimed. Copy them, then in Terminal (in the xtrata-2.0 folder) run:  node scripts/load-players-wall.mjs`, "ppp-ok"),
+      Ge("p", `All ${le.batches} batches are live: ${Q.codes.length.toLocaleString("en-GB")} links, none claimed. Copy them, then in Terminal (in the xtrata-2.0 folder) run:  node scripts/load-players-wall.mjs`, "ppp-ok"),
       Yr("drop-copy", `Copy the ${Q.codes.length.toLocaleString("en-GB")} links`, () => Q.codes.join(`
 `), "tiny", e.changed)
-    ) : Z.append(Xe("p", "The links can be copied for the wall once every batch is live.", "ppp-mute")), e.now() - U > 6e4 && ae(), B && Z.append(Xe("p", B.text, B.ok ? "ppp-ok" : "ppp-mute"));
+    ) : Z.append(Ge("p", "The links can be copied for the wall once every batch is live.", "ppp-mute")), e.now() - O > 6e4 && ae(), B && Z.append(Ge("p", B.text, B.ok ? "ppp-ok" : "ppp-mute"));
     const ve = Pn("Check again", () => {
-      Qe = e.now(), Vt(I), ae();
+      et = e.now(), Xt(I), ae();
     }, "tiny");
     return ve.disabled = !!b, Z.append(ve), Z;
   }
-  function ct(I, Q, le) {
-    const Z = Q.view, ee = Z == null ? void 0 : Z.copies, ve = Q.error ? Q.error : !Z || Z.status === "pending-deposit" ? Q.txid ? "payment confirming…" : "waiting for your payment" : `${ee.claimed} of ${Z.count} claimed${ee.refunding + ee.refunded ? ` · ${ee.refunded} refunded${ee.refunding ? `, ${ee.refunding} on their way` : ""}` : ""}`, We = Xe("li");
-    if (We.append(Xe("span", `${Q.label || "Batch"} · ${Q.count} × ${Hr(BigInt(Q.amount))} STX`, "t"), Xe("span", ve, "ppp-mute")), !Q.txid && Q.depositTo && (!Z || Z.status === "pending-deposit") && We.append(Pn("Pay now", () => void nt(I, Q.id), "tiny")), (Z == null ? void 0 : Z.status) === "live" && ee.waiting > 0) {
-      We.append(Xe("span", `${he(Z.expires)} days left`, "ppp-mute"));
-      for (const Ve of Gm) {
-        const Me = Pn(`+${Ve}`, () => void ne(I, Q.id, Ve), "tiny");
-        Me.title = `Extend this batch by ${Ve} days (a signature, no payment)`, Me.setAttribute("aria-label", `Extend ${Q.label || "this batch"} by ${Ve} days`), Me.disabled = !!b, We.append(Me);
+  function at(I, Q, le) {
+    const Z = Q.view, ee = Z == null ? void 0 : Z.copies, ve = Q.error ? Q.error : !Z || Z.status === "pending-deposit" ? Q.txid ? "payment confirming…" : "waiting for your payment" : `${ee.claimed} of ${Z.count} claimed${ee.refunding + ee.refunded ? ` · ${ee.refunded} refunded${ee.refunding ? `, ${ee.refunding} on their way` : ""}` : ""}`, Je = Ge("li");
+    if (Je.append(Ge("span", `${Q.label || "Batch"} · ${Q.count} × ${Hr(BigInt(Q.amount))} STX`, "t"), Ge("span", ve, "ppp-mute")), !Q.txid && Q.depositTo && (!Z || Z.status === "pending-deposit") && Je.append(Pn("Pay now", () => void tt(I, Q.id), "tiny")), (Z == null ? void 0 : Z.status) === "live" && ee.waiting > 0) {
+      Je.append(Ge("span", `${fe(Z.expires)} days left`, "ppp-mute"));
+      for (const Xe of Gm) {
+        const Me = Pn(`+${Xe}`, () => void ne(I, Q.id, Xe), "tiny");
+        Me.title = `Extend this batch by ${Xe} days (a signature, no payment)`, Me.setAttribute("aria-label", `Extend ${Q.label || "this batch"} by ${Xe} days`), Me.disabled = !!b, Je.append(Me);
       }
     }
     if (Q.codes.length && (Z == null ? void 0 : Z.status) === "live") {
-      const Ve = be(le, Q);
-      We.append(
-        Yr("batch-copy:" + Q.id, "Copy all links", () => Ve.join(`
+      const Xe = be(le, Q);
+      Je.append(
+        Yr("batch-copy:" + Q.id, "Copy all links", () => Xe.join(`
 `), "tiny", e.changed),
-        Yr("batch-csv:" + Q.id, "Copy as CSV", () => ["copy,link", ...Ve.map((Me, Tt) => `${Tt + 1},${Me}`)].join(`
+        Yr("batch-csv:" + Q.id, "Copy as CSV", () => ["copy,link", ...Xe.map((Me, Nt) => `${Nt + 1},${Me}`)].join(`
 `), "tiny", e.changed)
       );
-    } else Q.codes.length || We.append(Xe("span", "links were made on another device", "ppp-mute"));
-    return We;
+    } else Q.codes.length || Je.append(Ge("span", "links were made on another device", "ppp-mute"));
+    return Je;
   }
-  const Be = Xe("select");
-  Be.setAttribute("aria-label", "Plays in each copy");
-  for (const I of [.../* @__PURE__ */ new Set([50, 100, 250, ...hf])].sort((Q, le) => Q - le)) Be.append(Tc(`${I.toLocaleString()} plays`, String(I)));
-  Be.value = "50";
-  const pe = Xe("input");
+  const _e = Ge("select");
+  _e.setAttribute("aria-label", "Plays in each copy");
+  for (const I of [.../* @__PURE__ */ new Set([50, 100, 250, ...hf])].sort((Q, le) => Q - le)) _e.append(Tc(`${I.toLocaleString()} plays`, String(I)));
+  _e.value = "50";
+  const pe = Ge("input");
   pe.type = "number", pe.min = "1", pe.max = String(Mc), pe.value = "10", pe.setAttribute("aria-label", "How many copies");
-  const ze = Xe("input");
-  ze.maxLength = 40, ze.placeholder = "A note recipients see, e.g. Launch week (optional)", ze.setAttribute("aria-label", "Note for recipients");
-  const je = Xe("p", "", "ppp-mute");
+  const Ve = Ge("input");
+  Ve.maxLength = 40, Ve.placeholder = "A note recipients see, e.g. Launch week (optional)", Ve.setAttribute("aria-label", "Note for recipients");
+  const je = Ge("p", "", "ppp-mute");
   function It(I, Q, le) {
-    const Z = () => R(!0, Be.value, pe.value), ee = () => {
+    const Z = () => F(!0, _e.value, pe.value), ee = () => {
       je.textContent = xe(Z());
     };
-    for (const At of [Be, pe])
-      At.oninput = ee, At.onchange = ee;
+    for (const Et of [_e, pe])
+      Et.oninput = ee, Et.onchange = ee;
     ee();
-    const ve = () => (ze.value.trim() || Q.title).replace(/[^ -~]/g, "").slice(0, 40), We = Pn("Sign, pay and make links", () => {
+    const ve = () => (Ve.value.trim() || Q.title).replace(/[^ -~]/g, "").slice(0, 40), Je = Pn("Sign, pay and make links", () => {
       ke(I, Z(), ve(), Q.id);
     }, "primary");
-    We.disabled = !!b;
-    const Ve = (At, Xt) => {
-      const Dt = Xe("label", At);
-      return Dt.append(Xt), Dt;
+    Je.disabled = !!b;
+    const Xe = (Et, Gt) => {
+      const Ft = Ge("label", Et);
+      return Ft.append(Gt), Ft;
     }, Me = [
-      Xe("p", "Each copy is a link. Whoever opens it gets this album with its own plays, paid for by you. You pay for every copy now, in one payment; copies nobody claims come back to you when their time runs out, and you can extend that.", "ppp-mute"),
-      Ve("Plays in each ", Be),
-      Ve("Copies ", pe),
-      ze,
+      Ge("p", "Each copy is a link. Whoever opens it gets this album with its own plays, paid for by you. You pay for every copy now, in one payment; copies nobody claims come back to you when their time runs out, and you can extend that.", "ppp-mute"),
+      Xe("Plays in each ", _e),
+      Xe("Copies ", pe),
+      Ve,
       je,
-      We
+      Je
     ];
-    e.now() - Qe > 3e4 && (Qe = e.now(), Vt(I));
-    const Tt = P(I).filter((At) => At.player === Q.id);
-    if (Tt.length) {
-      const At = Xe("ul", "", "ppp-gift-list");
-      for (const Xt of Tt.slice(0, 10)) At.append(ct(I, Xt, le));
-      Me.push(At);
+    e.now() - et > 3e4 && (et = e.now(), Xt(I));
+    const Nt = P(I).filter((Et) => Et.player === Q.id);
+    if (Nt.length) {
+      const Et = Ge("ul", "", "ppp-gift-list");
+      for (const Gt of Nt.slice(0, 10)) Et.append(at(I, Gt, le));
+      Me.push(Et);
     }
-    const lt = te(I, P(I));
-    return lt && Me.push(lt), b && Me.push(Xe("p", b, "ppp-cyan")), _ && Me.push(Xe("p", _, /✓/.test(_) ? "ppp-ok" : "ppp-warn")), Me;
+    const ct = te(I, P(I));
+    return ct && Me.push(ct), b && Me.push(Ge("p", b, "ppp-cyan")), _ && Me.push(Ge("p", _, /✓/.test(_) ? "ppp-ok" : "ppp-warn")), Me;
   }
   function on(I) {
     var ee, ve;
     const Q = (ee = I.gate) == null ? void 0 : ee.gifts;
     if (!(Q != null && Q.enabled) || !Q.admin || ["off", "elsewhere", "unsupported"].includes(I.step)) return null;
-    const le = e.main(), Z = [Xe("p", "Make an album and fund copies of it to give away.", "ppp-mute")];
+    const le = e.main(), Z = [Ge("p", "Make an album and fund copies of it to give away.", "ppp-mute")];
     if (!le)
-      Z.push(Xe("p", "Connect a Stacks wallet (Xverse or Leather) to make albums."), Pn("Connect Stacks wallet", Ku, "primary"));
+      Z.push(Ge("p", "Connect a Stacks wallet (Xverse or Leather) to make albums."), Pn("Connect Stacks wallet", Ku, "primary"));
     else if (Q.admin) {
-      const We = Xe("div", "", "ppp-gift-admin"), Ve = (Xt, Dt) => {
-        const Et = Xe("label", Xt);
-        return Et.append(Dt), Et;
+      const Je = Ge("div", "", "ppp-gift-admin"), Xe = (Gt, Ft) => {
+        const $t = Ge("label", Gt);
+        return $t.append(Ft), $t;
       }, Me = Pe(le);
-      We.append(
-        Xe("p", "Gift players (admin) · an album that comes with the gift", "ppp-cyan"),
-        fe,
-        rt,
-        at,
-        De,
+      Je.append(
+        Ge("p", "Gift players (admin) · an album that comes with the gift", "ppp-cyan"),
+        he,
+        nt,
+        it,
+        Fe,
         Ae,
-        Pn("Sign and make player", () => void Ue(le, { title: fe.value, subtitle: rt.value, tracks: at.value, cover: De.value, explicit: Ae.value }))
+        Pn("Sign and make player", () => void Ue(le, { title: he.value, subtitle: nt.value, tracks: it.value, cover: Fe.value, explicit: Ae.value }))
       );
-      const Tt = Pn("Sign, pay and make links", () => {
-        ke(le, v(), tt.value.trim(), _e.value || void 0);
+      const Nt = Pn("Sign, pay and make links", () => {
+        ke(le, v(), He.value.trim(), ht.value || void 0);
       });
-      Tt.disabled = !!b;
-      const lt = _e.value;
-      _e.replaceChildren(Tc("No album (starter copies)", ""), ...Me.map((Xt) => Tc(`${Xt.title} · ${Xt.tracks} songs`, Xt.id))), Me.some((Xt) => Xt.id === lt) && (_e.value = lt), Ge(), We.append(
-        Xe("p", `Prefunded batch (admin) · you pay up front, unclaimed copies come back to you after ${se()} days unless you extend`, "ppp-cyan"),
-        Ve("Album ", _e),
-        Ve("Plays each ", Fe),
-        Ve("Copies ", et),
-        tt,
-        qt,
-        Tt
-      ), e.now() - Qe > 3e4 && (Qe = e.now(), Vt(le));
-      const At = P(le);
-      if (At.length) {
-        const Xt = Xe("ul", "", "ppp-gift-list");
-        for (const Et of At.slice(0, 20)) Xt.append(ct(le, Et, ((ve = I.gate) == null ? void 0 : ve.radioUrl) ?? null));
-        We.append(Xt);
-        const Dt = te(le, At);
-        Dt && We.append(Dt);
+      Nt.disabled = !!b;
+      const ct = ht.value;
+      ht.replaceChildren(Tc("No album (starter copies)", ""), ...Me.map((Gt) => Tc(`${Gt.title} · ${Gt.tracks} songs`, Gt.id))), Me.some((Gt) => Gt.id === ct) && (ht.value = ct), We(), Je.append(
+        Ge("p", `Prefunded batch (admin) · you pay up front, unclaimed copies come back to you after ${se()} days unless you extend`, "ppp-cyan"),
+        Xe("Album ", ht),
+        Xe("Plays each ", Ee),
+        Xe("Copies ", Ye),
+        He,
+        Tt,
+        Nt
+      ), e.now() - et > 3e4 && (et = e.now(), Xt(le));
+      const Et = P(le);
+      if (Et.length) {
+        const Gt = Ge("ul", "", "ppp-gift-list");
+        for (const $t of Et.slice(0, 20)) Gt.append(at(le, $t, ((ve = I.gate) == null ? void 0 : ve.radioUrl) ?? null));
+        Je.append(Gt);
+        const Ft = te(le, Et);
+        Ft && Je.append(Ft);
       }
-      We.append(Ie(le)), Z.push(We);
+      Je.append(Ce(le)), Z.push(Je);
     }
-    return b && Z.push(Xe("p", b, "ppp-cyan")), _ && Z.push(Xe("p", _, /✓/.test(_) ? "ppp-ok" : "ppp-warn")), j.replaceChildren(...Z), j;
+    return b && Z.push(Ge("p", b, "ppp-cyan")), _ && Z.push(Ge("p", _, /✓/.test(_) ? "ppp-ok" : "ppp-warn")), R.replaceChildren(...Z), R;
   }
   return { banner: X, funder: re, renderFold: on, copies: It, liveGift: i, incomingAlbum: a, incomingStarter: u, setAside: f, pendingCode: () => t && !t.done && (!t.view || t.view.status === "live") ? t.code : null, inProgress: N };
 }
@@ -15109,7 +15109,7 @@ const Wh = /* @__PURE__ */ new Set(), tl = (e) => (Wh.add(e), () => {
       e();
     } catch {
     }
-}, Zm = "xtrata:al-thumb:v1:", A0 = "-", Nc = 96, cB = 24 * 1024 * 1024, sr = /* @__PURE__ */ new Map(), Qm = /* @__PURE__ */ new Set(), Jh = [];
+}, Zm = "xtrata:al-thumb:v1:", A0 = "-", Nc = 96, cB = 24 * 1024 * 1024, ir = /* @__PURE__ */ new Map(), Qm = /* @__PURE__ */ new Set(), Jh = [];
 let kf = !1, vf;
 const nl = (e, t) => {
   try {
@@ -15159,14 +15159,14 @@ async function lB(e) {
       const S = r.slice(k).search(/<img\b/i);
       if (S < 0)
         return r = w ? "" : r.slice(Math.max(0, r.length - 4)), null;
-      const L = k + S, O = r.indexOf(">", L);
-      if (O < 0)
+      const L = k + S, U = r.indexOf(">", L);
+      if (U < 0)
         return r = r.slice(L), null;
-      const D = r.slice(L, O + 1), A = D.match(/\bsrc="(data:image\/[^"]+)"/i);
+      const D = r.slice(L, U + 1), A = D.match(/\bsrc="(data:image\/[^"]+)"/i);
       if (A) return A[1].replace(/&amp;/g, "&");
       const E = D.match(/\bsrc=["'](?:https?:\/\/(?:radio\.)?xtrata\.xyz)?\/inscription\/(\d{1,9})["']/i);
       if (E) return "/inscription/" + E[1];
-      k = O + 1;
+      k = U + 1;
     }
   }, i = (g = (l = t.body) == null ? void 0 : l.getReader) == null ? void 0 : g.call(l);
   if (!i)
@@ -15190,16 +15190,16 @@ async function uB() {
     try {
       for (; Jh.length; ) {
         const e = Jh.shift();
-        if (!sr.has(e))
+        if (!ir.has(e))
           try {
             const t = await lB(e);
             if (t === null) continue;
             if (!t) {
-              sr.set(e, ""), nl(e, A0), Yu();
+              ir.set(e, ""), nl(e, A0), Yu();
               continue;
             }
             const n = await E0(t);
-            sr.set(e, n), n.startsWith("data:image/jpeg") && nl(e, n), Yu();
+            ir.set(e, n), n.startsWith("data:image/jpeg") && nl(e, n), Yu();
           } catch {
           }
       }
@@ -15209,24 +15209,24 @@ async function uB() {
   }
 }
 function vo(e, t) {
-  if (t && !sr.get(e) ? (sr.set(e, t), E0(t).then((r) => {
-    r !== t && (sr.set(e, r), r.startsWith("data:image/jpeg") && nl(e, r), Yu());
-  })) : t === "" && !sr.has(e) && sr.set(e, ""), sr.has(e)) return sr.get(e);
+  if (t && !ir.get(e) ? (ir.set(e, t), E0(t).then((r) => {
+    r !== t && (ir.set(e, r), r.startsWith("data:image/jpeg") && nl(e, r), Yu());
+  })) : t === "" && !ir.has(e) && ir.set(e, ""), ir.has(e)) return ir.get(e);
   const n = nl(e);
   if (n != null) {
     const r = n === A0 ? "" : n;
-    return sr.set(e, r), r;
+    return ir.set(e, r), r;
   }
   return Qm.has(e) || (Qm.add(e), Jh.push(e), vf || (vf = setTimeout(() => {
     vf = void 0, uB();
   }, 1200))), "";
 }
 function Jl(e) {
-  if (sr.has(e)) return sr.get(e);
+  if (ir.has(e)) return ir.get(e);
   const t = nl(e);
   if (t == null) return null;
   const n = t === A0 ? "" : t;
-  return sr.set(e, n), n;
+  return ir.set(e, n), n;
 }
 const Af = /* @__PURE__ */ new Map(), Ef = /* @__PURE__ */ new Set();
 function Oa(e) {
@@ -15242,16 +15242,16 @@ function Oa(e) {
     Ef.delete(e);
   })), "");
 }
-const _a = 12, dB = 5e3, wr = (e, t = "", n = "") => {
+const _a = 12, dB = 5e3, br = (e, t = "", n = "") => {
   const r = document.createElement(e);
   return t && (r.textContent = t), n && (r.className = n), r;
 }, Ma = (e, t, n = "") => {
-  const r = wr("button", e, n);
+  const r = br("button", e, n);
   return r.type = "button", r.onclick = t, r;
 };
 function fB(e) {
   let t, n = [], r = 0, s = !1, o = !1, i = -1 / 0, a = "", u = "recent", d = !1, f = _a;
-  const l = wr("div", "", "ppp-shelf-box");
+  const l = br("div", "", "ppp-shelf-box");
   tl(() => e.changed());
   const g = (z) => "xtrata.radio.shelf.pins.v1:" + z, w = (z) => "xtrata.radio.shelf.recent.v1:" + z, k = (z, q) => {
     try {
@@ -15264,7 +15264,7 @@ function fB(e) {
     for (const [ye, Pe] of Object.entries(q)) Number.isSafeInteger(Number(ye)) && typeof Pe == "number" && (J[Number(ye)] = Pe);
     return J;
   };
-  async function O(z) {
+  async function U(z) {
     if (!s) {
       s = !0, o = !1;
       try {
@@ -15285,11 +15285,11 @@ function fB(e) {
   }
   const D = () => {
     i = -1 / 0;
-  }, A = wr("input");
+  }, A = br("input");
   A.type = "search", A.placeholder = "Search title, artist or #", A.setAttribute("aria-label", "Search your albums"), A.oninput = () => {
     a = A.value, f = _a, e.changed();
   };
-  const E = wr("select");
+  const E = br("select");
   E.setAttribute("aria-label", "Sort albums");
   for (const z of rB) {
     const q = document.createElement("option");
@@ -15300,48 +15300,48 @@ function fB(e) {
   };
   const N = Ma("", () => {
     d = !d, f = _a, e.changed();
-  }, "tiny"), X = wr("div", "", "ppp-shelf-tools");
+  }, "tiny"), X = br("div", "", "ppp-shelf-tools");
   X.append(A, E, N);
-  const re = wr("div"), j = wr("div");
+  const re = br("div"), R = br("div");
   function M(z) {
     const q = z.step === "off" || z.step === "elsewhere" ? void 0 : z.root;
     if (q !== t && (t = q, n = [], r = 0, i = -1 / 0, f = _a), !q || z.walletCannotAlbums) return null;
-    if (!s && e.now() - i > 5 * 6e4 && O(q), !n.length)
-      return o ? (j.replaceChildren(wr("p", "Could not read your albums right now. They are safe in your wallet.", "ppp-warn"), Ma("Try again", () => {
+    if (!s && e.now() - i > 5 * 6e4 && U(q), !n.length)
+      return o ? (R.replaceChildren(br("p", "Could not read your albums right now. They are safe in your wallet.", "ppp-warn"), Ma("Try again", () => {
         i = -1 / 0, e.changed();
-      }, "quiet")), l.replaceChildren(j), l) : null;
+      }, "quiet")), l.replaceChildren(R), l) : null;
     const J = S(q), ye = L(q), Pe = iB(n.filter(($) => {
       var P;
       return !((P = e.archived) != null && P.call(e, $.player.id));
     }), { query: a, sort: u, pinnedOnly: d, pins: J, recents: ye });
     A.value !== a && (A.value = a), E.value = u, N.textContent = d ? "★ Pinned only" : "☆ Pinned only", N.setAttribute("aria-pressed", String(d));
     const Ue = [];
-    if (z.slot > 0 && Ue.push(Ma("← My player", () => e.open(0), "quiet")), !Pe.length) Ue.push(wr("p", "No album matches that.", "ppp-mute"));
+    if (z.slot > 0 && Ue.push(Ma("← My player", () => e.open(0), "quiet")), !Pe.length) Ue.push(br("p", "No album matches that.", "ppp-mute"));
     else {
-      const $ = wr("ul", "", "ppp-shelf-list");
+      const $ = br("ul", "", "ppp-shelf-list");
       for (const P of Pe.slice(0, f)) {
-        const ce = wr("li", "", P.slot === z.slot ? "now" : ""), $e = J.has(P.slot), Te = Ma($e ? "★" : "☆", () => {
-          const R = new Set(J);
-          $e ? R.delete(P.slot) : R.add(P.slot), e.store.set(g(q), JSON.stringify([...R])), e.changed();
+        const ce = br("li", "", P.slot === z.slot ? "now" : ""), Ie = J.has(P.slot), Ne = Ma(Ie ? "★" : "☆", () => {
+          const F = new Set(J);
+          Ie ? F.delete(P.slot) : F.add(P.slot), e.store.set(g(q), JSON.stringify([...F])), e.changed();
         }, "tiny");
-        Te.setAttribute("aria-label", $e ? `Unpin ${P.player.title}` : `Pin ${P.player.title}`);
-        const Qe = [P.player.subtitle, `${Ur(P.player).length} ${Ur(P.player).length === 1 ? "song" : "songs"}`, P.state === "sending" ? "arriving…" : ""].filter(Boolean).join(" · "), Vt = P.slot === z.slot, nt = Ma(Vt ? "Playing" : "Select", () => {
+        Ne.setAttribute("aria-label", Ie ? `Unpin ${P.player.title}` : `Pin ${P.player.title}`);
+        const et = [P.player.subtitle, `${Ur(P.player).length} ${Ur(P.player).length === 1 ? "song" : "songs"}`, P.state === "sending" ? "arriving…" : ""].filter(Boolean).join(" · "), Xt = P.slot === z.slot, tt = Ma(Xt ? "Playing" : "Select", () => {
           e.store.set(w(q), JSON.stringify(aB({ ...ye, [P.slot]: e.now() }))), e.open(P.slot);
-        }, Vt ? "tiny ppp-pick" : "tiny primary ppp-pick");
-        nt.disabled = Vt, nt.setAttribute("aria-label", Vt ? `${P.player.title}, playing now` : `Open ${P.player.title}`);
-        const ke = Ur(P.player)[0], ne = P.player.cover ?? (ke == null ? void 0 : ke.id), he = ne ? vo(String(ne)) : "", te = wr("span", "", "ppp-shelf-art");
-        if (he) {
-          const R = document.createElement("img");
-          R.src = he, R.alt = "", R.decoding = "async", te.append(R);
+        }, Xt ? "tiny ppp-pick" : "tiny primary ppp-pick");
+        tt.disabled = Xt, tt.setAttribute("aria-label", Xt ? `${P.player.title}, playing now` : `Open ${P.player.title}`);
+        const ke = Ur(P.player)[0], ne = P.player.cover ?? (ke == null ? void 0 : ke.id), fe = ne ? vo(String(ne)) : "", te = br("span", "", "ppp-shelf-art");
+        if (fe) {
+          const F = document.createElement("img");
+          F.src = fe, F.alt = "", F.decoding = "async", te.append(F);
         } else te.textContent = "💿";
-        const v = wr("span", "", "ppp-shelf-txt");
-        v.append(wr("span", P.player.title, "t"), wr("span", Qe, "ppp-mute")), ce.append(Te, te, v, nt), $.append(ce);
+        const v = br("span", "", "ppp-shelf-txt");
+        v.append(br("span", P.player.title, "t"), br("span", et, "ppp-mute")), ce.append(Ne, te, v, tt), $.append(ce);
       }
       Ue.push($), Pe.length > f && Ue.push(Ma(`Show more (${Pe.length - f} left)`, () => {
         f += _a, e.changed();
       }, "quiet"));
     }
-    return o && Ue.push(wr("p", "Could not refresh your albums just now. This is the last list read.", "ppp-mute")), re.replaceChildren(...Ue), l.firstChild !== X && l.replaceChildren(X, re), l;
+    return o && Ue.push(br("p", "Could not refresh your albums just now. This is the last list read.", "ppp-mute")), re.replaceChildren(...Ue), l.firstChild !== X && l.replaceChildren(X, re), l;
   }
   return { render: M, invalidate: D, count: () => r || n.length, latest: () => {
     if (!t || !n.length) return null;
@@ -15363,25 +15363,25 @@ function Wu(e = "", t = !1) {
   }
   return n;
 }
-const Ut = (e, t = "", n = "") => {
+const Dt = (e, t = "", n = "") => {
   const r = document.createElement(e);
   return t && (r.className = t), n && (r.textContent = n), r;
-}, Jn = (e, t, n, r = !1) => {
-  const s = Ut("button", e, t);
+}, Zn = (e, t, n, r = !1) => {
+  const s = Dt("button", e, t);
   return s.type = "button", s.disabled = r, s.onclick = n, s;
 }, R2 = (e) => e.toLocaleString(), tw = { gift: ["Picked", "Passkey", "Listen"], fresh: ["Welcome", "Passkey", "Listen"] }, pB = (e) => e === "gift" || e === "new" ? 1 : e === "arriving" ? 2 : e === "landed" ? 3 : -1;
 function Ju(e, t) {
-  const n = Ut("ol", "al-steps");
+  const n = Dt("ol", "al-steps");
   return n.setAttribute("aria-label", t >= e.length ? "All steps done" : `Step ${t + 1} of ${e.length}: ${e[t]}`), e.forEach((r, s) => {
-    const o = Ut("li", s < t ? "is-done" : s === t ? "is-now" : "");
-    o.append(Ut("i", "", s < t ? "✓" : String(s + 1)), Ut("span", "", r)), n.append(o);
+    const o = Dt("li", s < t ? "is-done" : s === t ? "is-now" : "");
+    o.append(Dt("i", "", s < t ? "✓" : String(s + 1)), Dt("span", "", r)), n.append(o);
   }), n;
 }
 function gB() {
-  const e = Ut("div", "tier-disc tier-disc--mid");
-  return e.dataset.tier = "mystery", e.setAttribute("role", "img"), e.setAttribute("aria-label", "A player waiting to be opened"), e.append(Ut("span", "tier-disc__mark", "?")), e;
+  const e = Dt("div", "tier-disc tier-disc--mid");
+  return e.dataset.tier = "mystery", e.setAttribute("role", "img"), e.setAttribute("aria-label", "A player waiting to be opened"), e.append(Dt("span", "tier-disc__mark", "?")), e;
 }
-const rr = {
+const or = {
   gift: { title: "Your disc is ready", primary: "Claim my free player", play: "Play", hint: "Free. Face ID or fingerprint.", returning: "I already have a player", full: "Look around first" },
   installedNew: { title: "Open your player", body: "Use your face or fingerprint to open the player you already have.", primary: "Open my player", hint: "Face ID or fingerprint.", fresh: "I’m new: make my player" },
   new: {
@@ -15408,19 +15408,19 @@ const rr = {
   empty: { title: "Your player is ready", body: "It has no plays yet. Add some and every song you hear pays its artist.", primary: "Add plays", full: "Look around the radio" },
   checking: "One moment…",
   asking: "Continue in the box below."
-}, yB = (e) => e ? `Disc ${e} is yours` : rr.gift.title, mB = (e, t, n = !1) => n ? "What is inside? Play it to find out." : e ? `${R2(e)} plays inside. Every play pays the artist.` : "Every play pays the artist.", wB = (e) => e ? `${R2(e)} plays. Every one pays the artist.` : "Every play pays the artist.";
+}, yB = (e) => e ? `Disc ${e} is yours` : or.gift.title, mB = (e, t, n = !1) => n ? "What is inside? Play it to find out." : e ? `${R2(e)} plays inside. Every play pays the artist.` : "Every play pays the artist.", wB = (e) => e ? `${R2(e)} plays. Every one pays the artist.` : "Every play pays the artist.";
 function nw(e, t = !1) {
-  const n = Ut("div", "al-now" + (t ? " al-now--big" : "")), r = Ut("img", "al-now__art");
+  const n = Dt("div", "al-now" + (t ? " al-now--big" : "")), r = Dt("img", "al-now__art");
   r.src = e.art, r.alt = "";
-  const s = Ut("div", "al-now__t");
-  s.append(Ut("b", "", e.title || "Playing now"), Ut("span", "", e.artist));
-  const o = Ut("i", "al-now__eq" + (e.playing ? " is-on" : ""));
-  return o.setAttribute("aria-hidden", "true"), o.append(Ut("s"), Ut("s"), Ut("s")), n.append(r, s, o), n.setAttribute("role", "group"), n.setAttribute("aria-label", `${e.playing ? "Playing" : "Starting"}: ${e.title || "your first song"}${e.artist ? ` by ${e.artist}` : ""}`), n;
+  const s = Dt("div", "al-now__t");
+  s.append(Dt("b", "", e.title || "Playing now"), Dt("span", "", e.artist));
+  const o = Dt("i", "al-now__eq" + (e.playing ? " is-on" : ""));
+  return o.setAttribute("aria-hidden", "true"), o.append(Dt("s"), Dt("s"), Dt("s")), n.append(r, s, o), n.setAttribute("role", "group"), n.setAttribute("aria-label", `${e.playing ? "Playing" : "Starting"}: ${e.title || "your first song"}${e.artist ? ` by ${e.artist}` : ""}`), n;
 }
-const bB = (e) => e ? `You got a ${e.name} player` : rr.landed.title;
+const bB = (e) => e ? `You got a ${e.name} player` : or.landed.title;
 function SB(e, t = !0) {
-  const n = Ut("div", "tier-disc" + (t ? " tier-disc--big" : ""));
-  return n.dataset.tier = e.id, n.setAttribute("role", "img"), n.setAttribute("aria-label", `${e.name} player`), n.append(Ut("span", "tier-disc__mark", e.mark)), n;
+  const n = Dt("div", "tier-disc" + (t ? " tier-disc--big" : ""));
+  return n.dataset.tier = e.id, n.setAttribute("role", "img"), n.setAttribute("aria-label", `${e.name} player`), n.append(Dt("span", "tier-disc__mark", e.mark)), n;
 }
 function xB(e) {
   const t = document.documentElement;
@@ -15435,82 +15435,82 @@ function xB(e) {
         return;
       }
       n = !0, t.dataset.view = "album", t.dataset.welcome = r.mode, r.asking ? t.dataset.asking = "1" : delete t.dataset.asking;
-      const o = Ut("header", "al-top"), i = Ut("a", "al-brand");
-      i.href = "/radio", i.append(Wu("al-logo"), Ut("span", "", "Xtrata "), Ut("b", "", "Music")), o.append(i);
-      const a = Ut("div", "al-body al-body--welcome"), u = Ut("div", "al-welcome"), d = r.mode;
+      const o = Dt("header", "al-top"), i = Dt("a", "al-brand");
+      i.href = "/radio", i.append(Wu("al-logo"), Dt("span", "", "Xtrata "), Dt("b", "", "Music")), o.append(i);
+      const a = Dt("div", "al-body al-body--welcome"), u = Dt("div", "al-welcome"), d = r.mode;
       if (d === "checking")
-        u.append(Ut("p", "al-welcome-wait", rr.checking));
+        u.append(Dt("p", "al-welcome-wait", or.checking));
       else {
         const g = pB(d);
         g >= 0 && u.append(Ju(d === "new" ? tw.fresh : tw.gift, g)), r.tier && (d === "landed" || d === "back" || d === "empty") ? u.append(SB(r.tier)) : d === "gift" || d === "arriving" ? u.append(gB()) : d === "new" && u.append(Wu("al-hero-mark"));
         const w = r.now && (d === "gift" || d === "arriving" || d === "landed") ? r.now : null, k = d === "new" && !!r.installed;
-        if (u.append(Ut("h1", "", d === "landed" ? bB(r.tier) : d === "back" && r.tier ? `Your ${r.tier.name} player` : d === "gift" ? yB(r.spot) : k ? rr.installedNew.title : rr[d].title)), w && d === "arriving" ? u.append(nw(w, !0)) : u.append(Ut("p", "", d === "gift" ? mB(r.plays, r.from, r.mystery) : d === "landed" ? wB(r.plays) : k ? rr.installedNew.body : rr[d].body)), w && d !== "arriving" && u.append(nw(w)), r.status.length) {
-          const S = Ut("div", "al-status");
+        if (u.append(Dt("h1", "", d === "landed" ? bB(r.tier) : d === "back" && r.tier ? `Your ${r.tier.name} player` : d === "gift" ? yB(r.spot) : k ? or.installedNew.title : or[d].title)), w && d === "arriving" ? u.append(nw(w, !0)) : u.append(Dt("p", "", d === "gift" ? mB(r.plays, r.from, r.mystery) : d === "landed" ? wB(r.plays) : k ? or.installedNew.body : or[d].body)), w && d !== "arriving" && u.append(nw(w)), r.status.length) {
+          const S = Dt("div", "al-status");
           S.setAttribute("role", "status"), S.append(...r.status), u.append(S);
         }
-        if (r.asking) u.append(Ut("p", "al-hint al-hint--ask", rr.asking));
+        if (r.asking) u.append(Dt("p", "al-hint al-hint--ask", or.asking));
         else if (d === "back" && r.claimNew) {
-          const S = rr.backClaim;
-          u.append(Ut("p", "al-hint", S.body)), r.canStart && r.replaceOld ? u.append(Jn("al-primary", S.replace, r.replaceOld, r.busy), Ut("p", "al-hint", S.replaceHint), Jn("al-link", S.both, r.claimNew, r.busy), Jn("al-link", S.unlock, r.unlock, r.busy)) : r.canStart && u.append(Jn("al-primary", S.primary, r.claimNew, r.busy), Ut("p", "al-hint", S.hint), Jn("al-link", S.unlock, r.unlock, r.busy)), u.append(Jn("al-link", rr.back.full, r.full));
+          const S = or.backClaim;
+          u.append(Dt("p", "al-hint", S.body)), r.canStart && r.replaceOld ? u.append(Zn("al-primary", S.replace, r.replaceOld, r.busy), Dt("p", "al-hint", S.replaceHint), Zn("al-link", S.both, r.claimNew, r.busy), Zn("al-link", S.unlock, r.unlock, r.busy)) : r.canStart && u.append(Zn("al-primary", S.primary, r.claimNew, r.busy), Dt("p", "al-hint", S.hint), Zn("al-link", S.unlock, r.unlock, r.busy)), u.append(Zn("al-link", or.back.full, r.full));
         } else if (d === "gift") {
-          const S = rr.gift;
+          const S = or.gift;
           if (r.canStart) {
-            const L = Jn("al-primary" + (r.intro ? " al-primary--play" : ""), r.intro ? S.play : S.primary, r.start, r.busy);
-            u.append(L, Ut("p", "al-hint", S.hint));
+            const L = Zn("al-primary" + (r.intro ? " al-primary--play" : ""), r.intro ? S.play : S.primary, r.start, r.busy);
+            u.append(L, Dt("p", "al-hint", S.hint));
           }
-          r.canStart ? u.append(Jn("al-link", S.returning, r.returning, r.busy)) : u.append(Jn("al-link", S.full, r.full));
+          r.canStart ? u.append(Zn("al-link", S.returning, r.returning, r.busy)) : u.append(Zn("al-link", S.full, r.full));
         } else if (d === "new" && r.installed) {
-          const S = rr.installedNew;
-          r.canStart && u.append(Jn("al-primary", S.primary, r.returning, r.busy), Ut("p", "al-hint", S.hint), Jn("al-link", S.fresh, r.start, r.busy)), u.append(Jn("al-link", rr.new.full, r.full));
+          const S = or.installedNew;
+          r.canStart && u.append(Zn("al-primary", S.primary, r.returning, r.busy), Dt("p", "al-hint", S.hint), Zn("al-link", S.fresh, r.start, r.busy)), u.append(Zn("al-link", or.new.full, r.full));
         } else if (d === "new" || d === "back") {
-          const S = rr[d];
-          r.canStart && u.append(Jn("al-primary", S.primary, d === "back" ? r.unlock : r.start, r.busy), Ut("p", "al-hint", S.hint)), r.canStart && u.append(Jn("al-link", S.returning, r.returning, r.busy)), u.append(Jn("al-link", S.full, r.full));
+          const S = or[d];
+          r.canStart && u.append(Zn("al-primary", S.primary, d === "back" ? r.unlock : r.start, r.busy), Dt("p", "al-hint", S.hint)), r.canStart && u.append(Zn("al-link", S.returning, r.returning, r.busy)), u.append(Zn("al-link", S.full, r.full));
         } else if (d === "landed") {
-          if (u.append(Jn("al-primary", (f = r.now) != null && f.playing ? rr.landed.playing : rr.landed.primary, r.full)), (l = r.albums) != null && l.length && !r.now) {
-            u.append(Ut("p", "al-hint", "Or start with an album that comes with your player:"));
+          if (u.append(Zn("al-primary", (f = r.now) != null && f.playing ? or.landed.playing : or.landed.primary, r.full)), (l = r.albums) != null && l.length && !r.now) {
+            u.append(Dt("p", "al-hint", "Or start with an album that comes with your player:"));
             for (const S of r.albums) {
-              const L = Jn("al-album", "", S.run);
+              const L = Zn("al-album", "", S.run);
               if (S.cover) {
-                const D = Ut("img", "al-album__art");
+                const D = Dt("img", "al-album__art");
                 D.src = S.cover, D.alt = "", L.classList.add("al-album--art"), L.append(D);
               }
-              const O = Ut("span", "al-album__t");
-              O.append(Ut("b", "", S.title), Ut("span", "", S.by)), L.append(O), u.append(L);
+              const U = Dt("span", "al-album__t");
+              U.append(Dt("b", "", S.title), Dt("span", "", S.by)), L.append(U), u.append(L);
             }
           }
-        } else d === "empty" && u.append(Jn("al-primary", rr.empty.primary, r.restock), Jn("al-link", rr.empty.full, r.full));
+        } else d === "empty" && u.append(Zn("al-primary", or.empty.primary, r.restock), Zn("al-link", or.empty.full, r.full));
       }
       a.append(u), e.hidden = !1, e.replaceChildren(o, a);
     }
   };
 }
-const kB = 20, vB = ["Album", "Passkey", "Listen"], cr = (e, t = 22, n = !1) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" ${n ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${e}</svg>`, Hn = {
-  grid: cr('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
-  heart: cr('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
-  heartOn: cr('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', 22, !0),
-  prev: cr('<rect x="5" y="6" width="2.4" height="12" rx="1"/><path d="M19 6.5v11a.8.8 0 0 1-1.2.7L9.5 12.7a.8.8 0 0 1 0-1.4l8.3-5.5a.8.8 0 0 1 1.2.7z"/>', 26, !0),
-  next: cr('<rect x="16.6" y="6" width="2.4" height="12" rx="1"/><path d="M5 6.5v11a.8.8 0 0 0 1.2.7l8.3-5.5a.8.8 0 0 0 0-1.4L6.2 5.8A.8.8 0 0 0 5 6.5z"/>', 26, !0),
-  play: cr('<path d="M8 5.5v13a.8.8 0 0 0 1.2.7l10-6.5a.8.8 0 0 0 0-1.4l-10-6.5A.8.8 0 0 0 8 5.5z"/>', 26, !0),
-  playSmall: cr('<path d="M8 5.5v13a.8.8 0 0 0 1.2.7l10-6.5a.8.8 0 0 0 0-1.4l-10-6.5A.8.8 0 0 0 8 5.5z"/>', 20, !0),
-  pause: cr('<rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/>', 26, !0),
-  eq: cr('<rect x="4" y="10" width="3" height="10" rx="1"/><rect x="10.5" y="5" width="3" height="15" rx="1"/><rect x="17" y="12" width="3" height="8" rx="1"/>', 16, !0),
-  down: cr('<path d="M6 9l6 6 6-6"/>', 18),
-  right: cr('<path d="M9 6l6 6-6 6"/>', 16),
-  close: cr('<path d="M6 6l12 12M18 6L6 18"/>', 20),
-  gift: cr('<rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M3.5 13h17M12 9v11M12 9c-1.5-3-5-3.5-5-1.2C7 9 9.5 9 12 9zM12 9c1.5-3 5-3.5 5-1.2C17 9 14.5 9 12 9z"/>', 18),
-  radio: cr('<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M7 9l10-5"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M6 13h4M6 16h4"/>', 18),
-  device: cr('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', 18),
-  flip: cr('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 16),
-  info: cr('<circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/>', 18)
+const kB = 20, vB = ["Album", "Passkey", "Listen"], lr = (e, t = 22, n = !1) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" ${n ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'} aria-hidden="true">${e}</svg>`, Hn = {
+  grid: lr('<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'),
+  heart: lr('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  heartOn: lr('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', 22, !0),
+  prev: lr('<rect x="5" y="6" width="2.4" height="12" rx="1"/><path d="M19 6.5v11a.8.8 0 0 1-1.2.7L9.5 12.7a.8.8 0 0 1 0-1.4l8.3-5.5a.8.8 0 0 1 1.2.7z"/>', 26, !0),
+  next: lr('<rect x="16.6" y="6" width="2.4" height="12" rx="1"/><path d="M5 6.5v11a.8.8 0 0 0 1.2.7l8.3-5.5a.8.8 0 0 0 0-1.4L6.2 5.8A.8.8 0 0 0 5 6.5z"/>', 26, !0),
+  play: lr('<path d="M8 5.5v13a.8.8 0 0 0 1.2.7l10-6.5a.8.8 0 0 0 0-1.4l-10-6.5A.8.8 0 0 0 8 5.5z"/>', 26, !0),
+  playSmall: lr('<path d="M8 5.5v13a.8.8 0 0 0 1.2.7l10-6.5a.8.8 0 0 0 0-1.4l-10-6.5A.8.8 0 0 0 8 5.5z"/>', 20, !0),
+  pause: lr('<rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/>', 26, !0),
+  eq: lr('<rect x="4" y="10" width="3" height="10" rx="1"/><rect x="10.5" y="5" width="3" height="15" rx="1"/><rect x="17" y="12" width="3" height="8" rx="1"/>', 16, !0),
+  down: lr('<path d="M6 9l6 6 6-6"/>', 18),
+  right: lr('<path d="M9 6l6 6-6 6"/>', 16),
+  close: lr('<path d="M6 6l12 12M18 6L6 18"/>', 20),
+  gift: lr('<rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M3.5 13h17M12 9v11M12 9c-1.5-3-5-3.5-5-1.2C7 9 9.5 9 12 9zM12 9c1.5-3 5-3.5 5-1.2C17 9 14.5 9 12 9z"/>', 18),
+  radio: lr('<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M7 9l10-5"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M6 13h4M6 16h4"/>', 18),
+  device: lr('<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>', 18),
+  flip: lr('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 16),
+  info: lr('<circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/>', 18)
 };
-function Le(e, t = {}, ...n) {
+function Te(e, t = {}, ...n) {
   const r = document.createElement(e);
   for (const [s, o] of Object.entries(t))
     o == null || o === !1 || (s === "class" ? r.className = String(o) : s === "html" ? r.innerHTML = String(o) : s.startsWith("on") && typeof o == "function" ? r[s.toLowerCase()] = o : s === "disabled" ? r.disabled = !!o : r.setAttribute(s, o === !0 ? "" : String(o)));
   for (const s of n) s != null && s !== !1 && r.append(s);
   return r;
 }
-const yr = (e, ...t) => Le("button", { type: "button", ...e }, ...t), Zl = (e) => `${Math.floor(e / 60)}:${String(Math.floor(e % 60)).padStart(2, "0")}`, Bc = (e, t, n) => `${e.toLocaleString()} ${e === 1 ? t : n}`, AB = { music: "My music", device: "This device", gifts: "Albums (admin)" }, EB = { music: [".ppp-shelf"], device: [".ppp-wallets", ".ppp-recent", ".ppp-more"], gifts: [".ppp-gifts"] };
+const mr = (e, ...t) => Te("button", { type: "button", ...e }, ...t), Zl = (e) => `${Math.floor(e / 60)}:${String(Math.floor(e % 60)).padStart(2, "0")}`, Bc = (e, t, n) => `${e.toLocaleString()} ${e === 1 ? t : n}`, AB = { music: "My music", device: "This device", gifts: "Albums (admin)" }, EB = { music: [".ppp-shelf"], device: [".ppp-wallets", ".ppp-recent", ".ppp-more"], gifts: [".ppp-gifts"] };
 function rw(e, t, n = {}) {
   const r = !!n.list;
   let s = null, o = "", i = !1;
@@ -15542,13 +15542,13 @@ function rw(e, t, n = {}) {
   f && (f.onclick = () => d("")), r || document.addEventListener("keydown", (b) => {
     b.key === "Escape" && o && a.dataset.view === "album" && d("");
   });
-  const l = () => yr(
+  const l = () => mr(
     { class: "al-row", onClick: () => {
       d(""), t.openPlayer();
     } },
-    Le("span", { class: "al-row-i", html: Hn.radio }),
-    Le("span", { class: "al-row-t" }, Le("b", {}, "Xtrata Radio"), Le("small", {}, "Every song on-chain · FM, liked, all")),
-    Le("span", { class: "al-row-go", html: Hn.right })
+    Te("span", { class: "al-row-i", html: Hn.radio }),
+    Te("span", { class: "al-row-t" }, Te("b", {}, "Xtrata Radio"), Te("small", {}, "Every song on-chain · FM, liked, all")),
+    Te("span", { class: "al-row-go", html: Hn.right })
   );
   let g = null, w = !1;
   const k = () => {
@@ -15565,47 +15565,47 @@ function rw(e, t, n = {}) {
     !b || !_ || (_.style.width = b.duration ? `${Math.min(100, b.current / b.duration * 100)}%` : "0%", W.length === 2 && (W[0].textContent = Zl(b.current || 0), W[1].textContent = b.duration ? Zl(b.duration) : "–:––"));
   }, 500);
   let S = "", L = null;
-  function O(b, _, W = {}) {
-    const z = W.song || u(b.cover), J = [z ? Le("img", { src: z, alt: W.song ? "Song artwork" : `${b.title} cover` }) : Le("div", { class: "al-cover-fallback" }, Le("b", {}, b.title), b.subtitle ? Le("span", {}, b.subtitle) : null), W.paused ? Le("span", { class: "al-paused" }, Le("i", { html: Hn.pause.replace(/width="\d+" height="\d+"/, 'width="14" height="14"') }), "Paused") : null], ye = "al-cover" + (_ ? "" : " al-cover--small") + (W.paused ? " is-paused" : "");
-    return W.flip ? (J.push(Le("span", { class: "al-flip", "aria-hidden": "true", html: Hn.flip })), yr({ class: ye + " is-flippable", "aria-label": W.flipped ? "Show this song’s artwork" : `Show the ${b.title} cover`, onClick: W.flip }, ...J)) : Le("div", { class: ye }, ...J);
+  function U(b, _, W = {}) {
+    const z = W.song || u(b.cover), J = [z ? Te("img", { src: z, alt: W.song ? "Song artwork" : `${b.title} cover` }) : Te("div", { class: "al-cover-fallback" }, Te("b", {}, b.title), b.subtitle ? Te("span", {}, b.subtitle) : null), W.paused ? Te("span", { class: "al-paused" }, Te("i", { html: Hn.pause.replace(/width="\d+" height="\d+"/, 'width="14" height="14"') }), "Paused") : null], ye = "al-cover" + (_ ? "" : " al-cover--small") + (W.paused ? " is-paused" : "");
+    return W.flip ? (J.push(Te("span", { class: "al-flip", "aria-hidden": "true", html: Hn.flip })), mr({ class: ye + " is-flippable", "aria-label": W.flipped ? "Show this song’s artwork" : `Show the ${b.title} cover`, onClick: W.flip }, ...J)) : Te("div", { class: ye }, ...J);
   }
   function D(b) {
-    return b.plays === null || b.plays === void 0 ? Le("span", { class: "al-chip al-chip--quiet" }, b.playsComing ? "Plays on their way…" : "…") : b.plays === 0 ? Le("span", { class: "al-chip al-chip--out" }, b.playsComing ? "Plays on their way…" : "No plays left") : Le("span", { class: "al-chip" + (b.plays <= kB ? " al-chip--low" : "") }, `${Bc(b.plays, "play", "plays")} left`);
+    return b.plays === null || b.plays === void 0 ? Te("span", { class: "al-chip al-chip--quiet" }, b.playsComing ? "Plays on their way…" : "…") : b.plays === 0 ? Te("span", { class: "al-chip al-chip--out" }, b.playsComing ? "Plays on their way…" : "No plays left") : Te("span", { class: "al-chip" + (b.plays <= kB ? " al-chip--low" : "") }, `${Bc(b.plays, "play", "plays")} left`);
   }
   function A(b) {
     const _ = b.player, W = _.tracks.filter((q) => !q.hidden), z = [];
-    return b.step !== void 0 && z.push(Ju(vB, b.step)), b.mode === "arrive" && b.from && z.push(Le("p", { class: "al-from" }, Le("span", { html: Hn.gift }), Le("span", {}, Le("b", {}, b.from), " sent you an album"))), z.push(O(_, !0)), z.push(Le(
+    return b.step !== void 0 && z.push(Ju(vB, b.step)), b.mode === "arrive" && b.from && z.push(Te("p", { class: "al-from" }, Te("span", { html: Hn.gift }), Te("span", {}, Te("b", {}, b.from), " sent you an album"))), z.push(U(_, !0)), z.push(Te(
       "div",
       { class: "al-intro" },
-      Le("h1", {}, _.title),
-      _.subtitle ? Le("p", { class: "al-artist" }, _.subtitle) : null,
-      W.length ? Le("p", { class: "al-songline" }, W.map((q) => q.title || `#${q.id}`).join(" · ")) : null,
-      Le("span", { class: "al-chip" }, [Bc(W.length, "song", "songs"), b.offered ? Bc(b.offered, "play", "plays") : ""].filter(Boolean).join(" · "))
-    )), b.status.length && z.push(Le("div", { class: "al-status", role: "status" }, ...b.status)), z.push(Le("div", { class: "al-grow" })), b.asking ? z.push(Le("p", { class: "al-hint al-hint--ask" }, "Continue in the box below.")) : b.primary && z.push(yr({ class: "al-primary", onClick: b.primary.run, disabled: b.busy }, Le("span", { html: Hn.playSmall }), b.primary.label)), b.hint && !b.asking && z.push(Le("p", { class: "al-hint" }, b.hint)), b.secondary && !b.asking && z.push(yr({ class: "al-link", onClick: b.secondary.run, disabled: b.busy }, b.secondary.label)), z;
+      Te("h1", {}, _.title),
+      _.subtitle ? Te("p", { class: "al-artist" }, _.subtitle) : null,
+      W.length ? Te("p", { class: "al-songline" }, W.map((q) => q.title || `#${q.id}`).join(" · ")) : null,
+      Te("span", { class: "al-chip" }, [Bc(W.length, "song", "songs"), b.offered ? Bc(b.offered, "play", "plays") : ""].filter(Boolean).join(" · "))
+    )), b.status.length && z.push(Te("div", { class: "al-status", role: "status" }, ...b.status)), z.push(Te("div", { class: "al-grow" })), b.asking ? z.push(Te("p", { class: "al-hint al-hint--ask" }, "Continue in the box below.")) : b.primary && z.push(mr({ class: "al-primary", onClick: b.primary.run, disabled: b.busy }, Te("span", { html: Hn.playSmall }), b.primary.label)), b.hint && !b.asking && z.push(Te("p", { class: "al-hint" }, b.hint)), b.secondary && !b.asking && z.push(mr({ class: "al-link", onClick: b.secondary.run, disabled: b.busy }, b.secondary.label)), z;
   }
   function E(b, _) {
     const { songs: W, current: z, started: q, own: J, out: ye, waiting: Pe } = _, Ue = b.player, $ = t.radio(), P = [];
-    P.push(Le("div", { class: "al-listhead" }, Le("span", {}, Le("b", {}, Ue.title), ` · ${Bc(W.length, "song", "songs")}`), D(b)));
-    const ce = u(Ue.cover), $e = "album:" + Ue.cover;
-    ce && !sr.has($e) && (sr.set($e, ce), E0(ce).then((Qe) => {
-      Qe !== ce && (sr.set($e, Qe), M());
+    P.push(Te("div", { class: "al-listhead" }, Te("span", {}, Te("b", {}, Ue.title), ` · ${Bc(W.length, "song", "songs")}`), D(b)));
+    const ce = u(Ue.cover), Ie = "album:" + Ue.cover;
+    ce && !ir.has(Ie) && (ir.set(Ie, ce), E0(ce).then((et) => {
+      et !== ce && (ir.set(Ie, et), M());
     }));
-    const Te = ce ? sr.get($e) || ce : "";
-    return P.push(Le("ol", { class: "al-tracks" }, ...W.map((Qe, Vt) => {
-      const nt = String(Qe.id) === z, ke = vo(String(Qe.id), nt && q ? J : void 0);
-      return Le("li", {}, yr(
-        { class: "al-track" + (nt ? " is-on" : ""), "aria-label": `Play ${Qe.title || "#" + Qe.id}`, "aria-current": nt ? "true" : void 0, disabled: ye || Pe, onClick: () => {
+    const Ne = ce ? ir.get(Ie) || ce : "";
+    return P.push(Te("ol", { class: "al-tracks" }, ...W.map((et, Xt) => {
+      const tt = String(et.id) === z, ke = vo(String(et.id), tt && q ? J : void 0);
+      return Te("li", {}, mr(
+        { class: "al-track" + (tt ? " is-on" : ""), "aria-label": `Play ${et.title || "#" + et.id}`, "aria-current": tt ? "true" : void 0, disabled: ye || Pe, onClick: () => {
           var ne;
-          return (ne = $ == null ? void 0 : $.playToken) == null ? void 0 : ne.call($, Qe.id);
+          return (ne = $ == null ? void 0 : $.playToken) == null ? void 0 : ne.call($, et.id);
         } },
-        Le(
+        Te(
           "span",
           { class: "al-th" + (ke ? "" : " is-blank") },
-          ke ? Le("img", { src: ke, alt: "", decoding: "async" }) : Te ? Le("img", { src: Te, alt: "", decoding: "async" }) : null,
-          ke ? null : Le("span", { class: "al-n" }, String(Vt + 1)),
-          nt ? Le("span", { class: "al-eq", html: Hn.eq }) : null
+          ke ? Te("img", { src: ke, alt: "", decoding: "async" }) : Ne ? Te("img", { src: Ne, alt: "", decoding: "async" }) : null,
+          ke ? null : Te("span", { class: "al-n" }, String(Xt + 1)),
+          tt ? Te("span", { class: "al-eq", html: Hn.eq }) : null
         ),
-        Le("span", { class: "al-tt" }, Qe.title || `#${Qe.id}`, Qe.explicit ? Le("span", { class: "exp", title: "Explicit lyrics: only plays when you choose it" }, "E") : null)
+        Te("span", { class: "al-tt" }, et.title || `#${et.id}`, et.explicit ? Te("span", { class: "exp", title: "Explicit lyrics: only plays when you choose it" }, "E") : null)
       ));
     }))), P;
   }
@@ -15613,100 +15613,100 @@ function rw(e, t, n = {}) {
     var ke;
     const _ = b.player, W = _.tracks.filter((ne) => !ne.hidden), z = t.radio(), q = g == null ? void 0 : g.nowPlaying, J = q && _.tracks.some((ne) => String(ne.id) === String(q.tokenId)) ? String(q.tokenId) : null, ye = J ? _.tracks.find((ne) => String(ne.id) === J) : null, Pe = b.plays === 0 && !b.playsComing, Ue = !!b.playsComing && !b.plays, $ = !!(g != null && g.playing) && !!J, P = g == null ? void 0 : g.heart, ce = J ? (ke = z == null ? void 0 : z.getPosition) == null ? void 0 : ke.call(z) : null;
     J && ($ || ((ce == null ? void 0 : ce.current) ?? 0) > 0.5) && (S = _.id);
-    const $e = !!J && S === _.id;
+    const Ie = !!J && S === _.id;
     L && L !== J && (L = null);
-    const Te = $e ? String((q == null ? void 0 : q.cover) || "") : "", Qe = !!Te && L === J, nt = [O(_, !Pe, { song: Qe ? "" : Te, paused: $e && !$, flip: Te ? () => {
+    const Ne = Ie ? String((q == null ? void 0 : q.cover) || "") : "", et = !!Ne && L === J, tt = [U(_, !Pe, { song: et ? "" : Ne, paused: Ie && !$, flip: Ne ? () => {
       L = L === J ? null : J, M();
-    } : void 0, flipped: Qe })];
-    if (nt.push(Le(
+    } : void 0, flipped: et })];
+    if (tt.push(Te(
       "div",
       { class: "al-now" },
-      Le(
+      Te(
         "div",
         { class: "al-now-t" },
-        Le("div", { class: "al-song" }, ye ? ye.title || (q == null ? void 0 : q.title) || `#${ye.id}` : _.title),
-        Le("div", { class: "al-artist" }, ye ? ye.artist || (q == null ? void 0 : q.artist) || _.subtitle : _.subtitle || "Press play")
+        Te("div", { class: "al-song" }, ye ? ye.title || (q == null ? void 0 : q.title) || `#${ye.id}` : _.title),
+        Te("div", { class: "al-artist" }, ye ? ye.artist || (q == null ? void 0 : q.artist) || _.subtitle : _.subtitle || "Press play")
       ),
-      J ? yr({ class: "al-icon" + (P != null && P.liked ? " is-on" : ""), "aria-label": P != null && P.liked ? "Unlike this song" : "Like this song", "aria-pressed": String(!!(P != null && P.liked)), disabled: !!(P != null && P.pending) || !!(P != null && P.locked) || Ue, onClick: () => {
+      J ? mr({ class: "al-icon" + (P != null && P.liked ? " is-on" : ""), "aria-label": P != null && P.liked ? "Unlike this song" : "Like this song", "aria-pressed": String(!!(P != null && P.liked)), disabled: !!(P != null && P.pending) || !!(P != null && P.locked) || Ue, onClick: () => {
         var ne;
         return (ne = z == null ? void 0 : z.toggleLike) == null ? void 0 : ne.call(z);
       }, html: P != null && P.liked ? Hn.heartOn : Hn.heart }) : null
     )), Pe)
-      nt.push(Le(
+      tt.push(Te(
         "div",
         { class: "al-out" },
-        Le("p", { class: "al-out-k" }, "0 PLAYS LEFT"),
-        Le("p", { class: "al-out-t" }, "You've played this album out"),
-        Le("p", { class: "al-out-s" }, "Add plays to keep listening."),
+        Te("p", { class: "al-out-k" }, "0 PLAYS LEFT"),
+        Te("p", { class: "al-out-t" }, "You've played this album out"),
+        Te("p", { class: "al-out-s" }, "Add plays to keep listening."),
         X(b, !0)
       ));
     else {
       const ne = ce != null && ce.duration ? Math.min(100, ce.current / ce.duration * 100) : 0;
-      nt.push(Le(
+      tt.push(Te(
         "div",
         { class: "al-prog" },
-        Le("div", { class: "al-bar" }, Le("i", { style: `width: ${ne}%` })),
-        Le("div", { class: "al-times" }, Le("span", {}, Zl((ce == null ? void 0 : ce.current) || 0)), Le("span", {}, ce != null && ce.duration ? Zl(ce.duration) : "–:––"))
+        Te("div", { class: "al-bar" }, Te("i", { style: `width: ${ne}%` })),
+        Te("div", { class: "al-times" }, Te("span", {}, Zl((ce == null ? void 0 : ce.current) || 0)), Te("span", {}, ce != null && ce.duration ? Zl(ce.duration) : "–:––"))
       ));
     }
-    return nt.push(Le(
+    return tt.push(Te(
       "div",
       { class: "al-ctl" + (Pe || Ue ? " is-off" : "") },
-      yr({ class: "al-icon al-icon--big", "aria-label": "Previous song", disabled: Pe || Ue, onClick: () => {
+      mr({ class: "al-icon al-icon--big", "aria-label": "Previous song", disabled: Pe || Ue, onClick: () => {
         var ne;
         return (ne = z == null ? void 0 : z.prev) == null ? void 0 : ne.call(z);
       }, html: Hn.prev }),
-      yr({ class: "al-play", "aria-label": $ ? "Pause" : "Play", disabled: Pe || Ue, onClick: () => {
+      mr({ class: "al-play", "aria-label": $ ? "Pause" : "Play", disabled: Pe || Ue, onClick: () => {
         var ne;
         return (ne = z == null ? void 0 : z.playPause) == null ? void 0 : ne.call(z);
       }, html: $ ? Hn.pause : Hn.play }),
-      yr({ class: "al-icon al-icon--big", "aria-label": "Next song", disabled: Pe || Ue, onClick: () => {
+      mr({ class: "al-icon al-icon--big", "aria-label": "Next song", disabled: Pe || Ue, onClick: () => {
         var ne;
         return (ne = z == null ? void 0 : z.next) == null ? void 0 : ne.call(z);
       }, html: Hn.next })
-    )), b.status.length && nt.push(Le("div", { class: "al-status", role: "status" }, ...b.status)), nt.push(...E(b, { songs: W, current: J, started: $e, own: Te, out: Pe, waiting: Ue })), nt.push(Le("div", { class: "al-grow" })), nt.push(yr(
+    )), b.status.length && tt.push(Te("div", { class: "al-status", role: "status" }, ...b.status)), tt.push(...E(b, { songs: W, current: J, started: Ie, own: Ne, out: Pe, waiting: Ue })), tt.push(Te("div", { class: "al-grow" })), tt.push(mr(
       { class: "al-more", "aria-expanded": String(o === "more"), onClick: () => d(o === "more" ? "" : "more") },
-      Le("span", {}, "More ", Le("span", { class: "al-mute" }, "· add plays, send, radio, settings")),
-      Le("span", { html: Hn.down })
-    )), nt;
+      Te("span", {}, "More ", Te("span", { class: "al-mute" }, "· add plays, send, radio, settings")),
+      Te("span", { html: Hn.down })
+    )), tt;
   }
   function X(b, _) {
-    const W = Le("div", { class: "al-topups" + (_ ? " al-topups--primary" : "") }), z = _ ? [b.topUps[1] ?? b.topUps[0]] : [...b.topUps];
+    const W = Te("div", { class: "al-topups" + (_ ? " al-topups--primary" : "") }), z = _ ? [b.topUps[1] ?? b.topUps[0]] : [...b.topUps];
     for (const q of z) {
       const J = b.myPlays !== void 0 && b.myPlays >= q && !b.playsComing && !b.busy;
-      W.append(yr({ class: "al-topup", disabled: !J, onClick: () => t.topUp(q) }, _ ? `Add ${q.toLocaleString()} plays` : `+${q.toLocaleString()}`));
+      W.append(mr({ class: "al-topup", disabled: !J, onClick: () => t.topUp(q) }, _ ? `Add ${q.toLocaleString()} plays` : `+${q.toLocaleString()}`));
     }
-    return _ && W.append(yr({ class: "al-link", onClick: () => d("more") }, "Other amounts")), W;
+    return _ && W.append(mr({ class: "al-link", onClick: () => d("more") }, "Other amounts")), W;
   }
   function re(b) {
-    const _ = b.myPlays !== void 0 && b.myPlays >= (b.topUps[0] ?? 0), W = Le(
+    const _ = b.myPlays !== void 0 && b.myPlays >= (b.topUps[0] ?? 0), W = Te(
       "div",
       { class: "al-card" },
-      Le("div", { class: "al-card-h" }, Le("b", {}, `Add plays to ${b.player.title}`), Le("span", { class: "al-mono" }, b.plays === null || b.plays === void 0 ? "" : `${b.plays.toLocaleString()} left`)),
+      Te("div", { class: "al-card-h" }, Te("b", {}, `Add plays to ${b.player.title}`), Te("span", { class: "al-mono" }, b.plays === null || b.plays === void 0 ? "" : `${b.plays.toLocaleString()} left`)),
       X(b, !1),
-      Le("p", { class: "al-mute al-small" }, b.playsComing ? "Plays are on their way. Add more once they arrive." : b.myPlays === void 0 ? "Checking My player…" : _ ? `Moved from My player · ${Bc(b.myPlays, "play", "plays")} there.` : "My player needs plays first."),
-      !_ && !b.playsComing && b.myPlays !== void 0 ? yr({ class: "al-link", onClick: () => {
+      Te("p", { class: "al-mute al-small" }, b.playsComing ? "Plays are on their way. Add more once they arrive." : b.myPlays === void 0 ? "Checking My player…" : _ ? `Moved from My player · ${Bc(b.myPlays, "play", "plays")} there.` : "My player needs plays first."),
+      !_ && !b.playsComing && b.myPlays !== void 0 ? mr({ class: "al-link", onClick: () => {
         d(""), t.openPlayer();
       } }, "Open My player") : null
-    ), z = (J, ye, Pe, Ue) => yr(
+    ), z = (J, ye, Pe, Ue) => mr(
       { class: "al-row", onClick: Ue },
-      Le("span", { class: "al-row-i", html: J }),
-      Le("span", { class: "al-row-t" }, Le("b", {}, ye), Le("small", {}, Pe)),
-      Le("span", { class: "al-row-go", html: Hn.right })
-    ), q = Le(
+      Te("span", { class: "al-row-i", html: J }),
+      Te("span", { class: "al-row-t" }, Te("b", {}, ye), Te("small", {}, Pe)),
+      Te("span", { class: "al-row-go", html: Hn.right })
+    ), q = Te(
       "div",
       { class: "al-how" + (i ? " is-open" : "") },
       z(Hn.info, "How plays work", "Every play counts for the song’s owner", () => {
         i = !i, M();
       }),
-      i ? Le("p", { class: "al-mute al-small" }, "A song counts as a play once you have heard 30 seconds of it, and that play goes to whoever owns the song, recorded on-chain for good. Skipping is free. When the plays run out the album waits for more: it never plays for free.") : null
+      i ? Te("p", { class: "al-mute al-small" }, "A song counts as a play once you have heard 30 seconds of it, and that play goes to whoever owns the song, recorded on-chain for good. Skipping is free. When the plays run out the album waits for more: it never plays for free.") : null
     );
-    return Le(
+    return Te(
       "div",
       { class: "al-sheet", role: "dialog", "aria-label": "More" },
-      Le("div", { class: "al-sheet-h" }, Le("b", {}, "More"), yr({ class: "al-icon", "aria-label": "Close", onClick: () => d(""), html: Hn.close })),
+      Te("div", { class: "al-sheet-h" }, Te("b", {}, "More"), mr({ class: "al-icon", "aria-label": "Close", onClick: () => d(""), html: Hn.close })),
       b.mode === "open" ? W : null,
-      Le(
+      Te(
         "div",
         { class: "al-rows" },
         z(Hn.grid, "My music", "Your albums and the radio", () => d("music")),
@@ -15719,7 +15719,7 @@ function rw(e, t, n = {}) {
       )
     );
   }
-  function j(b) {
+  function R(b) {
     var Pe, Ue;
     const _ = b.player, W = g == null ? void 0 : g.nowPlaying, z = W && _.tracks.some(($) => String($.id) === String(W.tokenId)) ? String(W.tokenId) : null, q = !!(g != null && g.playing) && !!z, J = z ? (Ue = (Pe = t.radio()) == null ? void 0 : Pe.getPosition) == null ? void 0 : Ue.call(Pe) : null;
     z && (q || ((J == null ? void 0 : J.current) ?? 0) > 0.5) && (S = _.id);
@@ -15740,7 +15740,7 @@ function rw(e, t, n = {}) {
         e.hidden = !0, e.replaceChildren(), delete a.dataset.albumlist;
         return;
       }
-      k(), e.hidden = !1, a.dataset.albumlist = "1", e.replaceChildren(...j(b));
+      k(), e.hidden = !1, a.dataset.albumlist = "1", e.replaceChildren(...R(b));
       return;
     }
     if (!b) {
@@ -15748,13 +15748,13 @@ function rw(e, t, n = {}) {
       return;
     }
     k(), e.hidden = !1;
-    const _ = Le(
+    const _ = Te(
       "header",
       { class: "al-top" },
-      Le("a", { class: "al-brand", href: "/radio" }, Wu("al-logo"), "Xtrata ", Le("b", {}, "Music")),
-      b.mode === "open" ? yr({ class: "al-icon", "aria-label": "My music", onClick: () => d("music"), html: Hn.grid }) : null
-    ), W = Le("div", { class: "al-body al-body--" + b.mode }, ...b.mode === "open" ? N(b) : A(b));
-    e.replaceChildren(_, W, ...o === "more" ? [Le("div", { class: "al-scrim", onClick: () => d("") }), re(b)] : []);
+      Te("a", { class: "al-brand", href: "/radio" }, Wu("al-logo"), "Xtrata ", Te("b", {}, "Music")),
+      b.mode === "open" ? mr({ class: "al-icon", "aria-label": "My music", onClick: () => d("music"), html: Hn.grid }) : null
+    ), W = Te("div", { class: "al-body al-body--" + b.mode }, ...b.mode === "open" ? N(b) : A(b));
+    e.replaceChildren(_, W, ...o === "more" ? [Te("div", { class: "al-scrim", onClick: () => d("") }), re(b)] : []);
   }
   return {
     render(b) {
@@ -15807,8 +15807,8 @@ function NB(e) {
       throw await ((N = k.body) == null ? void 0 : N.cancel()), new Error("not a song");
     const L = await k.text();
     if (L.length > LB) throw new Error("too large");
-    const O = L.match(/<(?:source|audio)\b[^>]*\bsrc=["'](data:audio\/[^"']+)["']/i);
-    if (O) return TB(O[1].replace(/&amp;/g, "&"));
+    const U = L.match(/<(?:source|audio)\b[^>]*\bsrc=["'](data:audio\/[^"']+)["']/i);
+    if (U) return TB(U[1].replace(/&amp;/g, "&"));
     const D = g === 0 ? CB(L) : null;
     if (D) return u(Number(D), l, 1);
     throw new Error("no audio");
@@ -15851,11 +15851,11 @@ function NB(e) {
 const BB = ["Earned", "Claim", "Yours"], _B = ["Connect", "Link", "Name"], ln = (e, t = "", n = "") => {
   const r = document.createElement(e);
   return t && (r.className = t), n && (r.textContent = n), r;
-}, nr = (e, t, n, r = !1) => {
+}, rr = (e, t, n, r = !1) => {
   const s = ln("button", e, t);
   return s.type = "button", s.disabled = r, s.onclick = n, s;
 }, ow = (e, t, n, r = !1) => {
-  const s = nr("al-album", "", n, r), o = ln("span", "al-album__t");
+  const s = rr("al-album", "", n, r), o = ln("span", "al-album__t");
   return o.append(ln("b", "", e), ln("span", "", t)), s.append(o), s;
 }, MB = (e) => `No. ${String(e).padStart(4, "0")}`, PB = (e) => e.main ? e.linked ? 2 : 1 : 0;
 function HB(e) {
@@ -15890,15 +15890,15 @@ function HB(e) {
       f.append(ln("h1", "", k));
       const S = (D, A = "") => f.append(ln("p", A, D)), L = [];
       if (l === "ready")
-        S(`You’ve paid artists for ${i.need.toLocaleString()} plays. That makes you an Xtrata Music Hero.`), L.push(nr("al-primary", `Claim my ${g} record`, () => i.go("name"), i.busy), ln("p", "al-hint", "Free. One tap with Face ID or your fingerprint."), nr("al-link", "Later", i.later));
+        S(`You’ve paid artists for ${i.need.toLocaleString()} plays. That makes you an Xtrata Music Hero.`), L.push(rr("al-primary", `Claim my ${g} record`, () => i.go("name"), i.busy), ln("p", "al-hint", "Free. One tap with Face ID or your fingerprint."), rr("al-link", "Later", i.later));
       else if (l === "name")
-        w ? (S(`Your record will carry ${w} beside your player’s address.`), L.push(nr("al-primary", `Claim with ${w}`, () => i.claim("auto"), i.busy), nr("al-link", "Use my address only", () => i.claim("none"), i.busy))) : i.name === null ? (S("Right now it will carry your player’s address. A .btc name makes it yours at a glance."), L.push(
+        w ? (S(`Your record will carry ${w} beside your player’s address.`), L.push(rr("al-primary", `Claim with ${w}`, () => i.claim("auto"), i.busy), rr("al-link", "Use my address only", () => i.claim("none"), i.busy))) : i.name === null ? (S("Right now it will carry your player’s address. A .btc name makes it yours at a glance."), L.push(
           ow("I have a name in Leather or Xverse", "Connect that wallet and link your player to it", () => i.go("have"), i.busy),
           ow("I want to get a name", "Where to get one, and how to put it on your player", () => i.go("get"), i.busy),
-          nr("al-primary", "Claim with my address", () => i.claim("none"), i.busy)
-        )) : (S("Could not check for a .btc name just now.", "ppp-warn"), L.push(nr("al-primary", "Check again", i.refresh, i.busy), nr("al-link", "Claim with my address only", () => i.claim("none"), i.busy))), L.push(ln("p", "al-hint", "What is on the plaque cannot be changed afterwards.")), L.push(nr("al-link", "Later", i.later));
+          rr("al-primary", "Claim with my address", () => i.claim("none"), i.busy)
+        )) : (S("Could not check for a .btc name just now.", "ppp-warn"), L.push(rr("al-primary", "Check again", i.refresh, i.busy), rr("al-link", "Claim with my address only", () => i.claim("none"), i.busy))), L.push(ln("p", "al-hint", "What is on the plaque cannot be changed afterwards.")), L.push(rr("al-link", "Later", i.later));
       else if (l === "have")
-        i.main ? !i.linked && i.canLink ? (S(`Link this player to ${i.main}. Your plays and likes are then credited to that wallet’s name. One signature in your wallet: nothing is spent.`), L.push(nr("al-primary", "Link my player", i.link, i.busy))) : i.linked ? w ? (S(`Found it: ${w}. It goes on your plaque beside your player’s address.`), L.push(nr("al-primary", `Claim with ${w}`, () => i.claim("auto"), i.busy))) : (S(i.name === null ? `${i.main} has no primary .btc name yet. Set one in your wallet, then check again.` : "Could not check for the name just now.", i.name === null ? "" : "ppp-warn"), L.push(nr("al-primary", "Check again", i.refresh, i.busy))) : (S(`Linking is not open for ${i.main} right now. You can send a name to your player instead.`, "ppp-warn"), L.push(nr("al-primary", "Show me how", () => i.go("get"), i.busy))) : (S("Connect the Leather or Xverse wallet that holds your .btc name."), L.push(nr("al-primary", "Connect my wallet", i.connect, i.busy))), L.push(nr("al-link", "Back", () => i.go("name")));
+        i.main ? !i.linked && i.canLink ? (S(`Link this player to ${i.main}. Your plays and likes are then credited to that wallet’s name. One signature in your wallet: nothing is spent.`), L.push(rr("al-primary", "Link my player", i.link, i.busy))) : i.linked ? w ? (S(`Found it: ${w}. It goes on your plaque beside your player’s address.`), L.push(rr("al-primary", `Claim with ${w}`, () => i.claim("auto"), i.busy))) : (S(i.name === null ? `${i.main} has no primary .btc name yet. Set one in your wallet, then check again.` : "Could not check for the name just now.", i.name === null ? "" : "ppp-warn"), L.push(rr("al-primary", "Check again", i.refresh, i.busy))) : (S(`Linking is not open for ${i.main} right now. You can send a name to your player instead.`, "ppp-warn"), L.push(rr("al-primary", "Show me how", () => i.go("get"), i.busy))) : (S("Connect the Leather or Xverse wallet that holds your .btc name."), L.push(rr("al-primary", "Connect my wallet", i.connect, i.busy))), L.push(rr("al-link", "Back", () => i.go("name")));
       else if (l === "get") {
         const D = ln("ol", "aw-steps"), A = ln("li");
         A.append("Get a name at BNS One. You need a Stacks wallet (Leather or Xverse) with a little STX. ");
@@ -15907,15 +15907,15 @@ function HB(e) {
         const N = ln("li");
         N.append("Then come back and choose “I have a name in Leather or Xverse”. Or send the name to your player’s own address:", ln("span", "ppp-addr-full", i.player), i.copyAddress());
         const X = ln("li", "", "Check again, and your name shows on the preview before you claim.");
-        D.append(A, N, X), f.append(D), L.push(nr("al-primary", "I have my name: check again", () => {
+        D.append(A, N, X), f.append(D), L.push(rr("al-primary", "I have my name: check again", () => {
           i.refresh(), i.go("name");
-        }, i.busy), nr("al-link", "Back", () => i.go("name")));
+        }, i.busy), rr("al-link", "Back", () => i.go("name")));
       } else if (l === "making") {
         if (S("It is being written to Xtrata with your plaque on it. About a minute: keep this page open and it carries on by itself."), i.claimLink) {
           const D = ln("p", "al-hint"), A = ln("a", "", "See the claim on-chain ↗");
           A.href = i.claimLink, A.target = "_blank", A.rel = "noopener", D.append(A), f.append(D);
         }
-      } else if (S(`${g} record ${MB(i.number)}${i.inscription !== void 0 ? ` · Xtrata inscription #${i.inscription}` : ""}. In your player now, and yours for good.`), L.push(nr("al-primary", "See it in my player", i.done)), i.inscription !== void 0) {
+      } else if (S(`${g} record ${MB(i.number)}${i.inscription !== void 0 ? ` · Xtrata inscription #${i.inscription}` : ""}. In your player now, and yours for good.`), L.push(rr("al-primary", "See it in my player", i.done)), i.inscription !== void 0) {
         const D = ln("a", "al-link", "Open it full screen ↗");
         D.href = `/i/${i.inscription}`, D.target = "_blank", D.rel = "noopener", L.push(D);
       }
@@ -15924,8 +15924,8 @@ function HB(e) {
         D.setAttribute("role", "status"), D.append(...i.status), f.append(D);
       }
       i.asking ? f.append(ln("p", "al-hint al-hint--ask", "Continue in the box below.")) : f.append(...L);
-      const O = ln("div", "al-body al-body--welcome");
-      O.append(f), e.hidden = !1, e.replaceChildren(u, O);
+      const U = ln("div", "al-body al-body--welcome");
+      U.append(f), e.hidden = !1, e.replaceChildren(u, U);
     }
   };
 }
@@ -15966,8 +15966,8 @@ function OB(e) {
   let d = null;
   const f = (B) => "xtrata.radio.rack.archived.v1:" + B;
   let l = null;
-  const g = (B, U, ae) => {
-    const de = Array.isArray(U) ? U.filter(yu) : [];
+  const g = (B, O, ae) => {
+    const de = Array.isArray(O) ? O.filter(yu) : [];
     l = { for: B, ids: new Set(de) }, ae && e.store.set(f(B), de.length ? JSON.stringify(de) : null);
   }, w = () => {
     const B = e.player().address;
@@ -15981,10 +15981,10 @@ function OB(e) {
     return l.ids;
   };
   let k = !1, S = -1 / 0;
-  const L = (B, U, ae) => {
-    const de = Array.isArray(U) ? U.filter(If).map((Ie) => ({ ...Ie, hidden: !!Ie.hidden })) : [];
+  const L = (B, O, ae) => {
+    const de = Array.isArray(O) ? O.filter(If).map((Ce) => ({ ...Ce, hidden: !!Ce.hidden })) : [];
     d = { for: B, albums: de, fresh: ae }, ae && e.store.set(u(B), JSON.stringify(de));
-  }, O = (B) => {
+  }, U = (B) => {
     try {
       L(B, JSON.parse(e.store.get(u(B)) || "[]"), !1);
     } catch {
@@ -15994,17 +15994,17 @@ function OB(e) {
     const B = e.player().address;
     return B && (d == null ? void 0 : d.for) === B ? d.albums : [];
   };
-  async function A(B, U = "", ae) {
+  async function A(B, O = "", ae) {
     const de = e.player();
     if (!de.address || !de.unlocked)
       return o = "Unlock your player first.", e.changed(), !1;
     if (k) return !1;
     k = !0, o = "", e.changed();
     try {
-      const Ie = await e.signShelf(B, U), ct = await e.json("/radio/release/shelf", Ql(ae ? { ...Ie, fund: ae } : Ie));
-      return L(de.address, ct == null ? void 0 : ct.albums, !0), Array.isArray(ct == null ? void 0 : ct.archived) && g(de.address, ct.archived, !0), N(ct == null ? void 0 : ct.pay) ? re(de.address, ct.pay) : B === "add" && re(de.address, null, U), !0;
-    } catch (Ie) {
-      return B !== "list" && (o = Ie.message || "That did not work. Try again."), !1;
+      const Ce = await e.signShelf(B, O), at = await e.json("/radio/release/shelf", Ql(ae ? { ...Ce, fund: ae } : Ce));
+      return L(de.address, at == null ? void 0 : at.albums, !0), Array.isArray(at == null ? void 0 : at.archived) && g(de.address, at.archived, !0), N(at == null ? void 0 : at.pay) ? re(de.address, at.pay) : B === "add" && re(de.address, null, O), !0;
+    } catch (Ce) {
+      return B !== "list" && (o = Ce.message || "That did not work. Try again."), !1;
     } finally {
       k = !1, e.changed();
     }
@@ -16012,39 +16012,39 @@ function OB(e) {
   const E = (B) => "xtrata.radio.releases.orders.v1:" + B, N = (B) => !!B && /^[0-9a-f]{16}$/.test(B.order) && yu(B.release) && typeof B.to == "string" && /^\d{1,12}$/.test(B.amount) && typeof B.memo == "string", X = (B) => {
     if (!B) return {};
     try {
-      const U = JSON.parse(e.store.get(E(B)) || "{}");
-      return U && typeof U == "object" ? Object.fromEntries(Object.entries(U).filter(([, ae]) => N(ae))) : {};
+      const O = JSON.parse(e.store.get(E(B)) || "{}");
+      return O && typeof O == "object" ? Object.fromEntries(Object.entries(O).filter(([, ae]) => N(ae))) : {};
     } catch {
       return {};
     }
   };
-  function re(B, U, ae = (U == null ? void 0 : U.release) ?? "") {
-    var Ie;
+  function re(B, O, ae = (O == null ? void 0 : O.release) ?? "") {
+    var Ce;
     const de = X(B);
-    U ? de[U.release] = { ...((Ie = de[U.release]) == null ? void 0 : Ie.order) === U.order ? de[U.release] : {}, ...U } : delete de[ae], e.store.set(E(B), Object.keys(de).length ? JSON.stringify(de) : null);
+    O ? de[O.release] = { ...((Ce = de[O.release]) == null ? void 0 : Ce.order) === O.order ? de[O.release] : {}, ...O } : delete de[ae], e.store.set(E(B), Object.keys(de).length ? JSON.stringify(de) : null);
   }
-  const j = /* @__PURE__ */ new Set(), M = /* @__PURE__ */ new Map();
-  async function b(B, U, ae = !1) {
-    var de, Ie, ct;
-    if (!j.has(U.order)) {
-      j.add(U.order), M.set(U.order, e.now()), ae && (o = "", e.changed());
+  const R = /* @__PURE__ */ new Set(), M = /* @__PURE__ */ new Map();
+  async function b(B, O, ae = !1) {
+    var de, Ce, at;
+    if (!R.has(O.order)) {
+      R.add(O.order), M.set(O.order, e.now()), ae && (o = "", e.changed());
       try {
-        const Be = await e.json("/radio/release/paid", Ql({ order: U.order, ...U.txid ? { txid: U.txid } : {} }));
-        (Be == null ? void 0 : Be.status) === "paid" ? (re(B, null, U.release), (U.split || (de = U.shares) != null && de.plays && U.shares.plays !== "0") && ((Ie = e.albumArrived) == null || Ie.call(e)), ((ct = a == null ? void 0 : a.view) == null ? void 0 : ct.id) === U.release && (a.view = { ...a.view, added: a.view.added + 1 }), o = "", j.delete(U.order), (d == null ? void 0 : d.for) === B && (d.fresh = !1), e.player().unlocked && await A("list")) : (N(Be) && re(B, { ...U, ...Be }), ae && (Be == null ? void 0 : Be.status) === "pending" && (o = "No payment found yet. If you have just paid, give it a minute and check again."));
-      } catch (Be) {
-        /did not go through|does not pay this order/.test(Be.message || "") && re(B, { ...U, txid: void 0, status: "pending" }), (ae || U.txid) && (o = Be.message || "The payment could not be checked right now. Nothing is lost.");
+        const _e = await e.json("/radio/release/paid", Ql({ order: O.order, ...O.txid ? { txid: O.txid } : {} }));
+        (_e == null ? void 0 : _e.status) === "paid" ? (re(B, null, O.release), (O.split || (de = O.shares) != null && de.plays && O.shares.plays !== "0") && ((Ce = e.albumArrived) == null || Ce.call(e)), ((at = a == null ? void 0 : a.view) == null ? void 0 : at.id) === O.release && (a.view = { ...a.view, added: a.view.added + 1 }), o = "", R.delete(O.order), (d == null ? void 0 : d.for) === B && (d.fresh = !1), e.player().unlocked && await A("list")) : (N(_e) && re(B, { ...O, ..._e }), ae && (_e == null ? void 0 : _e.status) === "pending" && (o = "No payment found yet. If you have just paid, give it a minute and check again."));
+      } catch (_e) {
+        /did not go through|does not pay this order/.test(_e.message || "") && re(B, { ...O, txid: void 0, status: "pending" }), (ae || O.txid) && (o = _e.message || "The payment could not be checked right now. Nothing is lost.");
       } finally {
-        j.delete(U.order), e.changed();
+        R.delete(O.order), e.changed();
       }
     }
   }
-  async function _(B, U, ae) {
+  async function _(B, O, ae) {
     if (!s) {
       s = "Approve the payment in your wallet…", o = "", e.changed();
       try {
         if ((ae.split || ae.shares) && !e.paySplit) throw new Error("Paying for this album is not available here.");
-        const de = ae.split || ae.shares ? await e.paySplit(B, ae) : await e.pay(B, ae.to, BigInt(ae.amount), ae.memo), Ie = { ...ae, txid: de || void 0, status: "confirming" };
-        re(U, Ie), s = "", b(U, Ie);
+        const de = ae.split || ae.shares ? await e.paySplit(B, ae) : await e.pay(B, ae.to, BigInt(ae.amount), ae.memo), Ce = { ...ae, txid: de || void 0, status: "confirming" };
+        re(O, Ce), s = "", b(O, Ce);
       } catch (de) {
         o = /cancel/i.test(de.message || "") ? "Payment cancelled. Nothing was sent." : de.message || "Not paid. Nothing was sent.";
       } finally {
@@ -16052,12 +16052,12 @@ function OB(e) {
       }
     }
   }
-  async function W(B, U, ae) {
+  async function W(B, O, ae) {
     if (!(s || !e.playerPay)) {
       s = "Confirm in the listening wallet box…", o = "", e.changed();
       try {
-        const de = await e.playerPay.pay(U, ae), Ie = { ...U, txid: de || void 0, status: "confirming" };
-        re(B, Ie), s = "", b(B, Ie);
+        const de = await e.playerPay.pay(O, ae), Ce = { ...O, txid: de || void 0, status: "confirming" };
+        re(B, Ce), s = "", b(B, Ce);
       } catch (de) {
         o = /cancel/i.test(de.message || "") ? "Payment cancelled. Nothing was paid." : de.message || "Not paid. Nothing was sent.";
       } finally {
@@ -16066,222 +16066,222 @@ function OB(e) {
     }
   }
   async function z(B) {
-    const U = e.player();
+    const O = e.player();
     if (ye(B) > 0n) {
-      if (!await Pe(B) || !U.address) return;
-    } else if (!await A("add", B.id) || !U.address) return;
-    const ae = X(U.address)[B.id];
-    ae && await W(U.address, ae, B.title);
+      if (!await Pe(B) || !O.address) return;
+    } else if (!await A("add", B.id) || !O.address) return;
+    const ae = X(O.address)[B.id];
+    ae && await W(O.address, ae, B.title);
   }
-  const q = (B, U) => {
+  const q = (B, O) => {
     const ae = e.playerPay;
     if (!(ae != null && ae.can())) return null;
-    const de = ae.balance(), Ie = B + ae.fee(U);
-    return de === void 0 ? { ok: !0 } : de >= Ie ? { ok: !0 } : { ok: !1, has: de, needs: Ie };
+    const de = ae.balance(), Ce = B + ae.fee(O);
+    return de === void 0 ? { ok: !0 } : de >= Ce ? { ok: !0 } : { ok: !1, has: de, needs: Ce };
   };
   async function J(B) {
-    const U = e.player();
+    const O = e.player();
     if (ye(B) > 0n) {
-      if (!await Pe(B) || !U.address) return;
-    } else if (!await A("add", B.id) || !U.address) return;
-    const ae = X(U.address)[B.id], de = e.main();
-    ae && de && await _(de, U.address, ae);
+      if (!await Pe(B) || !O.address) return;
+    } else if (!await A("add", B.id) || !O.address) return;
+    const ae = X(O.address)[B.id], de = e.main();
+    ae && de && await _(de, O.address, ae);
   }
   const ye = (B) => {
     var ae, de;
-    const U = (de = (ae = B.edition) == null ? void 0 : ae.terms) == null ? void 0 : de.plays;
-    return U && /^\d{1,12}$/.test(U) ? BigInt(U) : 0n;
+    const O = (de = (ae = B.edition) == null ? void 0 : ae.terms) == null ? void 0 : de.plays;
+    return O && /^\d{1,12}$/.test(O) ? BigInt(O) : 0n;
   };
   async function Pe(B) {
-    const U = e.player();
-    if (!U.address || !e.album)
+    const O = e.player();
+    if (!O.address || !e.album)
       return o = "Your player needs an update before it can take this album. Try again shortly.", e.changed(), !1;
     let ae;
     try {
-      ae = await e.album.next(U.address);
+      ae = await e.album.next(O.address);
     } catch {
       return o = "Could not pick a wallet for this album right now. Try again.", e.changed(), !1;
     }
     if (!Number.isSafeInteger(ae) || ae < 1)
       return o = "Could not pick a wallet for this album right now. Try again.", e.changed(), !1;
     for (let de = 0; de < 5; de++, ae++) {
-      let Ie;
+      let Ce;
       try {
-        Ie = await e.album.bind(ae);
-      } catch (ct) {
-        return o = ct.message || "Your player could not make a wallet for this album.", e.changed(), !1;
+        Ce = await e.album.bind(ae);
+      } catch (at) {
+        return o = at.message || "Your player could not make a wallet for this album.", e.changed(), !1;
       }
-      if (await A("add", B.id, Ie)) return !0;
+      if (await A("add", B.id, Ce)) return !0;
       if (!/just taken/.test(o)) return !1;
     }
     return !1;
   }
   function Ue() {
-    if (r || (r = !0, e.json("/radio/release/config").then((U) => {
-      t = (U == null ? void 0 : U.enabled) === !0, n = { copies: t && (U == null ? void 0 : U.copies) === !0, sales: t && (U == null ? void 0 : U.sales) === !0 };
+    if (r || (r = !0, e.json("/radio/release/config").then((O) => {
+      t = (O == null ? void 0 : O.enabled) === !0, n = { copies: t && (O == null ? void 0 : O.copies) === !0, sales: t && (O == null ? void 0 : O.sales) === !0 };
     }, () => {
       t = !1, r = !1;
     }).finally(e.changed)), !t) return;
     if (a && !a.view && !a.error) {
-      const U = a;
-      U.error = "", e.json("/radio/release/view?id=" + U.id).then(
+      const O = a;
+      O.error = "", e.json("/radio/release/view?id=" + O.id).then(
         (ae) => {
-          If(ae) ? (U.view = ae, delete U.error) : U.error = "This release could not be read.";
+          If(ae) ? (O.view = ae, delete O.error) : O.error = "This release could not be read.";
         },
         (ae) => {
-          U.error = ae.message || "This release could not be opened right now.";
+          O.error = ae.message || "This release could not be opened right now.";
         }
       ).finally(e.changed);
     }
     const B = e.player();
     if (B.address) {
-      (d == null ? void 0 : d.for) !== B.address && O(B.address), B.unlocked && !(d != null && d.fresh) && !k && e.now() - S > 6e4 && (S = e.now(), A("list"));
-      for (const U of Object.values(X(B.address)))
-        if ((U.txid || U.status === "confirming") && !j.has(U.order) && e.now() - (M.get(U.order) ?? -1 / 0) > 2e4) {
+      (d == null ? void 0 : d.for) !== B.address && U(B.address), B.unlocked && !(d != null && d.fresh) && !k && e.now() - S > 6e4 && (S = e.now(), A("list"));
+      for (const O of Object.values(X(B.address)))
+        if ((O.txid || O.status === "confirming") && !R.has(O.order) && e.now() - (M.get(O.order) ?? -1 / 0) > 2e4) {
           const ae = B.address;
-          b(ae, U).then(() => {
+          b(ae, O).then(() => {
             setTimeout(() => e.changed(), 20500);
           });
         }
     }
   }
   const $ = () => t ? D().filter((B) => !B.hidden) : [];
-  function P(B, U) {
+  function P(B, O) {
     const ae = Re("ol", "", "ppp-rel-songs");
-    return B.forEach((de, Ie) => {
-      const ct = Re("li");
-      ct.append(eu(e.art.song(de.id, !0) || "", String(Ie + 1), U), Re("span", de.title)), ae.append(ct);
+    return B.forEach((de, Ce) => {
+      const at = Re("li");
+      at.append(eu(e.art.song(de.id, !0) || "", String(Ce + 1), O), Re("span", de.title)), ae.append(at);
     }), ae;
   }
   function ce() {
     if (!t || !a || a.dismissed) return [];
     if (!a.view) return a.error ? [Re("p", `♫ ${a.error}`, "ppp-warn")] : [Re("p", "♫ Opening this release…", "ppp-mute")];
-    const B = a.view, U = Re("div", "", "ppp-release-in"), ae = Re("p", "", "ppp-release-in__h"), de = BigInt(/^\d{1,12}$/.test(B.price ?? "") ? B.price : "0");
+    const B = a.view, O = Re("div", "", "ppp-release-in"), ae = Re("p", "", "ppp-release-in__h"), de = BigInt(/^\d{1,12}$/.test(B.price ?? "") ? B.price : "0");
     ae.append(Re("b", B.title), Re("span", `${B.subtitle || e.who($f(B))} · ${sw(B)}${de > 0n ? ` · ${Xr(de)} STX` : ""}`));
-    const Ie = Ur(B), ct = e.art.cover(B.cover) || (B.cover ? "" : Ie[0] && e.art.song(Ie[0].id, !0) || ""), Be = Re("div", "", "ppp-rel-top");
-    Be.append(eu(ct, "💿", "", "is-cover"), ae), U.append(Be, P(Ie.map((je) => ({ id: je.id, title: je.title || `#${je.id}` })), e.art.cover(B.cover))), U.append(Re("p", `${B.compilation ? `Made by ${e.who($f(B))} from their own collection` : `Released by ${e.who(B.artist)}`}. ${B.added === 1 ? "1 player has" : `${B.added.toLocaleString()} players have`} added it.`, "ppp-mute"));
-    const { lines: pe, row: ze } = $e(B, "above");
-    return U.append(...pe), ze.append(In("Not now", () => {
+    const Ce = Ur(B), at = e.art.cover(B.cover) || (B.cover ? "" : Ce[0] && e.art.song(Ce[0].id, !0) || ""), _e = Re("div", "", "ppp-rel-top");
+    _e.append(eu(at, "💿", "", "is-cover"), ae), O.append(_e, P(Ce.map((je) => ({ id: je.id, title: je.title || `#${je.id}` })), e.art.cover(B.cover))), O.append(Re("p", `${B.compilation ? `Made by ${e.who($f(B))} from their own collection` : `Released by ${e.who(B.artist)}`}. ${B.added === 1 ? "1 player has" : `${B.added.toLocaleString()} players have`} added it.`, "ppp-mute"));
+    const { lines: pe, row: Ve } = Ie(B, "above");
+    return O.append(...pe), Ve.append(In("Not now", () => {
       a && (a.dismissed = !0), e.changed();
-    }, "quiet")), U.append(ze), s && U.append(Re("p", s, "ppp-cyan")), o && U.append(Re("p", o, "ppp-warn")), [U];
+    }, "quiet")), O.append(Ve), s && O.append(Re("p", s, "ppp-cyan")), o && O.append(Re("p", o, "ppp-warn")), [O];
   }
-  function $e(B, U) {
-    var pe, ze, je, It, on, dn, I, Q, le, Z;
+  function Ie(B, O) {
+    var pe, Ve, je, It, on, dn, I, Q, le, Z;
     const ae = { lines: [], append(...ee) {
       this.lines.push(...ee);
-    } }, de = BigInt(/^\d{1,12}$/.test(B.price ?? "") ? B.price : "0"), Ie = e.player(), ct = D().find((ee) => ee.id === B.id), Be = Re("div", "", "ppp-award__row");
-    if (ct)
-      ae.append(Re("p", "In your player ✓ It stays there until you hide or remove it.", "ppp-ok")), Be.append(In("Play it", () => e.open(B), "primary"));
-    else if (!Ie.address)
-      ae.append(Re("p", `Make your player first (${U}), then add this album to it. It plays with your own plays, and every play pays the artist.`, "ppp-mute")), U !== "above" && Be.append(In("Make my player", () => window.dispatchEvent(new CustomEvent("xtrata:radio-panel")), "primary"));
-    else if (!Ie.unlocked)
-      ae.append(Re("p", "Unlock your player to add this album to it.", "ppp-mute")), U !== "above" && Be.append(In("Unlock my player", () => window.dispatchEvent(new CustomEvent("xtrata:radio-panel")), "primary"));
+    } }, de = BigInt(/^\d{1,12}$/.test(B.price ?? "") ? B.price : "0"), Ce = e.player(), at = D().find((ee) => ee.id === B.id), _e = Re("div", "", "ppp-award__row");
+    if (at)
+      ae.append(Re("p", "In your player ✓ It stays there until you hide or remove it.", "ppp-ok")), _e.append(In("Play it", () => e.open(B), "primary"));
+    else if (!Ce.address)
+      ae.append(Re("p", `Make your player first (${O}), then add this album to it. It plays with your own plays, and every play pays the artist.`, "ppp-mute")), O !== "above" && _e.append(In("Make my player", () => window.dispatchEvent(new CustomEvent("xtrata:radio-panel")), "primary"));
+    else if (!Ce.unlocked)
+      ae.append(Re("p", "Unlock your player to add this album to it.", "ppp-mute")), O !== "above" && _e.append(In("Unlock my player", () => window.dispatchEvent(new CustomEvent("xtrata:radio-panel")), "primary"));
     else if (de > 0n) {
-      const ee = X(Ie.address)[B.id], ve = e.main(), We = `${Xr((ee == null ? void 0 : ee.amount) ?? de)} STX`;
+      const ee = X(Ce.address)[B.id], ve = e.main(), Je = `${Xr((ee == null ? void 0 : ee.amount) ?? de)} STX`;
       if (ee != null && ee.txid || (ee == null ? void 0 : ee.status) === "confirming") {
         ae.append(Re("p", "Payment sent ✓ Waiting for it to confirm (a few minutes). The album appears in your player by itself.", "ppp-ok"));
-        const Ve = In("Check now", () => void b(Ie.address, ee, !0));
-        Ve.disabled = j.has(ee.order), Be.append(Ve);
+        const Xe = In("Check now", () => void b(Ce.address, ee, !0));
+        Xe.disabled = R.has(ee.order), _e.append(Xe);
       } else {
-        const Ve = ye(B);
-        if (((ze = (pe = B.edition) == null ? void 0 : pe.content) == null ? void 0 : ze.payout) === "per-song") {
-          const Tt = BigInt((ee == null ? void 0 : ee.amount) ?? de);
-          ae.append(Re("p", `This album costs ${We}, paid in one go${Ve > 0n ? `: ${Xr(Ve)} STX goes into a new album wallet in your player, as about ${(((It = (je = B.edition) == null ? void 0 : je.terms) == null ? void 0 : It.playsApprox) ?? 0).toLocaleString()} plays of this album, and the rest` : ", and it"} is split equally by song between the wallets that hold its songs (${Xr(Tt - Ve)} STX). Xtrata takes nothing and never holds the money.`, "ppp-mute"));
-        } else if (Ve > 0n) {
-          const Tt = BigInt((ee == null ? void 0 : ee.amount) ?? de);
-          ae.append(Re("p", `This album costs ${We}, paid in one go: ${Xr(Tt - Ve)} STX goes straight to ${e.who(B.artist)}, and ${Xr(Ve)} STX goes into a new album wallet in your player, as about ${(((dn = (on = B.edition) == null ? void 0 : on.terms) == null ? void 0 : dn.playsApprox) ?? 0).toLocaleString()} plays of this album. Xtrata takes nothing and never holds the money. When those plays run out it plays from your own.`, "ppp-mute"));
-        } else ae.append(Re("p", `This album costs ${We}. You pay ${e.who(B.artist)} directly: Xtrata takes nothing, never holds the money and cannot refund it. Once paid it is in your player for good, and it plays with your own plays.`, "ppp-mute"));
-        const Me = q(BigInt((ee == null ? void 0 : ee.amount) ?? de), ee ?? (Ve > 0n || ((Q = (I = B.edition) == null ? void 0 : I.content) == null ? void 0 : Q.payout) === "per-song"));
-        if (Me && !Me.ok && ae.append(Re("p", `Your player has ${Xr(Me.has)} STX: not enough for ${We} and the network fee (${Xr(Me.needs)} STX in all). Add plays under You, or pay from a Stacks wallet.`, "ppp-warn")), !n.sales && !ee) ae.append(Re("p", "Buying is paused right now.", "ppp-warn"));
+        const Xe = ye(B);
+        if (((Ve = (pe = B.edition) == null ? void 0 : pe.content) == null ? void 0 : Ve.payout) === "per-song") {
+          const Nt = BigInt((ee == null ? void 0 : ee.amount) ?? de);
+          ae.append(Re("p", `This album costs ${Je}, paid in one go${Xe > 0n ? `: ${Xr(Xe)} STX goes into a new album wallet in your player, as about ${(((It = (je = B.edition) == null ? void 0 : je.terms) == null ? void 0 : It.playsApprox) ?? 0).toLocaleString()} plays of this album, and the rest` : ", and it"} is split equally by song between the wallets that hold its songs (${Xr(Nt - Xe)} STX). Xtrata takes nothing and never holds the money.`, "ppp-mute"));
+        } else if (Xe > 0n) {
+          const Nt = BigInt((ee == null ? void 0 : ee.amount) ?? de);
+          ae.append(Re("p", `This album costs ${Je}, paid in one go: ${Xr(Nt - Xe)} STX goes straight to ${e.who(B.artist)}, and ${Xr(Xe)} STX goes into a new album wallet in your player, as about ${(((dn = (on = B.edition) == null ? void 0 : on.terms) == null ? void 0 : dn.playsApprox) ?? 0).toLocaleString()} plays of this album. Xtrata takes nothing and never holds the money. When those plays run out it plays from your own.`, "ppp-mute"));
+        } else ae.append(Re("p", `This album costs ${Je}. You pay ${e.who(B.artist)} directly: Xtrata takes nothing, never holds the money and cannot refund it. Once paid it is in your player for good, and it plays with your own plays.`, "ppp-mute"));
+        const Me = q(BigInt((ee == null ? void 0 : ee.amount) ?? de), ee ?? (Xe > 0n || ((Q = (I = B.edition) == null ? void 0 : I.content) == null ? void 0 : Q.payout) === "per-song"));
+        if (Me && !Me.ok && ae.append(Re("p", `Your player has ${Xr(Me.has)} STX: not enough for ${Je} and the network fee (${Xr(Me.needs)} STX in all). Add plays under You, or pay from a Stacks wallet.`, "ppp-warn")), !n.sales && !ee) ae.append(Re("p", "Buying is paused right now.", "ppp-warn"));
         else if (ee) {
           if (Me != null && Me.ok) {
-            const lt = In(`Pay ${We} from my player`, () => void W(Ie.address, ee, B.title), "primary");
-            lt.disabled = !!s, Be.append(lt);
+            const ct = In(`Pay ${Je} from my player`, () => void W(Ce.address, ee, B.title), "primary");
+            ct.disabled = !!s, _e.append(ct);
           }
           if (ve) {
-            const lt = In(`Pay ${We} from my wallet`, () => void _(ve, Ie.address, ee), Me != null && Me.ok ? "" : "primary");
-            lt.disabled = !!s, Be.append(lt);
+            const ct = In(`Pay ${Je} from my wallet`, () => void _(ve, Ce.address, ee), Me != null && Me.ok ? "" : "primary");
+            ct.disabled = !!s, _e.append(ct);
           } else if (ee.split || ee.shares) {
-            const lt = ee.shares ? "every song holder" : "the artist";
-            ae.append(Re("p", Me != null && Me.ok ? `Or connect a Stacks wallet (Xverse or Leather): one approval pays ${lt}${ee.split || (le = ee.shares) != null && le.plays ? " and your album wallet" : ""} together.` : `Connect a Stacks wallet (Xverse or Leather) to pay: one approval pays ${lt}${ee.split || (Z = ee.shares) != null && Z.plays ? " and your album wallet" : ""} together.`, "ppp-mute")), Be.append(In("Connect Stacks wallet", Ku, Me != null && Me.ok ? "" : "primary"));
+            const ct = ee.shares ? "every song holder" : "the artist";
+            ae.append(Re("p", Me != null && Me.ok ? `Or connect a Stacks wallet (Xverse or Leather): one approval pays ${ct}${ee.split || (le = ee.shares) != null && le.plays ? " and your album wallet" : ""} together.` : `Connect a Stacks wallet (Xverse or Leather) to pay: one approval pays ${ct}${ee.split || (Z = ee.shares) != null && Z.plays ? " and your album wallet" : ""} together.`, "ppp-mute")), _e.append(In("Connect Stacks wallet", Ku, Me != null && Me.ok ? "" : "primary"));
           } else
-            ae.append(Re("p", Me != null && Me.ok ? "Or connect a Stacks wallet, or pay from any wallet exactly like this:" : "Connect a Stacks wallet to pay here. Or pay from any wallet, exactly like this:", "ppp-mute")), Be.append(In("Connect Stacks wallet", Ku, Me != null && Me.ok ? "" : "primary"));
+            ae.append(Re("p", Me != null && Me.ok ? "Or connect a Stacks wallet, or pay from any wallet exactly like this:" : "Connect a Stacks wallet to pay here. Or pay from any wallet, exactly like this:", "ppp-mute")), _e.append(In("Connect Stacks wallet", Ku, Me != null && Me.ok ? "" : "primary"));
           if (!ee.split && !ee.shares) {
-            const lt = Re("div", "", "ppp-rel-pay"), At = (Xt, Dt, Et) => {
+            const ct = Re("div", "", "ppp-rel-pay"), Et = (Gt, Ft, $t) => {
               const mn = Re("p");
-              return mn.append(Re("span", Xt), Re("code", Dt), Yr(`order-${Et}:${ee.order}`, "Copy", () => Dt, "tiny", e.changed)), mn;
+              return mn.append(Re("span", Gt), Re("code", Ft), Yr(`order-${$t}:${ee.order}`, "Copy", () => Ft, "tiny", e.changed)), mn;
             };
-            lt.append(At("Send", Xr(ee.amount) + " STX", "amount"), At("To", ee.to, "to"), At("Memo", ee.memo, "memo")), ae.append(lt, Re("p", "The memo is what ties the payment to your player. Without it the album cannot be added.", "ppp-mute"));
+            ct.append(Et("Send", Xr(ee.amount) + " STX", "amount"), Et("To", ee.to, "to"), Et("Memo", ee.memo, "memo")), ae.append(ct, Re("p", "The memo is what ties the payment to your player. Without it the album cannot be added.", "ppp-mute"));
           }
-          const Tt = In("I have paid: check", () => void b(Ie.address, ee, !0));
-          Tt.disabled = j.has(ee.order), Be.append(Tt);
+          const Nt = In("I have paid: check", () => void b(Ce.address, ee, !0));
+          Nt.disabled = R.has(ee.order), _e.append(Nt);
         } else {
           if (Me != null && Me.ok) {
-            const lt = In(`Buy · ${We} from my player`, () => void z(B), "primary");
-            lt.disabled = k || !!s, Be.append(lt);
+            const ct = In(`Buy · ${Je} from my player`, () => void z(B), "primary");
+            ct.disabled = k || !!s, _e.append(ct);
           }
-          const Tt = In(Me != null && Me.ok ? "Pay from a Stacks wallet" : `Buy · ${We}`, () => void J(B), Me != null && Me.ok ? "" : "primary");
-          Tt.disabled = k || !!s, Be.append(Tt);
+          const Nt = In(Me != null && Me.ok ? "Pay from a Stacks wallet" : `Buy · ${Je}`, () => void J(B), Me != null && Me.ok ? "" : "primary");
+          Nt.disabled = k || !!s, _e.append(Nt);
         }
       }
     } else {
       ae.append(Re("p", "Add it and it stays in your player. It plays with your own plays, and every play pays the artist.", "ppp-mute"));
       const ee = In("Add to my player", () => {
         A("add", B.id).then((ve) => {
-          var We;
-          ve && ((We = a == null ? void 0 : a.view) == null ? void 0 : We.id) === B.id && (a.view = { ...a.view, added: a.view.added + 1 });
+          var Je;
+          ve && ((Je = a == null ? void 0 : a.view) == null ? void 0 : Je.id) === B.id && (a.view = { ...a.view, added: a.view.added + 1 });
         });
       }, "primary");
-      ee.disabled = k, Be.append(ee);
+      ee.disabled = k, _e.append(ee);
     }
-    return { lines: ae.lines, row: Be };
+    return { lines: ae.lines, row: _e };
   }
-  function Te(B) {
+  function Ne(B) {
     if (!t) return [Re("p", "Buying is not open right now.", "ppp-mute")];
-    const { lines: U, row: ae } = $e(B, "under You");
-    return [...U, ...ae.childElementCount ? [ae] : [], ...s ? [Re("p", s, "ppp-cyan")] : [], ...o ? [Re("p", o, "ppp-warn")] : []];
+    const { lines: O, row: ae } = Ie(B, "under You");
+    return [...O, ...ae.childElementCount ? [ae] : [], ...s ? [Re("p", s, "ppp-cyan")] : [], ...o ? [Re("p", o, "ppp-warn")] : []];
   }
-  const Qe = () => {
+  const et = () => {
     var B;
-    return `${s}|${o}|${k}|${(B = e.playerPay) != null && B.can() ? String(e.playerPay.balance() ?? "?") : "-"}|${JSON.stringify(X(e.player().address))}|${D().map((U) => U.id + ":" + (U.copy ?? "")).join(",")}`;
-  }, Vt = (B) => {
-    const U = D().find((ae) => ae.id === B);
-    return U ? U.copy ?? null : void 0;
+    return `${s}|${o}|${k}|${(B = e.playerPay) != null && B.can() ? String(e.playerPay.balance() ?? "?") : "-"}|${JSON.stringify(X(e.player().address))}|${D().map((O) => O.id + ":" + (O.copy ?? "")).join(",")}`;
+  }, Xt = (B) => {
+    const O = D().find((ae) => ae.id === B);
+    return O ? O.copy ?? null : void 0;
   };
-  let nt = !1;
+  let tt = !1;
   function ke() {
     const B = t ? D() : [];
     if (!B.length) return null;
-    const U = Re("details", "", "ppp-release-manage");
-    U.open = nt, U.ontoggle = () => {
-      nt = U.open;
+    const O = Re("details", "", "ppp-release-manage");
+    O.open = tt, O.ontoggle = () => {
+      tt = O.open;
     };
-    const ae = B.filter((Ie) => Ie.hidden).length;
-    U.append(Re("summary", `Albums I added (${B.length}${ae ? `, ${ae} hidden` : ""})`));
+    const ae = B.filter((Ce) => Ce.hidden).length;
+    O.append(Re("summary", `Albums I added (${B.length}${ae ? `, ${ae} hidden` : ""})`));
     const de = e.player().unlocked;
-    de || U.append(Re("p", "Unlock your player to hide or remove an album.", "ppp-mute"));
-    for (const Ie of B) {
-      const ct = Re("div", "", "ppp-release-row" + (Ie.hidden ? " is-hidden" : "")), Be = Re("span", "", "ppp-release-row__t");
-      Be.append(Re("b", Ie.title), Re("span", `${Ie.subtitle || e.who($f(Ie))}${Ie.hidden ? " · hidden" : ""}`));
-      const pe = In(Ie.hidden ? "Show" : "Hide", () => void A(Ie.hidden ? "show" : "hide", Ie.id), "tiny"), ze = In("Remove", () => void A("remove", Ie.id), "tiny");
-      pe.disabled = ze.disabled = !de || k, ct.append(Be, pe, ze), U.append(ct);
+    de || O.append(Re("p", "Unlock your player to hide or remove an album.", "ppp-mute"));
+    for (const Ce of B) {
+      const at = Re("div", "", "ppp-release-row" + (Ce.hidden ? " is-hidden" : "")), _e = Re("span", "", "ppp-release-row__t");
+      _e.append(Re("b", Ce.title), Re("span", `${Ce.subtitle || e.who($f(Ce))}${Ce.hidden ? " · hidden" : ""}`));
+      const pe = In(Ce.hidden ? "Show" : "Hide", () => void A(Ce.hidden ? "show" : "hide", Ce.id), "tiny"), Ve = In("Remove", () => void A("remove", Ce.id), "tiny");
+      pe.disabled = Ve.disabled = !de || k, at.append(_e, pe, Ve), O.append(at);
     }
-    return U.append(Re("p", "Hide keeps an album but out of sight. Remove takes it off your player; you can add it again from its link.", "ppp-mute")), o && !a && U.append(Re("p", o, "ppp-warn")), U;
+    return O.append(Re("p", "Hide keeps an album but out of sight. Remove takes it off your player; you can add it again from its link.", "ppp-mute")), o && !a && O.append(Re("p", o, "ppp-warn")), O;
   }
-  let ne = null, he = [], te = null;
+  let ne = null, fe = [], te = null;
   const v = Re("input");
   v.maxLength = 60, v.placeholder = "Title of the single, EP or album", v.setAttribute("aria-label", "Release title");
-  const R = Re("input");
-  R.maxLength = 80, R.placeholder = "Artist name shown under the title", R.setAttribute("aria-label", "Artist name");
+  const F = Re("input");
+  F.maxLength = 80, F.placeholder = "Artist name shown under the title", F.setAttribute("aria-label", "Artist name");
   const se = Re("input");
   se.inputMode = "numeric", se.placeholder = "Cover: an inscription number (optional; the first song’s artwork if left empty)", se.setAttribute("aria-label", "Cover inscription number");
   const xe = Re("input");
   xe.inputMode = "decimal", xe.placeholder = "Price in STX, e.g. 2 (0 makes it free)", xe.setAttribute("aria-label", "Price in STX");
   let be = null;
-  const H = (B, U, ae = "") => {
-    be = (be == null ? void 0 : be.id) === B && be.what === U ? null : { id: B, what: U }, (be == null ? void 0 : be.what) === "price" && (xe.value = ae), o = "", e.changed();
+  const H = (B, O, ae = "") => {
+    be = (be == null ? void 0 : be.id) === B && be.what === O ? null : { id: B, what: O }, (be == null ? void 0 : be.what) === "price" && (xe.value = ae), o = "", e.changed();
   };
-  async function ie(B, U) {
+  async function ie(B, O) {
     if (s) return;
     const ae = ZL(xe.value);
     if (ae === null || !KL(ae)) {
@@ -16290,8 +16290,8 @@ function OB(e) {
     }
     s = "Sign in your wallet (nothing is spent)…", o = "", e.changed();
     try {
-      const de = { artist: B, release: U.id, price: ae.toString(), issued: e.now() }, Ie = await e.sign(B, YL(de));
-      s = "Saving the price…", e.changed(), await e.json("/radio/release/price", Ql({ request: de, signature: Ie })), o = ae > 0n ? `Price set ✓ “${U.title}” now costs ${Xr(ae)} STX, paid straight to this wallet.` : `“${U.title}” is free again ✓`, be = null, oe(B, !0);
+      const de = { artist: B, release: O.id, price: ae.toString(), issued: e.now() }, Ce = await e.sign(B, YL(de));
+      s = "Saving the price…", e.changed(), await e.json("/radio/release/price", Ql({ request: de, signature: Ce })), o = ae > 0n ? `Price set ✓ “${O.title}” now costs ${Xr(ae)} STX, paid straight to this wallet.` : `“${O.title}” is free again ✓`, be = null, oe(B, !0);
     } catch (de) {
       o = de.message || "The price was not changed.";
     } finally {
@@ -16300,123 +16300,123 @@ function OB(e) {
   }
   const ue = (B) => `${location.origin}${location.pathname}?release=${B}`;
   function V(B) {
-    ne = { for: B, loading: !0 }, he = [], e.changed(), e.json("/radio/release/songs?wallet=" + encodeURIComponent(B)).then(
-      (U) => {
-        const ae = Array.isArray(U == null ? void 0 : U.songs) ? U.songs.filter((de) => Number.isSafeInteger(de == null ? void 0 : de.id) && typeof de.title == "string") : null;
-        ne = ae ? { for: B, songs: ae, more: !!U.more } : { for: B, error: "Your songs could not be read right now." };
+    ne = { for: B, loading: !0 }, fe = [], e.changed(), e.json("/radio/release/songs?wallet=" + encodeURIComponent(B)).then(
+      (O) => {
+        const ae = Array.isArray(O == null ? void 0 : O.songs) ? O.songs.filter((de) => Number.isSafeInteger(de == null ? void 0 : de.id) && typeof de.title == "string") : null;
+        ne = ae ? { for: B, songs: ae, more: !!O.more } : { for: B, error: "Your songs could not be read right now." };
       },
-      (U) => {
-        ne = { for: B, error: U.message || "Your songs could not be read right now." };
+      (O) => {
+        ne = { for: B, error: O.message || "Your songs could not be read right now." };
       }
     ).finally(e.changed);
   }
-  function oe(B, U = !1) {
-    !U && (te == null ? void 0 : te.for) === B && e.now() - te.at < 6e4 || (te = { for: B, list: (te == null ? void 0 : te.for) === B ? te.list : [], at: e.now() }, e.json("/radio/release/by?artist=" + encodeURIComponent(B)).then((ae) => {
+  function oe(B, O = !1) {
+    !O && (te == null ? void 0 : te.for) === B && e.now() - te.at < 6e4 || (te = { for: B, list: (te == null ? void 0 : te.for) === B ? te.list : [], at: e.now() }, e.json("/radio/release/by?artist=" + encodeURIComponent(B)).then((ae) => {
       Array.isArray(ae == null ? void 0 : ae.releases) && (te = { for: B, list: ae.releases.filter(If), at: e.now() });
     }, () => {
     }).finally(e.changed));
   }
-  async function fe(B) {
+  async function he(B) {
     if (!s) {
       s = "Checking your release…", o = "", e.changed();
       try {
-        const U = se.value.trim().replace(/^#/, ""), ae = w0({ title: v.value.trim(), subtitle: R.value.trim(), tracks: [...he], cover: U ? Number(U) : null });
+        const O = se.value.trim().replace(/^#/, ""), ae = w0({ title: v.value.trim(), subtitle: F.value.trim(), tracks: [...fe], cover: O ? Number(O) : null });
         s = "Sign in your wallet (nothing is spent)…", e.changed();
-        const de = { artist: B, hash: w2(ae), issued: e.now() }, Ie = await e.sign(B, GL(de));
+        const de = { artist: B, hash: w2(ae), issued: e.now() }, Ce = await e.sign(B, GL(de));
         s = "Releasing…", e.changed();
-        const ct = await e.json("/radio/release/create", Ql({ definition: ae, request: de, signature: Ie }));
-        o = `${ct.existing ? "Already released" : "Released"} ✓ “${ct.title}”. Its link is below.`, he = [], v.value = "", se.value = "", e.audition.stop(), oe(B, !0);
-      } catch (U) {
-        o = U.message || "Not released.";
+        const at = await e.json("/radio/release/create", Ql({ definition: ae, request: de, signature: Ce }));
+        o = `${at.existing ? "Already released" : "Released"} ✓ “${at.title}”. Its link is below.`, fe = [], v.value = "", se.value = "", e.audition.stop(), oe(B, !0);
+      } catch (O) {
+        o = O.message || "Not released.";
       } finally {
         s = "", e.changed();
       }
     }
   }
-  const rt = () => {
+  const nt = () => {
     queueMicrotask(() => e.audition.stop());
-  }, at = /* @__PURE__ */ new Set();
+  }, it = /* @__PURE__ */ new Set();
   function Ae(B) {
-    const U = he.map((I) => B.find((Q) => Q.id === I)).filter((I) => !!I), ae = se.value.trim().replace(/^#/, ""), de = /^\d{1,9}$/.test(ae) ? Number(ae) : null, Ie = e.art.cover(de), ct = U[0] ? e.art.song(U[0].id, !0) : null, Be = Re("div", "", "ppp-release-preview");
-    Be.append(Re("p", "How it will look", "ppp-featured__h"));
-    const pe = Re("p", "", "ppp-release-in__h"), ze = Re("b", v.value.trim() || "Untitled"), je = Re("span", `${R.value.trim() || e.who(e.main())} · ${U.length} ${U.length === 1 ? "song" : "songs"}`);
-    pe.append(ze, je);
+    const O = fe.map((I) => B.find((Q) => Q.id === I)).filter((I) => !!I), ae = se.value.trim().replace(/^#/, ""), de = /^\d{1,9}$/.test(ae) ? Number(ae) : null, Ce = e.art.cover(de), at = O[0] ? e.art.song(O[0].id, !0) : null, _e = Re("div", "", "ppp-release-preview");
+    _e.append(Re("p", "How it will look", "ppp-featured__h"));
+    const pe = Re("p", "", "ppp-release-in__h"), Ve = Re("b", v.value.trim() || "Untitled"), je = Re("span", `${F.value.trim() || e.who(e.main())} · ${O.length} ${O.length === 1 ? "song" : "songs"}`);
+    pe.append(Ve, je);
     const It = Re("div", "", "ppp-rel-top");
-    It.append(eu(de ? Ie : ct || "", "💿", "", "is-cover"), pe), Be.append(It, P(U.map((I) => ({ id: I.id, title: I.title })), Ie));
-    const on = U.filter((I) => e.art.song(I.id, !0) === null).length, dn = [];
-    de && !Ie && dn.push(`Looking for an image in #${de}… If none appears, that inscription is not a picture.`), on && dn.push(`Finding artwork for ${on} ${on === 1 ? "song" : "songs"}…`), !on && U.some((I) => e.art.song(I.id, !1) === "") && dn.push(`A numbered square is a song with no artwork of its own${Ie ? ": it shows the cover, dimmed" : ""}.`);
-    for (const I of dn) Be.append(Re("p", I, "ppp-mute"));
+    It.append(eu(de ? Ce : at || "", "💿", "", "is-cover"), pe), _e.append(It, P(O.map((I) => ({ id: I.id, title: I.title })), Ce));
+    const on = O.filter((I) => e.art.song(I.id, !0) === null).length, dn = [];
+    de && !Ce && dn.push(`Looking for an image in #${de}… If none appears, that inscription is not a picture.`), on && dn.push(`Finding artwork for ${on} ${on === 1 ? "song" : "songs"}…`), !on && O.some((I) => e.art.song(I.id, !1) === "") && dn.push(`A numbered square is a song with no artwork of its own${Ce ? ": it shows the cover, dimmed" : ""}.`);
+    for (const I of dn) _e.append(Re("p", I, "ppp-mute"));
     return v.oninput = () => {
-      ze.textContent = v.value.trim() || "Untitled";
-    }, R.oninput = () => {
-      je.textContent = `${R.value.trim() || e.who(e.main())} · ${U.length} ${U.length === 1 ? "song" : "songs"}`;
-    }, se.onchange = () => e.changed(), Be;
+      Ve.textContent = v.value.trim() || "Untitled";
+    }, F.oninput = () => {
+      je.textContent = `${F.value.trim() || e.who(e.main())} · ${O.length} ${O.length === 1 ? "song" : "songs"}`;
+    }, se.onchange = () => e.changed(), _e;
   }
-  function De() {
+  function Fe() {
     var ae;
     const B = e.main();
     if (!t || !B)
-      return ne && (ne = null, he = [], rt()), null;
-    const U = [Re("p", "Put your own songs out as a single, an EP or an album. Listeners add it to their player, and every play pays you. Nothing to pay, and no money passes through Xtrata.", "ppp-mute")];
-    if (ne && ne.for !== B && (ne = null, he = [], at.clear(), rt()), !ne) U.push(In("Show the songs in my wallet", () => V(B), "primary"));
-    else if (ne.loading) U.push(Re("p", "Reading your wallet…", "ppp-cyan"));
-    else if (ne.error) U.push(Re("p", ne.error, "ppp-warn"), In("Try again", () => V(B)));
-    else if (!ne.songs.length) U.push(Re("p", "No songs found in this wallet. A release is made by the wallet that holds its song masters.", "ppp-mute"));
+      return ne && (ne = null, fe = [], nt()), null;
+    const O = [Re("p", "Put your own songs out as a single, an EP or an album. Listeners add it to their player, and every play pays you. Nothing to pay, and no money passes through Xtrata.", "ppp-mute")];
+    if (ne && ne.for !== B && (ne = null, fe = [], it.clear(), nt()), !ne) O.push(In("Show the songs in my wallet", () => V(B), "primary"));
+    else if (ne.loading) O.push(Re("p", "Reading your wallet…", "ppp-cyan"));
+    else if (ne.error) O.push(Re("p", ne.error, "ppp-warn"), In("Try again", () => V(B)));
+    else if (!ne.songs.length) O.push(Re("p", "No songs found in this wallet. A release is made by the wallet that holds its song masters.", "ppp-mute"));
     else {
-      U.push(Re("p", "Tap your songs in the order they should play. Tap one again to take it out.", "ppp-cyan"));
+      O.push(Re("p", "Tap your songs in the order they should play. Tap one again to take it out.", "ppp-cyan"));
       const de = Re("div", "", "ppp-release-songs");
-      for (const Be of ne.songs) {
-        const pe = he.indexOf(Be.id), ze = Re("div", "", "ppp-release-song" + (pe >= 0 ? " is-on" : "")), je = e.audition.state(Be.id);
-        je !== "idle" && at.add(Be.id);
-        const It = In(je === "playing" ? "❚❚" : je === "loading" ? "…" : "▶", () => e.audition.toggle(Be.id), "ppp-release-hear" + (je === "playing" ? " is-on" : ""));
-        It.setAttribute("aria-label", je === "playing" ? `Stop ${Be.title}` : `Listen to ${Be.title}`), It.title = je === "error" ? "This song could not be played just now" : je === "playing" ? "Stop" : "Listen (free: it is your own song)";
-        const on = e.art.song(Be.id, pe >= 0 || at.has(Be.id)), dn = In("", () => {
-          he = pe >= 0 ? he.filter((I) => I !== Be.id) : [...he, Be.id], e.changed();
+      for (const _e of ne.songs) {
+        const pe = fe.indexOf(_e.id), Ve = Re("div", "", "ppp-release-song" + (pe >= 0 ? " is-on" : "")), je = e.audition.state(_e.id);
+        je !== "idle" && it.add(_e.id);
+        const It = In(je === "playing" ? "❚❚" : je === "loading" ? "…" : "▶", () => e.audition.toggle(_e.id), "ppp-release-hear" + (je === "playing" ? " is-on" : ""));
+        It.setAttribute("aria-label", je === "playing" ? `Stop ${_e.title}` : `Listen to ${_e.title}`), It.title = je === "error" ? "This song could not be played just now" : je === "playing" ? "Stop" : "Listen (free: it is your own song)";
+        const on = e.art.song(_e.id, pe >= 0 || it.has(_e.id)), dn = In("", () => {
+          fe = pe >= 0 ? fe.filter((I) => I !== _e.id) : [...fe, _e.id], e.changed();
         }, "ppp-release-pick");
-        dn.setAttribute("aria-pressed", String(pe >= 0)), dn.append(Re("i", pe >= 0 ? String(pe + 1) : "+"), Re("b", Be.title), Re("span", je === "error" ? "could not play" : `${Be.artist ? Be.artist + " · " : ""}#${Be.id}`, je === "error" ? "ppp-warn" : "")), ze.append(It, eu(on || "", on === "" ? "♪" : "", ""), dn), de.append(ze);
+        dn.setAttribute("aria-pressed", String(pe >= 0)), dn.append(Re("i", pe >= 0 ? String(pe + 1) : "+"), Re("b", _e.title), Re("span", je === "error" ? "could not play" : `${_e.artist ? _e.artist + " · " : ""}#${_e.id}`, je === "error" ? "ppp-warn" : "")), Ve.append(It, eu(on || "", on === "" ? "♪" : "", ""), dn), de.append(Ve);
       }
-      U.push(de), ne.more && U.push(Re("p", "This wallet holds a lot: only the first few hundred inscriptions were looked through.", "ppp-mute")), !R.value && he.length && (R.value = ((ae = ne.songs.find((Be) => Be.id === he[0])) == null ? void 0 : ae.artist) || "");
-      const Ie = he.length === 0 ? "release" : he.length === 1 ? "single" : he.length <= 6 ? "EP" : "album", ct = In(he.length ? `Sign and release this ${Ie} · ${he.length} ${he.length === 1 ? "song" : "songs"}` : "Pick at least one song", () => void fe(B), "primary");
-      ct.disabled = !he.length || !!s, U.push(v, R, se), he.length && U.push(Ae(ne.songs)), U.push(ct);
+      O.push(de), ne.more && O.push(Re("p", "This wallet holds a lot: only the first few hundred inscriptions were looked through.", "ppp-mute")), !F.value && fe.length && (F.value = ((ae = ne.songs.find((_e) => _e.id === fe[0])) == null ? void 0 : ae.artist) || "");
+      const Ce = fe.length === 0 ? "release" : fe.length === 1 ? "single" : fe.length <= 6 ? "EP" : "album", at = In(fe.length ? `Sign and release this ${Ce} · ${fe.length} ${fe.length === 1 ? "song" : "songs"}` : "Pick at least one song", () => void he(B), "primary");
+      at.disabled = !fe.length || !!s, O.push(v, F, se), fe.length && O.push(Ae(ne.songs)), O.push(at);
     }
-    if (s && U.push(Re("p", s, "ppp-cyan")), o && !a && U.push(Re("p", o, /✓/.test(o) ? "ppp-ok" : "ppp-warn")), oe(B), (te == null ? void 0 : te.for) === B && te.list.length) {
-      U.push(Re("p", "Your releases", "ppp-featured__h"));
+    if (s && O.push(Re("p", s, "ppp-cyan")), o && !a && O.push(Re("p", o, /✓/.test(o) ? "ppp-ok" : "ppp-warn")), oe(B), (te == null ? void 0 : te.for) === B && te.list.length) {
+      O.push(Re("p", "Your releases", "ppp-featured__h"));
       for (const de of te.list) {
-        const Ie = Re("div", "", "ppp-release-row"), ct = Re("span", "", "ppp-release-row__t"), Be = BigInt(/^\d{1,12}$/.test(de.price ?? "") ? de.price : "0"), pe = Be > 0n ? ` · ${Xr(Be)} STX · ${(de.sold ?? 0).toLocaleString()} sold` : n.sales ? " · free" : "";
-        if (ct.append(Re("b", de.title), Re("span", `${sw(de)} · added by ${de.added.toLocaleString()} ${de.added === 1 ? "player" : "players"}${pe}`)), Ie.append(ct, Yr("release-link:" + de.id, "Copy link", () => ue(de.id), "tiny", e.changed)), n.sales) {
-          const je = In("Price", () => H(de.id, "price", Be > 0n ? Xr(Be) : ""), "tiny");
-          je.setAttribute("aria-expanded", String((be == null ? void 0 : be.id) === de.id && be.what === "price")), Ie.append(je);
+        const Ce = Re("div", "", "ppp-release-row"), at = Re("span", "", "ppp-release-row__t"), _e = BigInt(/^\d{1,12}$/.test(de.price ?? "") ? de.price : "0"), pe = _e > 0n ? ` · ${Xr(_e)} STX · ${(de.sold ?? 0).toLocaleString()} sold` : n.sales ? " · free" : "";
+        if (at.append(Re("b", de.title), Re("span", `${sw(de)} · added by ${de.added.toLocaleString()} ${de.added === 1 ? "player" : "players"}${pe}`)), Ce.append(at, Yr("release-link:" + de.id, "Copy link", () => ue(de.id), "tiny", e.changed)), n.sales) {
+          const je = In("Price", () => H(de.id, "price", _e > 0n ? Xr(_e) : ""), "tiny");
+          je.setAttribute("aria-expanded", String((be == null ? void 0 : be.id) === de.id && be.what === "price")), Ce.append(je);
         }
         if (n.copies && e.copies) {
           const je = In("Send copies", () => H(de.id, "copies"), "tiny");
-          je.setAttribute("aria-expanded", String((be == null ? void 0 : be.id) === de.id && be.what === "copies")), Ie.append(je);
+          je.setAttribute("aria-expanded", String((be == null ? void 0 : be.id) === de.id && be.what === "copies")), Ce.append(je);
         }
-        if (U.push(Ie), (be == null ? void 0 : be.id) !== de.id) continue;
-        const ze = Re("div", "", "ppp-release-way");
+        if (O.push(Ce), (be == null ? void 0 : be.id) !== de.id) continue;
+        const Ve = Re("div", "", "ppp-release-way");
         if (be.what === "price" && n.sales) {
           const je = In("Sign this price", () => void ie(B, de), "primary");
-          je.disabled = !!s, ze.append(
+          je.disabled = !!s, Ve.append(
             Re("p", "Put a price on this release. Each listener then pays you that price once to add it, straight to this wallet. Xtrata takes nothing, never holds the money and cannot refund a sale: a refund is between you and the buyer. Players that already have it keep it.", "ppp-mute"),
             xe,
             je
           );
-        } else be.what === "copies" && n.copies && e.copies && ze.append(...e.copies(B, { id: de.id, title: de.title }));
-        ze.childNodes.length && U.push(ze);
+        } else be.what === "copies" && n.copies && e.copies && Ve.append(...e.copies(B, { id: de.id, title: de.title }));
+        Ve.childNodes.length && O.push(Ve);
       }
     }
-    return U;
+    return O;
   }
-  const _e = () => t === !0 && (!!(a != null && a.view) && !a.dismissed || !!(ne != null && ne.songs) && !!e.main()), Fe = () => t ? D() : [];
-  return { sync: Ue, albums: $, banner: ce, manage: ke, fold: De, wantsArt: _e, enabled: () => t === !0, all: Fe, isArchived: (B) => w().has(B) || Fe().some((U) => U.id === B && U.hidden), putAway: (B, U) => A(U ? "hide" : "show", B), removeAlbum: (B) => A("remove", B), gave: (B, U) => {
+  const ht = () => t === !0 && (!!(a != null && a.view) && !a.dismissed || !!(ne != null && ne.songs) && !!e.main()), Ee = () => t ? D() : [];
+  return { sync: Ue, albums: $, banner: ce, manage: ke, fold: Fe, wantsArt: ht, enabled: () => t === !0, all: Ee, isArchived: (B) => w().has(B) || Ee().some((O) => O.id === B && O.hidden), putAway: (B, O) => A(O ? "hide" : "show", B), removeAlbum: (B) => A("remove", B), gave: (B, O) => {
     const ae = e.player().address;
-    ae && (L(ae, B, !0), Array.isArray(U) && g(ae, U, !0), e.changed());
-  }, buyBox: Te, buyState: Qe, owned: Vt, note: () => o, busy: () => k };
+    ae && (L(ae, B, !0), Array.isArray(O) && g(ae, O, !0), e.changed());
+  }, buyBox: Ne, buyState: et, owned: Xt, note: () => o, busy: () => k };
 }
-const Cf = "xtrata.radio.replace.v1", lr = (e, t = "", n = "") => {
+const Cf = "xtrata.radio.replace.v1", ur = (e, t = "", n = "") => {
   const r = document.createElement(e);
   return t && (r.textContent = t), n && (r.className = n), r;
-}, as = (e, t, n = "") => {
-  const r = lr("button", e, n);
+}, cs = (e, t, n = "") => {
+  const r = ur("button", e, n);
   return r.type = "button", r.onclick = t, r;
 }, iw = (e) => (Number(e) / 1e6).toLocaleString("en-GB", { maximumFractionDigits: 6 });
 function UB(e) {
@@ -16455,35 +16455,35 @@ function UB(e) {
     var N;
     if (!n) return null;
     n.removed && k.listening === n.old && (n = { old: n.old }, e.store.set(Cf, JSON.stringify(n)));
-    const S = [], L = (X, re) => S.push(lr("p", `Replacing your old player · step ${X} of 3 · ${re}`, "ppp-cyan")), O = () => as("Stop · keep my old player", g, "quiet");
+    const S = [], L = (X, re) => S.push(ur("p", `Replacing your old player · step ${X} of 3 · ${re}`, "ppp-cyan")), U = () => cs("Stop · keep my old player", g, "quiet");
     if (k.listening && k.listening !== n.old) {
       if (!n.removed)
         return g(), null;
-      S.push(lr("p", "Your new player is ready ✓ Your old one is empty and no longer on this device.", "ppp-ok")), k.phrase && !k.backedUp ? S.push(lr("p", "First, write down your new player’s 24 backup words. They are the only way back in if this passkey is ever lost."), as("Back up my player · 24 words", e.backup, "primary")) : k.backedUp && S.push(lr("p", "Its 24 backup words are written down ✓", "ppp-ok"));
+      S.push(ur("p", "Your new player is ready ✓ Your old one is empty and no longer on this device.", "ppp-ok")), k.phrase && !k.backedUp ? S.push(ur("p", "First, write down your new player’s 24 backup words. They are the only way back in if this passkey is ever lost."), cs("Back up my player · 24 words", e.backup, "primary")) : k.backedUp && S.push(ur("p", "Its 24 backup words are written down ✓", "ppp-ok"));
       const X = k.passkeyName ? `the one called “${k.passkeyName}”` : "the newest one";
-      return S.push(lr("p", `Your phone still has the old player’s passkey. You can delete it in your phone’s saved passwords (search for “xtrata”) if you like: keep ${X}, which is this new player. Deleting a passkey cannot be undone, so do it only after the backup words are written down, and only if you are sure which is which. Leaving it there does no harm.`, "ppp-mute")), S.push(as("Done", g, "quiet")), S;
+      return S.push(ur("p", `Your phone still has the old player’s passkey. You can delete it in your phone’s saved passwords (search for “xtrata”) if you like: keep ${X}, which is this new player. Deleting a passkey cannot be undone, so do it only after the backup words are written down, and only if you are sure which is which. Leaving it there does no harm.`, "ppp-mute")), S.push(cs("Done", g, "quiet")), S;
     }
     if (!k.listening || n.removed)
-      return n.removed ? (L(3, "claim your new player"), S.push(lr("p", "Old player removed from this device ✓ Now claim your free player: it is made with a new passkey and comes with 24 backup words.", "ppp-ok")), S.push(as("Hide this", g, "quiet")), S) : null;
+      return n.removed ? (L(3, "claim your new player"), S.push(ur("p", "Old player removed from this device ✓ Now claim your free player: it is made with a new passkey and comes with 24 backup words.", "ppp-ok")), S.push(cs("Hide this", g, "quiet")), S) : null;
     if (u(n.old), k.step === "locked" || k.step === "intro")
-      return L(1, "empty it"), S.push(lr("p", "Unlock your old player so it can be emptied."), as("Unlock my old player", e.unlock, "primary"), O()), S;
-    const D = e.keepBoth(k), A = (X) => (L(1, "empty it"), S.push(lr("p", X, "ppp-warn")), D && S.push(as("Keep both players instead", () => {
+      return L(1, "empty it"), S.push(ur("p", "Unlock your old player so it can be emptied."), cs("Unlock my old player", e.unlock, "primary"), U()), S;
+    const D = e.keepBoth(k), A = (X) => (L(1, "empty it"), S.push(ur("p", X, "ppp-warn")), D && S.push(cs("Keep both players instead", () => {
       g(), D();
-    }, "primary")), S.push(O()), S);
+    }, "primary")), S.push(U()), S);
     if (k.slot !== 0) return A("An album is open. Go back to your own player first.");
     if ((s == null ? void 0 : s.for) !== n.old)
-      return L(1, "empty it"), S.push(lr("p", "Checking what this player has…", "ppp-mute"), O()), S;
+      return L(1, "empty it"), S.push(ur("p", "Checking what this player has…", "ppp-mute"), U()), S;
     if (s.n === null) return A("Could not check whether this player has albums of its own, so it will not be removed. Try again shortly.");
     if (s.n > 0) return A(`This player has ${s.n === 1 ? "an album" : `${s.n} albums`} of its own. Replacing it would leave ${s.n === 1 ? "it" : "them"} behind, so it stays.`);
     if (((N = k.award) == null ? void 0 : N.state) === "claimed" && k.award.holds !== !1) return A("This player holds a Music Hero record. Send the record to another address first, or keep both players.");
     if (k.depositPending || k.entries.some((X) => ["prepared", "signed", "unknown", "pending"].includes(String(X.status))))
-      return L(1, "empty it"), S.push(lr("p", "Something is still on its way in or out of this player. This carries on by itself once it has settled.", "ppp-mute"), O()), S;
+      return L(1, "empty it"), S.push(ur("p", "Something is still on its way in or out of this player. This carries on by itself once it has settled.", "ppp-mute"), U()), S;
     if (k.balance === void 0)
-      return L(1, "empty it"), S.push(lr("p", "Checking what it holds…", "ppp-mute"), O()), S;
+      return L(1, "empty it"), S.push(ur("p", "Checking what it holds…", "ppp-mute"), U()), S;
     if (k.balance > e.dust(k))
-      return L(1, "empty it"), S.push(lr("p", `It holds ${iw(k.balance)} STX. Send it back${k.returnTo ? ` to ${e.who(k.returnTo)}` : ""} first: nothing may be left in a player you are about to remove.`)), k.returnTo || k.gift ? S.push(as("Send everything back", e.returnAll, "primary")) : S.push(lr("p", "There is nowhere set to send it. Connect a Stacks wallet and link it to this player, then come back here.", "ppp-warn"), as("Connect Stacks wallet", Ku, "primary")), S.push(O()), S;
-    L(2, "remove it from this device"), S.push(lr("p", k.balance > 0n ? `Empty ✓ (the ${iw(k.balance)} STX left is less than the network fee to move it).` : "Empty ✓", "ppp-ok")), S.push(lr("p", "What stays behind with the old player: its likes, its play history and any progress toward a Music Hero award. Your new player starts fresh.", "ppp-mute"));
-    const E = as(a ? "Check the box below…" : "Remove my old player", () => {
+      return L(1, "empty it"), S.push(ur("p", `It holds ${iw(k.balance)} STX. Send it back${k.returnTo ? ` to ${e.who(k.returnTo)}` : ""} first: nothing may be left in a player you are about to remove.`)), k.returnTo || k.gift ? S.push(cs("Send everything back", e.returnAll, "primary")) : S.push(ur("p", "There is nowhere set to send it. Connect a Stacks wallet and link it to this player, then come back here.", "ppp-warn"), cs("Connect Stacks wallet", Ku, "primary")), S.push(U()), S;
+    L(2, "remove it from this device"), S.push(ur("p", k.balance > 0n ? `Empty ✓ (the ${iw(k.balance)} STX left is less than the network fee to move it).` : "Empty ✓", "ppp-ok")), S.push(ur("p", "What stays behind with the old player: its likes, its play history and any progress toward a Music Hero award. Your new player starts fresh.", "ppp-mute"));
+    const E = cs(a ? "Check the box below…" : "Remove my old player", () => {
       a || (a = !0, i = "", e.changed(), e.forget().then(() => {
         r({ old: n.old, removed: !0 });
       }, (X) => {
@@ -16492,7 +16492,7 @@ function UB(e) {
         a = !1, e.changed();
       }));
     }, "primary");
-    return E.disabled = a || !!k.busy, S.push(E, O()), i && S.push(lr("p", i, "ppp-warn")), S;
+    return E.disabled = a || !!k.busy, S.push(E, U()), i && S.push(ur("p", i, "ppp-warn")), S;
   }
   return { active: d, claiming: f, start: l, stop: g, lines: w };
 }
@@ -16553,7 +16553,7 @@ function FB(e) {
       i = a.value;
     }), !L) {
       a.value = i;
-      const j = Pa("Move to this player", () => {
+      const R = Pa("Move to this player", () => {
         const b = i.trim();
         if (!jn(b)) {
           o = "Enter a Stacks address starting SP (a .btc name will not work here).", e.changed();
@@ -16565,32 +16565,32 @@ function FB(e) {
         }
         e.store.set(t(k), b), i = "", o = "", e.changed();
       }, "tiny"), M = cn("div", "", "ppp-pick");
-      return M.append(a, " ", j), S.push(M), o && S.push(cn("p", o, "ppp-warn")), S;
+      return M.append(a, " ", R), S.push(M), o && S.push(cn("p", o, "ppp-warn")), S;
     }
-    const O = cn("p", "Moving to ", "");
-    if (O.append(cn("code", L, "ppp-addr-full"), " ", Pa("Change", () => {
+    const U = cn("p", "Moving to ", "");
+    if (U.append(cn("code", L, "ppp-addr-full"), " ", Pa("Change", () => {
       e.store.set(t(k), null), e.changed();
-    }, "tiny")), S.push(O), !g) return S;
+    }, "tiny")), S.push(U), !g) return S;
     const D = e.busy() || !!s, A = e.copies();
     S.push(cn("p", "1 · Your copies of editions", "ppp-cyan")), A.length || S.push(cn("p", "This player has no copies of editions.", "ppp-mute"));
-    for (const j of A) {
-      const M = cn("p", `${j.title} · No. ${j.copy} `, "");
-      if (j.plays) M.append(cn("span", "stays: its plays are in an album wallet of this player", "ppp-mute"));
+    for (const R of A) {
+      const M = cn("p", `${R.title} · No. ${R.copy} `, "");
+      if (R.plays) M.append(cn("span", "stays: its plays are in an album wallet of this player", "ppp-mute"));
       else {
-        const b = Pa(s === j.id ? "Confirm in the box below…" : "Give to that player", () => void f(j, L), "tiny");
+        const b = Pa(s === R.id ? "Confirm in the box below…" : "Give to that player", () => void f(R, L), "tiny");
         b.disabled = D, M.append(b);
       }
       S.push(M);
     }
     S.push(cn("p", "2 · Songs, covers and your record", "ppp-cyan")), ((n == null ? void 0 : n.for) !== k || n.error && Date.now() - n.at > 3e4) && (r || d(k));
-    const E = e.sent(), N = e.record(), X = (j, M) => {
-      const b = cn("p", `#${j} · ${M} `, ""), _ = E[String(j)];
+    const E = e.sent(), N = e.record(), X = (R, M) => {
+      const b = cn("p", `#${R} · ${M} `, ""), _ = E[String(R)];
       if (_) {
         b.append(cn("span", _.to === L ? "on its way ✓ " : `sent to ${_.to} `, "ppp-ok"));
         const W = cn("a", "tx");
         W.href = e.explorer(_.txid), W.target = "_blank", W.rel = "noopener", b.append(W);
       } else {
-        const W = Pa("Send", () => void e.sendInscription(j, L), "tiny");
+        const W = Pa("Send", () => void e.sendInscription(R, L), "tiny");
         W.disabled = D, b.append(W);
       }
       return b;
@@ -16598,11 +16598,11 @@ function FB(e) {
     if (!n || n.for !== k || r) S.push(cn("p", "Checking what this player holds…", "ppp-mute"));
     else if (!n.view) S.push(cn("p", n.error, "ppp-warn"), Pa("Try again", () => void d(k), "tiny"));
     else {
-      const j = n.view;
-      j.songs.length && S.push(cn("p", "Sending a song ends any edition made from it, for good (copies already made stay theirs). End your editions in Masters first if you would rather do it yourself. You can make new ones from the other player.", "ppp-warn"));
-      for (const M of j.songs) S.push(X(M.id, `${M.title || "Song"} (song)`));
-      for (const M of j.images) M !== N && S.push(X(M, "image"));
-      j.more && S.push(cn("p", "This player holds more than fits here. Send these, then look again.", "ppp-mute"));
+      const R = n.view;
+      R.songs.length && S.push(cn("p", "Sending a song ends any edition made from it, for good (copies already made stay theirs). End your editions in Masters first if you would rather do it yourself. You can make new ones from the other player.", "ppp-warn"));
+      for (const M of R.songs) S.push(X(M.id, `${M.title || "Song"} (song)`));
+      for (const M of R.images) M !== N && S.push(X(M, "image"));
+      R.more && S.push(cn("p", "This player holds more than fits here. Send these, then look again.", "ppp-mute"));
     }
     N !== null && S.push(X(N, "your Music Hero record")), n != null && n.view && !n.view.songs.length && !n.view.images.length && N === null && S.push(cn("p", "Nothing to send: this player holds no songs, covers or record.", "ppp-mute")), S.push(cn("p", "One at a time: send one, wait a minute or two for it to confirm, then the next. Each costs a small network fee from this player, so send these before the STX.", "ppp-mute")), S.push(cn("p", "3 · Last, the STX", "ppp-cyan"));
     const re = e.linked();
@@ -16610,8 +16610,8 @@ function FB(e) {
     else if (e.returnTo() === L) S.push(cn("p", "Returns now go to that player ✓ Once everything else has arrived, tap Return all (or “Return what is left…”). If this player was a gift, the part of the gift not yet played goes back to whoever gave it; the rest goes to that player.", "ppp-ok"));
     else {
       S.push(cn("p", "Point this player’s returns at that player, then tap Return all (or “Return what is left…”). If this player was a gift, the part of the gift not yet played goes back to whoever gave it; the rest goes to that player.", "ppp-mute"));
-      const j = Pa("Send returns to that player", () => e.setReturnTo(L), "tiny");
-      j.disabled = D, S.push(j);
+      const R = Pa("Send returns to that player", () => e.setReturnTo(L), "tiny");
+      R.disabled = D, S.push(R);
     }
     return S.push(cn("p", "What stays with this player: its likes, its play history and its place on the giveaway wall. Its record’s plaque keeps this player’s address for good.", "ppp-mute")), o && S.push(cn("p", o, /✓/.test(o) ? "ppp-ok" : "ppp-warn")), S;
   }
@@ -16625,12 +16625,12 @@ const jB = "xtrata.xyz/radio/listener", RB = {
   show: "Show this wallet in the public list of an Xtrata Music player; no spending permission",
   read: "Read my own Xtrata Music player, hidden wallets included; no spending permission"
 }, tu = 10, aw = 7 * 24 * 60 * 60 * 1e3, z2 = (e) => ({
-  domain: dr({ name: Gt(jB), version: Gt("1"), "chain-id": Fn(1) }),
-  message: dr({
-    purpose: Gt(RB[e.action]),
-    action: Gt(e.action),
-    listener: Gt(e.listener),
-    wallet: Gt(e.wallet),
+  domain: fr({ name: qt(jB), version: qt("1"), "chain-id": Fn(1) }),
+  message: fr({
+    purpose: qt(RB[e.action]),
+    action: qt(e.action),
+    listener: qt(e.listener),
+    wallet: qt(e.wallet),
     issued: Fn(e.issued)
   })
 }), zB = (e) => p0(g0(FC(z2(e))));
@@ -16660,27 +16660,27 @@ function cw(e) {
 const qe = (e, t = "", n = "") => {
   const r = document.createElement(e);
   return t && (r.textContent = t), n && (r.className = n), r;
-}, mr = (e, t, n = "tiny") => {
+}, wr = (e, t, n = "tiny") => {
   const r = qe("button", e, n);
   return r.type = "button", r.onclick = t, r;
 }, Lf = (e) => ({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(e) }), nu = (e) => new Date(e).toLocaleDateString(void 0, { day: "numeric", month: "short" }), ru = (e) => /cancel|reject|denied|closed|not now/i.test(e), XB = /^[a-z0-9-]{1,48}\.[a-z]{2,16}$/i;
 function GB(e) {
   let t = null, n = "", r = "", s = !1, o = 0;
   const i = /* @__PURE__ */ new Map();
-  let a = !1, u = null, d = !1, f = "", l = "", g = "", w = !1, k = "", S = "", L = null, O = "", D = "", A = !1, E = "", N = null, X = null, re = !1, j = !1;
-  const M = (ne, he = !1) => {
-    D = ne, A = he, e.changed();
+  let a = !1, u = null, d = !1, f = "", l = "", g = "", w = !1, k = "", S = "", L = null, U = "", D = "", A = !1, E = "", N = null, X = null, re = !1, R = !1;
+  const M = (ne, fe = !1) => {
+    D = ne, A = fe, e.changed();
   }, b = (ne) => {
     k = ne, e.changed();
   };
-  async function _(ne, he = !1) {
-    if (!(s || !he && n === ne && Date.now() - o < 6e4 && !r)) {
+  async function _(ne, fe = !1) {
+    if (!(s || !fe && n === ne && Date.now() - o < 6e4 && !r)) {
       s = !0, e.changed();
       try {
         let te;
         if (e.player().canSign) {
-          const R = await e.readOwn();
-          te = (await e.json("/radio/listener", Lf({ request: R.request, listenerSignature: R.signature }))).view;
+          const F = await e.readOwn();
+          te = (await e.json("/radio/listener", Lf({ request: F.request, listenerSignature: F.signature }))).view;
         } else te = (await e.json("/radio/listener?listener=" + encodeURIComponent(ne))).view;
         const v = cw(te);
         if (!v || v.listener !== ne) throw new Error("unreadable");
@@ -16692,20 +16692,20 @@ function GB(e) {
       }
     }
   }
-  const W = (ne) => [ne, ...t != null && t.linked ? [t.linked] : [], ...(t == null ? void 0 : t.members.map((he) => he.wallet)) ?? []];
+  const W = (ne) => [ne, ...t != null && t.linked ? [t.linked] : [], ...(t == null ? void 0 : t.members.map((fe) => fe.wallet)) ?? []];
   async function z(ne) {
     if (!a) {
       a = !0, e.changed();
       try {
-        await Promise.all(W(ne).map(async (he) => {
-          const te = i.get(he);
+        await Promise.all(W(ne).map(async (fe) => {
+          const te = i.get(fe);
           if (!(te != null && te.songs && Date.now() - te.at < 12e4))
             try {
-              const v = await e.json("/radio/release/songs?wallet=" + encodeURIComponent(he));
+              const v = await e.json("/radio/release/songs?wallet=" + encodeURIComponent(fe));
               if (!Array.isArray(v == null ? void 0 : v.songs)) throw new Error("unreadable");
-              i.set(he, { at: Date.now(), more: !!v.more, songs: v.songs.filter((R) => Number.isSafeInteger(R == null ? void 0 : R.id)).map((R) => ({ id: R.id, title: String(R.title ?? ""), artist: String(R.artist ?? "") })) });
+              i.set(fe, { at: Date.now(), more: !!v.more, songs: v.songs.filter((F) => Number.isSafeInteger(F == null ? void 0 : F.id)).map((F) => ({ id: F.id, title: String(F.title ?? ""), artist: String(F.artist ?? "") })) });
             } catch {
-              i.set(he, { at: Date.now(), more: !1, songs: null });
+              i.set(fe, { at: Date.now(), more: !1, songs: null });
             }
         }));
       } finally {
@@ -16714,12 +16714,12 @@ function GB(e) {
     }
   }
   async function q(ne) {
-    const he = await e.json("/radio/listener", Lf(ne)), te = cw(he == null ? void 0 : he.view);
+    const fe = await e.json("/radio/listener", Lf(ne)), te = cw(fe == null ? void 0 : fe.view);
     te && te.listener === n ? t = te : n && await _(n, !0);
   }
   async function J(ne) {
-    const he = await e.signWallet(ne.wallet, z2(ne)), te = VB(ne, he);
-    if (te === ne.wallet) return he;
+    const fe = await e.signWallet(ne.wallet, z2(ne)), te = VB(ne, fe);
+    if (te === ne.wallet) return fe;
     if (!te) throw new Error("The wallet did not sign. Nothing changed.");
     return S = te, null;
   }
@@ -16729,23 +16729,23 @@ function GB(e) {
     u = null, k = "", S = "", e.changed();
   };
   async function Ue(ne) {
-    const he = g.trim();
+    const fe = g.trim();
     k = "";
-    let te = he, v = "";
-    if (XB.test(he)) {
+    let te = fe, v = "";
+    if (XB.test(fe)) {
       w = !0, e.changed();
       try {
-        te = await e.resolveName(he.toLowerCase()) ?? "";
+        te = await e.resolveName(fe.toLowerCase()) ?? "";
       } catch {
         te = "";
       } finally {
         w = !1;
       }
       if (!te) {
-        b(`Could not find a wallet for ${he}. Check the name, or paste its SP address instead.`);
+        b(`Could not find a wallet for ${fe}. Check the name, or paste its SP address instead.`);
         return;
       }
-      v = he.toLowerCase();
+      v = fe.toLowerCase();
     }
     if (!jn(te)) {
       b("Enter the wallet’s SP address, or its .btc name.");
@@ -16762,27 +16762,27 @@ function GB(e) {
     f = te, l = v || e.nameOf(te) || "", u = "sign", k = "", S = "", e.changed();
   }
   async function $(ne) {
-    if (!O) {
-      O = "join", k = "", S = "", e.changed();
+    if (!U) {
+      U = "join", k = "", S = "", e.changed();
       try {
-        const he = { action: "join", listener: ne, wallet: f, issued: e.now() }, te = await J(he);
+        const fe = { action: "join", listener: ne, wallet: f, issued: e.now() }, te = await J(fe);
         if (!te) return;
         u = "confirm", e.changed();
-        const v = await e.signListener("join", f, l || e.nameOf(f), he.issued);
-        if (v.request.issued !== he.issued || v.request.wallet !== f || v.request.listener !== ne) throw new Error("The box signed something different. Nothing changed: try again.");
+        const v = await e.signListener("join", f, l || e.nameOf(f), fe.issued);
+        if (v.request.issued !== fe.issued || v.request.wallet !== f || v.request.listener !== ne) throw new Error("The box signed something different. Nothing changed: try again.");
         await q({ request: v.request, walletSignature: te, listenerSignature: v.signature }), L = f, u = "done", i.delete(f), z(ne);
-      } catch (he) {
-        const te = (he == null ? void 0 : he.message) || "";
+      } catch (fe) {
+        const te = (fe == null ? void 0 : fe.message) || "";
         u = "sign", k = ru(te) ? "Stopped. Nothing changed. Sign again when you are ready." : te || "Nothing changed. Try again.";
       } finally {
-        O = "", e.changed();
+        U = "", e.changed();
       }
     }
   }
-  function P(ne, he) {
+  function P(ne, fe) {
     const te = qe("div", "", "ppp-walk"), v = { about: 1, choose: 2, sign: 3, confirm: 4, done: 4 }[u];
     te.append(qe("p", u === "done" ? "Added ✓" : `Add a wallet · step ${v} of 4`, "ppp-walk-step"));
-    const R = e.busy() || !!O, se = () => mr(u === "done" ? "Finished" : "Cancel", Pe, "tiny");
+    const F = e.busy() || !!U, se = () => wr(u === "done" ? "Finished" : "Cancel", Pe, "tiny");
     if (u === "about") {
       te.append(
         qe("p", "What joining means", "ppp-walk-title"),
@@ -16792,7 +16792,7 @@ function GB(e) {
         qe("p", "Only add a wallet of yours, or of someone you make music with.", "ppp-mute")
       );
       const V = qe("div", "", "ppp-walk-actions");
-      return V.append(mr("I understand, continue", () => {
+      return V.append(wr("I understand, continue", () => {
         u = "choose", e.changed();
       }, "primary"), " ", se()), te.append(V), te;
     }
@@ -16804,36 +16804,36 @@ function GB(e) {
         qe("li", "Enter that wallet’s .btc name, or copy its address (starting SP) from the extension.")
       ), te.append(V), e.hasStacksWallet() || te.append(qe("p", "This browser has no Xverse or Leather. Open the radio in the browser where you use them.", "ppp-warn")), N || (N = qe("input"), N.type = "text", N.placeholder = "name.btc or SP… address", N.autocomplete = "off", N.spellcheck = !1, N.setAttribute("aria-label", "The .btc name or address of the wallet to add"), N.oninput = () => {
         g = N.value;
-      }, N.onkeydown = (at) => {
-        at.key === "Enter" && Ue(ne);
+      }, N.onkeydown = (it) => {
+        it.key === "Enter" && Ue(ne);
       }), document.activeElement !== N && (N.value = g);
-      const oe = mr(w ? "Looking up…" : "Next", () => void Ue(ne), "primary");
+      const oe = wr(w ? "Looking up…" : "Next", () => void Ue(ne), "primary");
       oe.disabled = w;
-      const fe = qe("div", "", "ppp-pick");
-      fe.append(N, " ", oe), te.append(fe), k && te.append(qe("p", k, "ppp-warn"));
-      const rt = qe("div", "", "ppp-walk-actions");
-      return rt.append(se()), te.append(rt), te;
+      const he = qe("div", "", "ppp-pick");
+      he.append(N, " ", oe), te.append(he), k && te.append(qe("p", k, "ppp-warn"));
+      const nt = qe("div", "", "ppp-walk-actions");
+      return nt.append(se()), te.append(nt), te;
     }
     const xe = `${l ? l + " · " : ""}${f}`;
     if (u === "sign") {
       if (te.append(qe("p", "Sign in Xverse or Leather", "ppp-walk-title"), qe("p", "Adding:"), qe("code", xe, "ppp-addr-full")), S) {
         te.append(qe("p", `Xverse or Leather signed as ${e.who(S)} (${S}), not the wallet above: it was still on that account. Nothing changed.`, "ppp-warn"));
-        const rt = qe("div", "", "ppp-walk-actions"), at = mr(`Add ${e.who(S)} instead`, () => {
+        const nt = qe("div", "", "ppp-walk-actions"), it = wr(`Add ${e.who(S)} instead`, () => {
           if (S === ne || W(ne).includes(S)) {
             b(`${e.who(S)} is ${S === ne ? "this player itself" : "under this player already"}. Switch the extension to the wallet above, then sign again.`);
             return;
           }
           f = S, l = e.nameOf(S) || "", S = "", k = "", e.changed();
         }, "tiny");
-        return rt.append(mr("I switched: sign again", () => void $(ne), "primary"), " ", at, " ", se()), te.append(rt), k && te.append(qe("p", k, "ppp-warn")), te;
+        return nt.append(wr("I switched: sign again", () => void $(ne), "primary"), " ", it, " ", se()), te.append(nt), k && te.append(qe("p", k, "ppp-warn")), te;
       }
       te.append(qe("p", "Make sure Xverse or Leather is on this wallet, then tap Sign. The extension asks you to sign “Join this wallet to an Xtrata Music player as the same holder…”. It is a signature, not a payment: nothing is spent.", "ppp-mute"));
-      const V = qe("div", "", "ppp-walk-actions"), oe = mr(O ? "Waiting for Xverse or Leather…" : "Sign", () => void $(ne), "primary");
-      oe.disabled = R;
-      const fe = mr("Change wallet", () => {
+      const V = qe("div", "", "ppp-walk-actions"), oe = wr(U ? "Waiting for Xverse or Leather…" : "Sign", () => void $(ne), "primary");
+      oe.disabled = F;
+      const he = wr("Change wallet", () => {
         u = "choose", k = "", e.changed();
       }, "tiny");
-      return fe.disabled = !!O, V.append(oe, " ", fe, " ", se()), te.append(V), O && te.append(qe("p", "Look for the Xverse or Leather window. If nothing opened, click the extension’s icon in the toolbar.", "ppp-mute")), k && te.append(qe("p", k, "ppp-warn")), te;
+      return he.disabled = !!U, V.append(oe, " ", he, " ", se()), te.append(V), U && te.append(qe("p", "Look for the Xverse or Leather window. If nothing opened, click the extension’s icon in the toolbar.", "ppp-mute")), k && te.append(qe("p", k, "ppp-warn")), te;
     }
     if (u === "confirm") {
       te.append(
@@ -16842,180 +16842,181 @@ function GB(e) {
         qe("p", "Your player’s box is lit up higher on this page. Check the address there and tap “Add it”.")
       );
       const V = qe("div", "", "ppp-walk-actions");
-      return V.append(mr("Show me the box", () => e.showBox(), "primary")), te.append(V), te;
+      return V.append(wr("Show me the box", () => e.showBox(), "primary")), te.append(V), te;
     }
-    const be = L, H = he.members.find((V) => V.wallet === be), ie = i.get(be);
-    te.append(qe("p", `${e.who(be)} is under your player`, "ppp-walk-title")), te.append(qe("p", ie ? ie.songs ? `${ie.songs.length}${ie.more ? "+" : ""} song${ie.songs.length === 1 ? "" : "s"} now count as this player’s.` : "Its songs could not be read right now: they show below once they can." : "Checking its songs…", ie != null && ie.songs ? "ppp-ok" : "ppp-mute")), H && te.append(qe("p", `It can be your main name from ${nu(Math.max(H.joinedAt + aw, he.nextPrimaryAt ?? 0))}.`, "ppp-mute"));
+    const be = L, H = fe.members.find((V) => V.wallet === be), ie = i.get(be);
+    te.append(qe("p", `${e.who(be)} is under your player`, "ppp-walk-title")), te.append(qe("p", ie ? ie.songs ? `${ie.songs.length}${ie.more ? "+" : ""} song${ie.songs.length === 1 ? "" : "s"} now count as this player’s.` : "Its songs could not be read right now: they show below once they can." : "Checking its songs…", ie != null && ie.songs ? "ppp-ok" : "ppp-mute")), H && te.append(qe("p", `It can be your main name from ${nu(Math.max(H.joinedAt + aw, fe.nextPrimaryAt ?? 0))}.`, "ppp-mute"));
     const ue = qe("div", "", "ppp-walk-actions");
-    return he.members.length < tu && ue.append(mr("Add another wallet", () => ye(!0), "primary"), " "), ue.append(se()), te.append(ue), he.members.length < tu && te.append(qe("p", "For another wallet, switch Xverse or Leather to it first.", "ppp-mute")), te;
+    return fe.members.length < tu && ue.append(wr("Add another wallet", () => ye(!0), "primary"), " "), ue.append(se()), te.append(ue), fe.members.length < tu && te.append(qe("p", "For another wallet, switch Xverse or Leather to it first.", "ppp-mute")), te;
   }
-  async function ce(ne, he) {
-    if (!O) {
-      O = "primary" + he, S = "", M(`Step 1 of 2: sign in Xverse or Leather as ${e.who(he)}. Switch to that wallet in the extension first.`, !0);
+  async function ce(ne, fe) {
+    if (!U) {
+      U = "primary" + fe, S = "", M(`Step 1 of 2: sign in Xverse or Leather as ${e.who(fe)}. Switch to that wallet in the extension first.`, !0);
       try {
-        const te = { action: "primary", listener: ne, wallet: he, issued: e.now() }, v = await J(te);
+        const te = { action: "primary", listener: ne, wallet: fe, issued: e.now() }, v = await J(te);
         if (!v) {
-          M(`Xverse or Leather signed as ${e.who(S)}, not ${e.who(he)}. Switch to ${e.who(he)} in the extension, then tap Make main name again.`);
+          M(`Xverse or Leather signed as ${e.who(S)}, not ${e.who(fe)}. Switch to ${e.who(fe)} in the extension, then tap Make main name again.`);
           return;
         }
         M("Step 2 of 2: tap “Make it the main name” in your player’s box (lit up above).", !0);
-        const R = await e.signListener("primary", he, e.nameOf(he), te.issued);
-        await q({ request: R.request, walletSignature: v, listenerSignature: R.signature }), M(`Main name set ✓ Your player now shows as ${e.who(he)}.`, !0);
+        const F = await e.signListener("primary", fe, e.nameOf(fe), te.issued);
+        await q({ request: F.request, walletSignature: v, listenerSignature: F.signature }), M(`Main name set ✓ Your player now shows as ${e.who(fe)}.`, !0);
       } catch (te) {
         const v = (te == null ? void 0 : te.message) || "";
         M(ru(v) ? "Stopped. Nothing changed." : v || "Nothing changed. Try again.");
       } finally {
-        O = "", e.changed();
+        U = "", e.changed();
       }
     }
   }
-  async function $e(ne, he, te) {
-    if (!O) {
-      O = ne + he, M("Tap to confirm in your player’s box (lit up above).", !0);
+  async function Ie(ne, fe, te) {
+    if (!U) {
+      U = ne + fe, M("Tap to confirm in your player’s box (lit up above).", !0);
       try {
-        const v = await e.signListener(ne, he, e.nameOf(he));
-        await q({ request: v.request, listenerSignature: v.signature }), ne === "leave" && i.delete(he), M(te, !0);
+        const v = await e.signListener(ne, fe, e.nameOf(fe));
+        await q({ request: v.request, listenerSignature: v.signature }), ne === "leave" && i.delete(fe), M(te, !0);
       } catch (v) {
-        const R = (v == null ? void 0 : v.message) || "";
-        M(ru(R) ? "Stopped. Nothing changed." : R || "Nothing changed. Try again.");
+        const F = (v == null ? void 0 : v.message) || "";
+        M(ru(F) ? "Stopped. Nothing changed." : F || "Nothing changed. Try again.");
       } finally {
-        O = "", e.changed();
+        U = "", e.changed();
       }
     }
   }
-  async function Te(ne) {
-    var he;
-    if (!O) {
-      O = "out" + ne, S = "", M(`Sign in Xverse or Leather as ${e.who(ne)}. Switch to that wallet in the extension first.`, !0);
+  async function Ne(ne) {
+    var fe;
+    if (!U) {
+      U = "out" + ne, S = "", M(`Sign in Xverse or Leather as ${e.who(ne)}. Switch to that wallet in the extension first.`, !0);
       try {
         const te = { action: "leave", listener: "", wallet: ne, issued: e.now() }, v = await J(te);
         if (!v) {
           M(`Xverse or Leather signed as ${e.who(S)}, not ${e.who(ne)}. Switch to it in the extension, then try again.`);
           return;
         }
-        const R = await e.json("/radio/listener", Lf({ request: te, walletSignature: v }));
-        E = "", X && (X.value = ""), (he = R == null ? void 0 : R.view) != null && he.listener && R.view.listener === n && await _(n, !0), M(`Taken out ✓ ${e.who(ne)} is no longer under that player.`, !0);
+        const F = await e.json("/radio/listener", Lf({ request: te, walletSignature: v }));
+        E = "", X && (X.value = ""), (fe = F == null ? void 0 : F.view) != null && fe.listener && F.view.listener === n && await _(n, !0), M(`Taken out ✓ ${e.who(ne)} is no longer under that player.`, !0);
       } catch (te) {
         const v = (te == null ? void 0 : te.message) || "";
         M(ru(v) ? "Stopped. Nothing changed." : v || "Nothing changed. Try again.");
       } finally {
-        O = "", e.changed();
+        U = "", e.changed();
       }
     }
   }
-  function Qe() {
+  function et() {
     const ne = e.player().root;
     if (!t || t.listener !== ne) return "";
-    const he = t.members.length, te = t.primary ? e.who(t.primary.wallet) : "";
-    return te ? `${te}${he ? ` + ${he} wallet${he === 1 ? "" : "s"}` : ""}` : he ? `${he} wallet${he === 1 ? "" : "s"}` : "";
+    const fe = t.members.length, te = t.primary ? e.who(t.primary.wallet) : "";
+    return te ? `${te}${fe ? ` + ${fe} wallet${fe === 1 ? "" : "s"}` : ""}` : fe ? `${fe} wallet${fe === 1 ? "" : "s"}` : "";
   }
-  function Vt(ne) {
-    const he = e.player();
-    if (!he.root) return null;
-    const te = he.root;
-    if (he.canSign && (n !== te || !s && r && Date.now() - o > 3e4 || Date.now() - o > 6e4) && _(te), !ne) return [];
+  function Xt(ne) {
+    var ht;
+    const fe = e.player();
+    if (!fe.root) return null;
+    const te = fe.root;
+    if (fe.canSign && (n !== te || !s && r && Date.now() - o > 3e4 || Date.now() - o > 6e4) && _(te), !ne) return [];
     const v = [];
-    if (!he.unlocked)
+    if (!fe.unlocked)
       return v.push(qe("p", "Unlock your player first.", "ppp-warn")), v;
-    if (!he.canSign)
+    if (!fe.canSign)
       return v.push(qe("p", "The listening wallet box needs an update before wallets can be joined. Try again shortly.", "ppp-warn")), v;
     if (s && !t)
       return v.push(qe("p", "Checking the wallets under this player…", "ppp-mute")), v;
     if (r || !t || t.listener !== te)
-      return v.push(qe("p", r || "Checking…", "ppp-warn"), mr("Try again", () => void _(te, !0))), v;
-    const R = t, se = e.busy() || !!O, xe = e.now();
+      return v.push(qe("p", r || "Checking…", "ppp-warn"), wr("Try again", () => void _(te, !0))), v;
+    const F = t, se = e.busy() || !!U, xe = e.now();
     if (u)
-      return v.push(P(te, R)), v;
+      return v.push(P(te, F)), v;
     v.push(qe("p", "Your other Stacks wallets, under this player: their names and songs in one place, as one holder.", "ppp-mute"));
     const be = qe("p", "Main name: ");
-    R.primary ? be.append(qe("strong", e.who(R.primary.wallet)), R.primary.source === "linked" ? " (your linked wallet)" : "") : be.append(qe("span", "none yet (the player shows under its own address)", "ppp-mute")), v.push(be), R.previous && v.push(qe("p", `Previously ${e.who(R.previous.wallet)}, shown beside it until ${nu(R.previous.until)}.`, "ppp-mute")), R.nextPrimaryAt && v.push(qe("p", `The main name can change again from ${nu(R.nextPrimaryAt)} (once a week).`, "ppp-mute"));
-    const H = qe("div", "", "ppp-umbrella-list"), ie = (_e) => {
-      var Fe;
-      return ((Fe = R.primary) == null ? void 0 : Fe.wallet) === _e;
-    }, ue = (_e, Fe) => {
-      if (ie(_e)) return qe("span", "main name ✓", "ppp-ok");
-      const et = Math.max(Fe !== null ? Fe + aw : 0, R.nextPrimaryAt ?? 0);
-      if (et > xe) return qe("span", `main name from ${nu(et)}`, "ppp-mute");
-      const tt = mr(O === "primary" + _e ? "Signing…" : "Make main name", () => void ce(te, _e));
-      return tt.disabled = se, tt;
-    }, V = (_e, Fe, et) => {
-      const tt = qe("div", "", "ppp-umbrella-row"), qt = qe("div", "", "ppp-umbrella-who");
-      qt.append(qe("strong", e.who(_e)), qe("span", " · " + Fe, "ppp-mute"), qe("code", _e, "ppp-addr-full"));
-      const Ge = qe("div", "", "ppp-umbrella-act");
-      return Ge.append(...et), tt.append(qt, Ge), tt;
+    F.primary ? be.append(qe("strong", e.who(F.primary.wallet)), F.primary.source === "linked" ? " (your linked wallet)" : "") : be.append(qe("span", "none yet (the player shows under its own address)", "ppp-mute")), v.push(be), F.previous && v.push(qe("p", `Previously ${e.who(F.previous.wallet)}, shown beside it until ${nu(F.previous.until)}.`, "ppp-mute")), F.nextPrimaryAt && v.push(qe("p", `The main name can change again from ${nu(F.nextPrimaryAt)} (once a week).`, "ppp-mute"));
+    const H = qe("div", "", "ppp-umbrella-list"), ie = (Ee) => {
+      var Ye;
+      return ((Ye = F.primary) == null ? void 0 : Ye.wallet) === Ee;
+    }, ue = (Ee, Ye) => {
+      if (ie(Ee)) return qe("span", "main name ✓", "ppp-ok");
+      const He = Math.max(Ye !== null ? Ye + aw : 0, F.nextPrimaryAt ?? 0);
+      if (He > xe) return qe("span", `main name from ${nu(He)}`, "ppp-mute");
+      const Tt = wr(U === "primary" + Ee ? "Signing…" : "Make main name", () => void ce(te, Ee));
+      return Tt.disabled = se, Tt;
+    }, V = (Ee, Ye, He) => {
+      const Tt = qe("div", "", "ppp-umbrella-row"), We = qe("div", "", "ppp-umbrella-who");
+      We.append(qe("strong", e.who(Ee)), qe("span", " · " + Ye, "ppp-mute"), qe("code", Ee, "ppp-addr-full"));
+      const B = qe("div", "", "ppp-umbrella-act");
+      return B.append(...He), Tt.append(We, B), Tt;
     };
-    R.linked && H.append(V(R.linked, "linked to this player", [ue(R.linked, null)]));
-    for (const _e of R.members) {
-      const Fe = mr(_e.hidden ? "Show" : "Hide", () => void $e(_e.hidden ? "show" : "hide", _e.wallet, _e.hidden ? "Shown ✓ It is listed with your player again." : "Hidden ✓ It is off the public list, and still yours here."));
-      Fe.disabled = se || !_e.hidden && ie(_e.wallet), !_e.hidden && ie(_e.wallet) && (Fe.title = "The wallet with the main name is always shown.");
-      const et = mr(O === "leave" + _e.wallet ? "Confirm…" : "Take out", () => void $e("leave", _e.wallet, `Taken out ✓ ${e.who(_e.wallet)} is no longer under this player. Anything made before stays.`));
-      et.disabled = se, H.append(V(_e.wallet, _e.hidden ? "hidden" : "joined", [ue(_e.wallet, _e.joinedAt), Fe, et]));
+    F.linked && H.append(V(F.linked, "linked to this player", [ue(F.linked, null)]));
+    for (const Ee of F.members) {
+      const Ye = wr(Ee.hidden ? "Show" : "Hide", () => void Ie(Ee.hidden ? "show" : "hide", Ee.wallet, Ee.hidden ? "Shown ✓ It is listed with your player again." : "Hidden ✓ It is off the public list, and still yours here."));
+      Ye.disabled = se || !Ee.hidden && ie(Ee.wallet), !Ee.hidden && ie(Ee.wallet) && (Ye.title = "The wallet with the main name is always shown.");
+      const He = wr(U === "leave" + Ee.wallet ? "Confirm…" : "Take out", () => void Ie("leave", Ee.wallet, `Taken out ✓ ${e.who(Ee.wallet)} is no longer under this player. Anything made before stays.`));
+      He.disabled = se, H.append(V(Ee.wallet, Ee.hidden ? "hidden" : "joined", [ue(Ee.wallet, Ee.joinedAt), Ye, He]));
     }
-    if (v.push(H), v.push(qe("p", `${R.members.length} of ${tu} wallets joined. Album wallets are part of your player already and never count.`, "ppp-mute")), R.members.length < tu) {
-      const _e = mr("＋ Add a wallet", () => ye(), "primary ppp-umbrella-add");
-      _e.disabled = se, v.push(_e);
+    if (v.push(H), v.push(qe("p", `${F.members.length} of ${tu} wallets joined. Album wallets are part of your player already and never count.`, "ppp-mute")), v.push(qe("p", ((ht = F.primary) == null ? void 0 : ht.source) === "chosen" ? `Your plays, likes and awards are credited to ${e.who(F.primary.wallet)}, your main name. Returns still go only to ${F.linked ? e.who(F.linked) : "where the money came from"}.` : "Choose a main name and your plays, likes and awards are credited to it. Returns never move: they still go only to your linked wallet.", "ppp-mute")), F.members.length < tu) {
+      const Ee = wr("＋ Add a wallet", () => ye(), "primary ppp-umbrella-add");
+      Ee.disabled = se, v.push(Ee);
     }
     D && v.push(qe("p", D, A ? "ppp-ok" : "ppp-warn"));
     const oe = qe("details", "", "ppp-umbrella-fold");
     oe.open = re, oe.ontoggle = () => {
       re !== oe.open && (re = oe.open, e.changed());
     };
-    const fe = W(te);
-    let rt = 0, at = 0, Ae = 0;
-    for (const _e of fe) {
-      const Fe = i.get(_e);
-      Fe && (Ae++, Fe.songs ? rt += Fe.songs.length : at++);
+    const he = W(te);
+    let nt = 0, it = 0, Ae = 0;
+    for (const Ee of he) {
+      const Ye = i.get(Ee);
+      Ye && (Ae++, Ye.songs ? nt += Ye.songs.length : it++);
     }
-    if (oe.append(qe("summary", Ae === fe.length ? `Songs across your wallets (${rt}${at ? "+" : ""})` : "Songs across your wallets")), re) {
-      fe.some((Fe) => !i.has(Fe)) && !a && z(te);
-      for (const Fe of fe) {
-        const et = i.get(Fe), tt = Fe === te ? "this player" : e.who(Fe);
-        if (!et) {
-          oe.append(qe("p", `${tt}: checking…`, "ppp-mute"));
+    if (oe.append(qe("summary", Ae === he.length ? `Songs across your wallets (${nt}${it ? "+" : ""})` : "Songs across your wallets")), re) {
+      he.some((Ye) => !i.has(Ye)) && !a && z(te);
+      for (const Ye of he) {
+        const He = i.get(Ye), Tt = Ye === te ? "this player" : e.who(Ye);
+        if (!He) {
+          oe.append(qe("p", `${Tt}: checking…`, "ppp-mute"));
           continue;
         }
-        if (!et.songs) {
-          oe.append(qe("p", `${tt}: unavailable right now`, "ppp-warn"));
+        if (!He.songs) {
+          oe.append(qe("p", `${Tt}: unavailable right now`, "ppp-warn"));
           continue;
         }
-        const qt = qe("p", "");
-        if (qt.append(qe("strong", tt), ` · ${et.songs.length}${et.more ? "+" : ""} song${et.songs.length === 1 ? "" : "s"}`), oe.append(qt), et.songs.length) {
-          const Ge = qe("ul", "", "ppp-umbrella-songs");
-          for (const B of et.songs.slice(0, 40)) Ge.append(qe("li", `#${B.id} · ${B.title || "Song"}${B.artist ? ` · ${B.artist}` : ""}`));
-          et.songs.length > 40 && Ge.append(qe("li", `and ${et.songs.length - 40} more`, "ppp-mute")), oe.append(Ge);
+        const We = qe("p", "");
+        if (We.append(qe("strong", Tt), ` · ${He.songs.length}${He.more ? "+" : ""} song${He.songs.length === 1 ? "" : "s"}`), oe.append(We), He.songs.length) {
+          const B = qe("ul", "", "ppp-umbrella-songs");
+          for (const O of He.songs.slice(0, 40)) B.append(qe("li", `#${O.id} · ${O.title || "Song"}${O.artist ? ` · ${O.artist}` : ""}`));
+          He.songs.length > 40 && B.append(qe("li", `and ${He.songs.length - 40} more`, "ppp-mute")), oe.append(B);
         }
       }
-      Ae === fe.length && oe.append(qe("p", at ? `${rt} songs so far; ${at} wallet${at === 1 ? "" : "s"} could not be read.` : `${rt} songs in all, under one holder.`, "ppp-mute"));
-      const _e = mr("Look again", () => {
+      Ae === he.length && oe.append(qe("p", it ? `${nt} songs so far; ${it} wallet${it === 1 ? "" : "s"} could not be read.` : `${nt} songs in all, under one holder.`, "ppp-mute"));
+      const Ee = wr("Look again", () => {
         i.clear(), z(te);
       });
-      _e.disabled = a, oe.append(_e);
+      Ee.disabled = a, oe.append(Ee);
     }
     v.push(oe);
-    const De = qe("details", "", "ppp-umbrella-fold");
-    if (De.open = j, De.ontoggle = () => {
-      j !== De.open && (j = De.open, e.changed());
-    }, De.append(qe("summary", "A wallet of yours under someone else’s player?")), j) {
-      De.append(qe("p", "The wallet itself can step out. Switch Xverse or Leather to it, enter its address, and sign.", "ppp-mute")), X || (X = qe("input"), X.type = "text", X.placeholder = "SP… address of your wallet", X.autocomplete = "off", X.spellcheck = !1, X.setAttribute("aria-label", "Address of your wallet to take out"), X.oninput = () => {
+    const Fe = qe("details", "", "ppp-umbrella-fold");
+    if (Fe.open = R, Fe.ontoggle = () => {
+      R !== Fe.open && (R = Fe.open, e.changed());
+    }, Fe.append(qe("summary", "A wallet of yours under someone else’s player?")), R) {
+      Fe.append(qe("p", "The wallet itself can step out. Switch Xverse or Leather to it, enter its address, and sign.", "ppp-mute")), X || (X = qe("input"), X.type = "text", X.placeholder = "SP… address of your wallet", X.autocomplete = "off", X.spellcheck = !1, X.setAttribute("aria-label", "Address of your wallet to take out"), X.oninput = () => {
         E = X.value;
       }), document.activeElement !== X && (X.value = E);
-      const _e = mr(O.startsWith("out") ? "Signing…" : "Take it out", () => {
-        const et = E.trim();
-        if (!jn(et)) {
+      const Ee = wr(U.startsWith("out") ? "Signing…" : "Take it out", () => {
+        const He = E.trim();
+        if (!jn(He)) {
           M("Enter a Stacks address starting SP.");
           return;
         }
-        Te(et);
+        Ne(He);
       });
-      _e.disabled = se;
-      const Fe = qe("div", "", "ppp-pick");
-      Fe.append(X, " ", _e), De.append(Fe);
+      Ee.disabled = se;
+      const Ye = qe("div", "", "ppp-pick");
+      Ye.append(X, " ", Ee), Fe.append(Ye);
     }
-    return v.push(De), v;
+    return v.push(Fe), v;
   }
-  function nt() {
+  function tt() {
     const ne = e.player().root;
-    return !ne || !t || t.listener !== ne ? null : W(ne).map((he) => ({ wallet: he, songs: i.has(he) ? i.get(he).songs : void 0 }));
+    return !ne || !t || t.listener !== ne ? null : W(ne).map((fe) => ({ wallet: fe, songs: i.has(fe) ? i.get(fe).songs : void 0 }));
   }
   function ke() {
     const ne = e.player().root;
@@ -17024,18 +17025,24 @@ function GB(e) {
     }));
   }
   return {
-    body: Vt,
-    summary: Qe,
-    songsByWallet: nt,
+    body: Xt,
+    summary: et,
+    songsByWallet: tt,
     readSongs: ke,
     mainWallet: () => {
       var ne;
       return (ne = t == null ? void 0 : t.primary) == null ? void 0 : ne.wallet;
     },
+    /** The main name the player CHOSE (stage 2: plays, likes and awards are credited to it), or undefined. */
+    chosenMain: () => {
+      var fe;
+      const ne = e.player().root;
+      return ne && (t == null ? void 0 : t.listener) === ne && ((fe = t.primary) == null ? void 0 : fe.source) === "chosen" ? t.primary.wallet : void 0;
+    },
     /** The player's other wallets (linked, then joined, hidden ones included), or null while not read yet. */
     otherWallets: () => {
       const ne = e.player().root;
-      return ne && (t == null ? void 0 : t.listener) === ne ? [...t.linked ? [t.linked] : [], ...t.members.map((he) => he.wallet)] : null;
+      return ne && (t == null ? void 0 : t.listener) === ne ? [...t.linked ? [t.linked] : [], ...t.members.map((fe) => fe.wallet)] : null;
     },
     walking: () => u !== null,
     refresh: () => {
@@ -17053,9 +17060,9 @@ const gt = (e, t = "", n = "") => {
 function YB(e) {
   let t = null, n = [], r = "", s = "", o = "", i = "", a = !1, u = null, d = !1, f = null;
   const l = {};
-  function g(A, E, N, X, re, j) {
+  function g(A, E, N, X, re, R) {
     let M = l[A];
-    return M || (M = gt("input"), M.type = "text", M.placeholder = E, M.autocomplete = "off", M.maxLength = X, M.setAttribute("aria-label", N), M.oninput = () => j(M.value), l[A] = M), document.activeElement !== M && (M.value = re()), M;
+    return M || (M = gt("input"), M.type = "text", M.placeholder = E, M.autocomplete = "off", M.maxLength = X, M.setAttribute("aria-label", N), M.oninput = () => R(M.value), l[A] = M), document.activeElement !== M && (M.value = re()), M;
   }
   function w(A, E = !1) {
     !E && (f == null ? void 0 : f.for) === A && Date.now() - f.at < 6e4 || (f = { for: A, list: (f == null ? void 0 : f.for) === A ? f.list : [], at: Date.now() }, e.json("/radio/release/by?artist=" + encodeURIComponent(A)).then(
@@ -17085,30 +17092,30 @@ function YB(e) {
       return;
     }
     const X = new Set(n.map((re) => {
-      var j;
-      return (j = E.find((M) => {
+      var R;
+      return (R = E.find((M) => {
         var b;
         return (b = M.songs) == null ? void 0 : b.some((_) => _.id === re);
-      })) == null ? void 0 : j.wallet;
+      })) == null ? void 0 : R.wallet;
     }).filter(Boolean)).size;
     a = !0, i = "", e.changed();
     try {
-      const re = await e.sign(N, X), j = await e.json("/radio/release/create", qB({ definition: re.definition, request: re.request, signature: re.signature, compilation: !0 }));
-      u = { id: String(j.id), title: String(j.title ?? N.title), existing: !!j.existing }, t = "done", w(A, !0);
+      const re = await e.sign(N, X), R = await e.json("/radio/release/create", qB({ definition: re.definition, request: re.request, signature: re.signature, compilation: !0 }));
+      u = { id: String(R.id), title: String(R.title ?? N.title), existing: !!R.existing }, t = "done", w(A, !0);
     } catch (re) {
-      const j = (re == null ? void 0 : re.message) || "";
-      i = KB(j) ? "Stopped. Nothing was made. Confirm again when you are ready." : j || "Nothing was made. Try again.";
+      const R = (re == null ? void 0 : re.message) || "";
+      i = KB(R) ? "Stopped. Nothing was made. Confirm again when you are ready." : R || "Nothing was made. Try again.";
     } finally {
       a = !1, e.changed();
     }
   }
-  function O(A) {
+  function U(A) {
     const E = gt("div", "", "ppp-walk"), N = e.songs(), X = { kind: 0, pick: 1, name: 2, sign: 3, done: 3 }[t];
     E.append(gt("p", t === "done" ? "Made ✓" : t === "kind" ? "Make an album" : `Free album · step ${X} of 3`, "ppp-walk-step"));
     const re = (...q) => {
       const J = gt("div", "", "ppp-walk-actions");
       return J.append(...q), J;
-    }, j = () => So(t === "done" ? "Finished" : "Cancel", S), M = (q) => N == null ? void 0 : N.flatMap((J) => J.songs ?? []).find((J) => J.id === q);
+    }, R = () => So(t === "done" ? "Finished" : "Cancel", S), M = (q) => N == null ? void 0 : N.flatMap((J) => J.songs ?? []).find((J) => J.id === q);
     if (t === "kind") {
       E.append(gt("p", "What are you making?", "ppp-walk-title"));
       const q = (J, ye, Pe, Ue) => {
@@ -17122,7 +17129,7 @@ function YB(e) {
         q("A free album to share", "A link anyone can add to their player for free. Each play pays whichever wallet holds that song. No price, no copies.", () => {
           t = "pick", i = "", e.changed();
         }, ""),
-        re(j())
+        re(R())
       ), E;
     }
     if (t === "pick") {
@@ -17130,7 +17137,7 @@ function YB(e) {
         gt("p", "Pick the songs", "ppp-walk-title"),
         gt("p", `Tap songs in the order they should play (up to ${zc}). Tap one again to take it out.`, "ppp-mute")
       ), !N)
-        return E.append(gt("p", "Reading your wallets…", "ppp-mute"), re(j())), E;
+        return E.append(gt("p", "Reading your wallets…", "ppp-mute"), re(R())), E;
       for (const J of N) {
         const ye = J.wallet === A ? "this player" : e.who(J.wallet);
         if (J.songs === void 0) {
@@ -17148,8 +17155,8 @@ function YB(e) {
         for (const $ of J.songs) {
           const P = n.indexOf($.id), ce = gt("button", "", "ppp-compile-song" + (P >= 0 ? " is-on" : ""));
           ce.type = "button", ce.append(gt("i", P >= 0 ? String(P + 1) : "+"), gt("b", $.title || "Song"), gt("span", `${$.artist ? $.artist + " · " : ""}#${$.id}`)), ce.onclick = () => {
-            const $e = n.indexOf($.id);
-            if ($e >= 0) n.splice($e, 1);
+            const Ie = n.indexOf($.id);
+            if (Ie >= 0) n.splice(Ie, 1);
             else if (n.length >= zc) {
               i = `An album holds up to ${zc} songs.`, e.changed();
               return;
@@ -17166,7 +17173,7 @@ function YB(e) {
       const q = So(n.length ? `Next · ${n.length} song${n.length === 1 ? "" : "s"}` : "Next", () => {
         t = "name", i = "", e.changed();
       }, "primary");
-      return q.disabled = !n.length, E.append(re(q, j(), So("Look again", () => e.readSongs()))), E;
+      return q.disabled = !n.length, E.append(re(q, R(), So("Look again", () => e.readSongs()))), E;
     }
     if (t === "name") {
       E.append(gt("p", "Name it", "ppp-walk-title"));
@@ -17205,7 +17212,7 @@ function YB(e) {
         So("Back", () => {
           t = "pick", i = "", e.changed();
         }),
-        j()
+        R()
       )), E;
     }
     if (t === "sign") {
@@ -17221,7 +17228,7 @@ function YB(e) {
       const ye = So("Show me the box", () => e.showBox());
       return E.append(re(J, ...a ? [ye] : [So("Back", () => {
         t = "name", i = "", e.changed();
-      })], j())), E;
+      })], R())), E;
     }
     const b = u;
     E.append(
@@ -17235,7 +17242,7 @@ function YB(e) {
         d = q, e.changed();
       });
     }, "primary");
-    return E.append(re(z, So("Make another", k), j())), E;
+    return E.append(re(z, So("Make another", k), R())), E;
   }
   function D(A) {
     const E = e.player();
@@ -17244,27 +17251,27 @@ function YB(e) {
     const N = E.root;
     if (!E.unlocked) return [gt("p", "Unlock your player first.", "ppp-warn")];
     if (!E.canSign) return [gt("p", "The listening wallet box needs an update before it can make albums. Try again shortly.", "ppp-warn")];
-    if (t) return [O(N)];
+    if (t) return [U(N)];
     w(N);
     const X = [
       gt("p", "Put songs from all your wallets together as one album: the player, your linked wallet and every wallet under it. Sell it as an edition in the shop, or share it free. Your player signs it alone, so it works on your phone too.", "ppp-mute")
     ], re = So("♫ Make an album", k, "primary ppp-umbrella-add");
     if (re.disabled = e.busy(), X.push(re), (f == null ? void 0 : f.for) === N && f.list.length) {
       X.push(gt("p", "Albums made from your wallets", "ppp-cyan"));
-      for (const j of f.list) {
-        const M = gt("p", ""), b = gt("a", j.title);
-        b.href = e.link(j.id), b.target = "_blank", b.rel = "noopener", M.append(b, gt("span", ` · ${j.tracks.length} song${j.tracks.length === 1 ? "" : "s"}`, "ppp-mute")), X.push(M);
+      for (const R of f.list) {
+        const M = gt("p", ""), b = gt("a", R.title);
+        b.href = e.link(R.id), b.target = "_blank", b.rel = "noopener", M.append(b, gt("span", ` · ${R.tracks.length} song${R.tracks.length === 1 ? "" : "s"}`, "ppp-mute")), X.push(M);
       }
     }
     return X;
   }
   return { body: D, walking: () => t !== null };
 }
-const Oe = (e, t = "", n = "") => {
+const De = (e, t = "", n = "") => {
   const r = document.createElement(e);
   return t && (r.className = t), n && (r.textContent = n), r;
-}, tr = (e, t, n, r) => {
-  const s = Oe("button", e, t);
+}, nr = (e, t, n, r) => {
+  const s = De("button", e, t);
   return s.type = "button", s.onclick = (o) => {
     o.stopPropagation(), n(o);
   }, r && s.setAttribute("aria-label", r), s;
@@ -17293,36 +17300,36 @@ const uw = () => {
   return n + Math.round((e - n) / 360) * 360;
 }, su = (e) => Math.cos(e * Math.PI / 180) > 0;
 function V2(e) {
-  const t = e.layout === "shop", n = Oe("section", t ? "rk rk--shop" : "rk");
+  const t = e.layout === "shop", n = De("section", t ? "rk rk--shop" : "rk");
   n.setAttribute("aria-label", t ? "Shop" : "Your albums");
   let r = "", s = null, o = "front", i = "book", a = !1, u = "", d = !1;
   const f = () => ({ yaw: 0, pitch: 0, lid: 0, rec: 0.3, shift: 0, zoom: 1, panX: 0, panY: 0 });
   let l = f(), g = f(), w = 0, k = 0, S = null;
   function L() {
     if (!S) return;
-    const v = l, { body: R, zoom: se, faces: xe } = S;
+    const v = l, { body: F, zoom: se, faces: xe } = S;
     if (se.style.transform = `translate(${v.panX.toFixed(1)}px, ${v.panY.toFixed(1)}px) scale(${v.zoom.toFixed(3)})`, S.cd) {
-      R.style.transformOrigin = `${(50 - 50 * v.lid).toFixed(2)}% 50%`, R.style.transform = `translateX(${(v.shift * 100).toFixed(2)}%) rotateX(${v.pitch.toFixed(2)}deg) rotateY(${v.yaw.toFixed(2)}deg)`;
+      F.style.transformOrigin = `${(50 - 50 * v.lid).toFixed(2)}% 50%`, F.style.transform = `translateX(${(v.shift * 100).toFixed(2)}%) rotateX(${v.pitch.toFixed(2)}deg) rotateY(${v.yaw.toFixed(2)}deg)`;
       const be = -178 * v.lid;
       xe.lid && (xe.lid.style.transform = `translateZ(6px) rotateY(${be.toFixed(2)}deg)`);
       const H = su(v.yaw), ie = su(v.yaw + be);
-      O(xe.tray, H), O(xe.rear, !H), O(xe.out, ie && (v.lid > 0.02 || H)), O(xe.in, !ie && v.lid > 0.02);
+      U(xe.tray, H), U(xe.rear, !H), U(xe.out, ie && (v.lid > 0.02 || H)), U(xe.in, !ie && v.lid > 0.02);
     } else {
-      R.style.transform = `rotateX(${v.pitch.toFixed(2)}deg) rotateY(${v.yaw.toFixed(2)}deg)`;
+      F.style.transform = `rotateX(${v.pitch.toFixed(2)}deg) rotateY(${v.yaw.toFixed(2)}deg)`;
       const be = su(v.yaw);
-      O(xe.front, be), O(xe.back, !be), xe.rec && (xe.rec.style.transform = `translateX(${(v.rec * 100).toFixed(2)}%) translateZ(0)`), xe.wrap && (xe.wrap.style.transform = `translateX(${(-40 * Math.max(0, v.rec - 0.3)).toFixed(2)}%)`);
+      U(xe.front, be), U(xe.back, !be), xe.rec && (xe.rec.style.transform = `translateX(${(v.rec * 100).toFixed(2)}%) translateZ(0)`), xe.wrap && (xe.wrap.style.transform = `translateX(${(-40 * Math.max(0, v.rec - 0.3)).toFixed(2)}%)`);
     }
   }
-  const O = (v, R) => {
+  const U = (v, F) => {
     if (!v) return;
-    const se = R ? "" : "hidden";
+    const se = F ? "" : "hidden";
     v.style.visibility !== se && (v.style.visibility = se);
   };
   function D(v) {
     w = 0;
-    const R = k ? Math.min(0.05, (v - k) / 1e3) : 1 / 60;
+    const F = k ? Math.min(0.05, (v - k) / 1e3) : 1 / 60;
     k = v;
-    const se = QB() ? 1 : 1 - Math.exp(-R * 9);
+    const se = QB() ? 1 : 1 - Math.exp(-F * 9);
     let xe = !1;
     for (const be of Object.keys(l)) {
       const H = g[be] - l[be];
@@ -17336,26 +17343,26 @@ function V2(e) {
     l = { ...g }, L();
   };
   function N(v) {
-    const R = /* @__PURE__ */ new Map();
+    const F = /* @__PURE__ */ new Map();
     let se = null, xe = !1, be = 0;
     const H = () => {
-      const [V, oe] = [...R.values()];
+      const [V, oe] = [...F.values()];
       return V && oe ? Math.hypot(V.x - oe.x, V.y - oe.y) : 0;
     }, ie = () => {
-      const [V] = [...R.values()];
+      const [V] = [...F.values()];
       se = { x: V.x, y: V.y, yaw: g.yaw, pitch: g.pitch, panX: g.panX, panY: g.panY, dist: H(), zoom: g.zoom };
     };
     v.addEventListener("pointerdown", (V) => {
-      R.set(V.pointerId, { x: V.clientX, y: V.clientY }), R.size === 1 && (xe = !1), ie();
+      F.set(V.pointerId, { x: V.clientX, y: V.clientY }), F.size === 1 && (xe = !1), ie();
     }), v.addEventListener("pointermove", (V) => {
-      if (!R.has(V.pointerId) || !se) return;
-      if (R.set(V.pointerId, { x: V.clientX, y: V.clientY }), R.size >= 2) {
-        const rt = H();
-        se.dist > 0 && (g.zoom = Tf(se.zoom * (rt / se.dist), 1, 3), g.zoom === 1 && (g.panX = 0, g.panY = 0), xe = !0, E());
+      if (!F.has(V.pointerId) || !se) return;
+      if (F.set(V.pointerId, { x: V.clientX, y: V.clientY }), F.size >= 2) {
+        const nt = H();
+        se.dist > 0 && (g.zoom = Tf(se.zoom * (nt / se.dist), 1, 3), g.zoom === 1 && (g.panX = 0, g.panY = 0), xe = !0, E());
         return;
       }
-      const oe = V.clientX - se.x, fe = V.clientY - se.y;
-      if (!(!xe && Math.hypot(oe, fe) < 6)) {
+      const oe = V.clientX - se.x, he = V.clientY - se.y;
+      if (!(!xe && Math.hypot(oe, he) < 6)) {
         if (!xe) {
           xe = !0;
           try {
@@ -17363,11 +17370,11 @@ function V2(e) {
           } catch {
           }
         }
-        g.zoom > 1.02 ? (g.panX = se.panX + oe, g.panY = se.panY + fe) : (g.yaw = se.yaw + oe * 0.6, V.pointerType === "mouse" && (g.pitch = Tf(se.pitch - fe * 0.3, -35, 35))), E();
+        g.zoom > 1.02 ? (g.panX = se.panX + oe, g.panY = se.panY + he) : (g.yaw = se.yaw + oe * 0.6, V.pointerType === "mouse" && (g.pitch = Tf(se.pitch - he * 0.3, -35, 35))), E();
       }
     });
     const ue = (V) => {
-      if (R.delete(V.pointerId), R.size) {
+      if (F.delete(V.pointerId), F.size) {
         ie();
         return;
       }
@@ -17394,26 +17401,26 @@ function V2(e) {
   function re() {
     const v = b();
     if (!v) return;
-    const R = !su(g.yaw);
-    R && o !== "back" ? (o = "back", Te(v)) : !R && o === "back" && (o = "front", Te(v));
+    const F = !su(g.yaw);
+    F && o !== "back" ? (o = "back", Ne(v)) : !F && o === "back" && (o = "front", Ne(v));
   }
-  const j = (v, R, se) => (R ? v.style.backgroundImage = `url("${R.replace(/"/g, "%22")}")` : v.style.backgroundColor = `hsl(${WB(se)} 45% 32%)`, v), M = (v, R) => j(Oe("span", R), e.art(v), v.id), b = () => s ? e.albums().find((v) => v.key === s) : void 0;
+  const R = (v, F, se) => (F ? v.style.backgroundImage = `url("${F.replace(/"/g, "%22")}")` : v.style.backgroundColor = `hsl(${WB(se)} 45% 32%)`, v), M = (v, F) => R(De("span", F), e.art(v), v.id), b = () => s ? e.albums().find((v) => v.key === s) : void 0;
   function _(v) {
-    const R = tr(`rk-sp${v.playing ? " is-on" : ""}${s === v.key ? " is-out" : ""}`, "", () => q(v.key), `${v.title}${v.by ? ", " + v.by : ""}${v.playing ? ", playing now" : ""}`), se = Oe("span", "rk-sp-band");
-    return se.append(Oe("span", "rk-sp-t", v.title), ...v.by ? [Oe("span", "rk-sp-b", v.by)] : []), R.append(M(v, "rk-sp-art"), se), R.setAttribute("aria-expanded", String(s === v.key)), R;
+    const F = nr(`rk-sp${v.playing ? " is-on" : ""}${s === v.key ? " is-out" : ""}`, "", () => q(v.key), `${v.title}${v.by ? ", " + v.by : ""}${v.playing ? ", playing now" : ""}`), se = De("span", "rk-sp-band");
+    return se.append(De("span", "rk-sp-t", v.title), ...v.by ? [De("span", "rk-sp-b", v.by)] : []), F.append(M(v, "rk-sp-art"), se), F.setAttribute("aria-expanded", String(s === v.key)), F;
   }
   function W(v) {
-    const R = tr(`rk-lp${v.playing ? " is-on" : ""}${s === v.key ? " is-out" : ""}`, "", () => q(v.key), `${v.title}${v.by ? ", " + v.by : ""}, vinyl${v.playing ? ", playing now" : ""}`);
-    return R.append(M(v, "rk-lp-art")), R.setAttribute("aria-expanded", String(s === v.key)), R;
+    const F = nr(`rk-lp${v.playing ? " is-on" : ""}${s === v.key ? " is-out" : ""}`, "", () => q(v.key), `${v.title}${v.by ? ", " + v.by : ""}, vinyl${v.playing ? ", playing now" : ""}`);
+    return F.append(M(v, "rk-lp-art")), F.setAttribute("aria-expanded", String(s === v.key)), F;
   }
   function z(v) {
-    const R = tr(
+    const F = nr(
       `rk-fc rk-fc--${v.format}${v.playing ? " is-on" : ""}${s === v.key ? " is-out" : ""}`,
       "",
       () => q(v.key),
       [v.title, v.by, v.format === "vinyl" ? "vinyl" : "CD", v.tag, v.badge].filter(Boolean).join(", ")
     ), se = M(v, "rk-fc-art");
-    return v.badge && se.append(Oe("span", "rk-fc-badge", v.badge)), R.append(se, Oe("b", "rk-fc-t", v.title), ...v.by ? [Oe("span", "rk-fc-b", v.by)] : [], ...v.tag ? [Oe("span", "rk-fc-tag", v.tag)] : [], ...v.mark ? [Oe("span", "rk-fc-mark", v.mark)] : []), R.setAttribute("aria-haspopup", "dialog"), R;
+    return v.badge && se.append(De("span", "rk-fc-badge", v.badge)), F.append(se, De("b", "rk-fc-t", v.title), ...v.by ? [De("span", "rk-fc-b", v.by)] : [], ...v.tag ? [De("span", "rk-fc-tag", v.tag)] : [], ...v.mark ? [De("span", "rk-fc-mark", v.mark)] : []), F.setAttribute("aria-haspopup", "dialog"), F;
   }
   function q(v) {
     if (v === null || s === v) {
@@ -17421,97 +17428,97 @@ function V2(e) {
       return;
     }
     s = v, o = "front", a = !1, d = !0, l = f(), g = f(), ke(!0), requestAnimationFrame(t ? () => {
-      var R;
-      return (R = n.querySelector(".rk-out .rk-close")) == null ? void 0 : R.focus({ preventScroll: !0 });
+      var F;
+      return (F = n.querySelector(".rk-out .rk-close")) == null ? void 0 : F.focus({ preventScroll: !0 });
     } : () => {
-      var R;
-      return (R = n.querySelector(".rk-out")) == null ? void 0 : R.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      var F;
+      return (F = n.querySelector(".rk-out")) == null ? void 0 : F.scrollIntoView({ block: "nearest", behavior: "smooth" });
     });
   }
-  function J(v, R) {
-    const se = Oe("div", `rk-rear ${R}`);
-    se.append(Oe("b", "rk-rear-t", v.title), Oe("span", "rk-rear-b", [v.by, `${v.songs.length} ${v.songs.length === 1 ? "song" : "songs"}`, v.copy].filter(Boolean).join(" · ")));
-    const xe = Oe("ol", "rk-songs"), be = JB(v.songs.length);
+  function J(v, F) {
+    const se = De("div", `rk-rear ${F}`);
+    se.append(De("b", "rk-rear-t", v.title), De("span", "rk-rear-b", [v.by, `${v.songs.length} ${v.songs.length === 1 ? "song" : "songs"}`, v.copy].filter(Boolean).join(" · ")));
+    const xe = De("ol", "rk-songs"), be = JB(v.songs.length);
     xe.style.setProperty("--cols", String(be)), xe.style.setProperty("--rows", String(Math.ceil(v.songs.length / be))), v.songs.forEach((ue, V) => {
-      const oe = Oe("li"), fe = tr("rk-song", "", () => e.play(v, ue.id), `Play ${ue.title}`);
-      fe.dataset.song = String(ue.id), fe.append(Oe("span", "rk-n", ou(V + 1)), Oe("span", "rk-st", ue.title)), oe.append(fe), xe.append(oe);
+      const oe = De("li"), he = nr("rk-song", "", () => e.play(v, ue.id), `Play ${ue.title}`);
+      he.dataset.song = String(ue.id), he.append(De("span", "rk-n", ou(V + 1)), De("span", "rk-st", ue.title)), oe.append(he), xe.append(oe);
     });
-    const H = Oe("div", "rk-rear-f"), ie = Oe("span", "rk-bars");
+    const H = De("div", "rk-rear-f"), ie = De("span", "rk-bars");
     ie.setAttribute("aria-hidden", "true");
     for (const ue of ZB(v.id)) {
-      const V = Oe("i");
+      const V = De("i");
       V.style.width = `${ue}px`, ie.append(V);
     }
-    return H.append(Oe("span", "rk-mark", v.format === "vinyl" ? "XTRATA MUSIC · PERMANENT RECORDS" : "XTRATA MUSIC · PERMANENT RECORDS & CDS"), ie), se.append(xe, H), se;
+    return H.append(De("span", "rk-mark", v.format === "vinyl" ? "XTRATA MUSIC · PERMANENT RECORDS" : "XTRATA MUSIC · PERMANENT RECORDS & CDS"), ie), se.append(xe, H), se;
   }
   function ye(v) {
-    const R = tr("rk-cdisc", "", () => e.play(v), `Play ${v.title}`), se = j(Oe("span", "rk-cdisc-face"), e.art(v), v.id);
-    return se.append(Oe("b", "rk-cdisc-t", v.title), Oe("span", "rk-cdisc-b", v.by), Oe("span", "rk-cdisc-m", "XTRATA MUSIC · COMPACT DISC"), Oe("span", "rk-hub")), R.append(se), R;
+    const F = nr("rk-cdisc", "", () => e.play(v), `Play ${v.title}`), se = R(De("span", "rk-cdisc-face"), e.art(v), v.id);
+    return se.append(De("b", "rk-cdisc-t", v.title), De("span", "rk-cdisc-b", v.by), De("span", "rk-cdisc-m", "XTRATA MUSIC · COMPACT DISC"), De("span", "rk-hub")), F.append(se), F;
   }
   function Pe(v) {
-    const R = Oe("div", "rk-book"), se = Oe("div", "rk-book-h");
-    se.append(Oe("b", "", v.title), Oe("span", "", v.by));
-    const xe = Oe("div", "rk-tiles");
+    const F = De("div", "rk-book"), se = De("div", "rk-book-h");
+    se.append(De("b", "", v.title), De("span", "", v.by));
+    const xe = De("div", "rk-tiles");
     return xe.style.setProperty("--cols", String(lw(v.songs.length))), xe.style.setProperty("--rows", String(Math.ceil(v.songs.length / lw(v.songs.length)))), v.songs.forEach((be, H) => {
-      const ie = tr("rk-tile", "", () => e.play(v, be.id), `Play ${be.title}`);
+      const ie = nr("rk-tile", "", () => e.play(v, be.id), `Play ${be.title}`);
       ie.dataset.song = String(be.id);
-      const ue = Oe("span", "rk-tile-art"), V = e.songArt(be.id);
-      V ? j(ue, V, v.id) : (j(ue, e.art(v), v.id), ue.append(Oe("span", "rk-tile-no", ou(H + 1)))), ue.append(Oe("span", "rk-tile-now", "▶ PLAYING")), ie.append(ue, Oe("span", "rk-tile-t", `${ou(H + 1)} · ${be.title}`)), xe.append(ie);
-    }), R.append(se, xe), R;
+      const ue = De("span", "rk-tile-art"), V = e.songArt(be.id);
+      V ? R(ue, V, v.id) : (R(ue, e.art(v), v.id), ue.append(De("span", "rk-tile-no", ou(H + 1)))), ue.append(De("span", "rk-tile-now", "▶ PLAYING")), ie.append(ue, De("span", "rk-tile-t", `${ou(H + 1)} · ${be.title}`)), xe.append(ie);
+    }), F.append(se, xe), F;
   }
   function Ue(v) {
-    const R = Oe("div", "rk-stage rk-cdstage"), se = Oe("div", "rk-zoom"), xe = Oe("div", "rk-case"), be = Oe("div", "rk-face rk-tray");
+    const F = De("div", "rk-stage rk-cdstage"), se = De("div", "rk-zoom"), xe = De("div", "rk-case"), be = De("div", "rk-face rk-tray");
     be.append(ye(v));
-    const H = J(v, "rk-face rk-cd-rear"), ie = Oe("div", "rk-lid"), ue = Oe("div", "rk-face rk-lid-out");
-    ue.append(M(v, "rk-front-art"), Oe("span", "rk-hinge")), v.copy && ue.append(Oe("span", "rk-sticker", `${v.copy} · CD`)), ue.addEventListener("click", () => $e(v, "open"));
-    const V = Oe("div", "rk-face rk-lid-in");
-    return V.append(Pe(v)), ie.append(ue, V), xe.append(be, H, ie), se.append(xe), R.append(se), N(R), S = { stage: R, zoom: se, body: xe, faces: { tray: be, rear: H, lid: ie, out: ue, in: V }, cd: !0 }, R;
+    const H = J(v, "rk-face rk-cd-rear"), ie = De("div", "rk-lid"), ue = De("div", "rk-face rk-lid-out");
+    ue.append(M(v, "rk-front-art"), De("span", "rk-hinge")), v.copy && ue.append(De("span", "rk-sticker", `${v.copy} · CD`)), ue.addEventListener("click", () => Ie(v, "open"));
+    const V = De("div", "rk-face rk-lid-in");
+    return V.append(Pe(v)), ie.append(ue, V), xe.append(be, H, ie), se.append(xe), F.append(se), N(F), S = { stage: F, zoom: se, body: xe, faces: { tray: be, rear: H, lid: ie, out: ue, in: V }, cd: !0 }, F;
   }
   function $(v) {
-    const R = Oe("div", "rk-stage rk-lpstage"), se = Oe("div", "rk-zoom"), xe = Oe("div", "rk-lpwrap"), be = Oe("div", "rk-jacket"), H = tr("rk-rec", "", () => e.play(v), `Play ${v.title}`), ie = Oe("span", "rk-rec-spin");
-    ie.append(j(Oe("span", "rk-rec-label"), e.art(v), v.id), Oe("span", "rk-rec-hole")), H.append(ie);
-    const ue = Oe("div", "rk-face rk-jk-front");
-    ue.append(M(v, "rk-front-art")), v.copy && ue.append(Oe("span", "rk-sticker", `${v.copy} · Vinyl`)), ue.addEventListener("click", () => $e(v, o === "out" ? "front" : "out"));
+    const F = De("div", "rk-stage rk-lpstage"), se = De("div", "rk-zoom"), xe = De("div", "rk-lpwrap"), be = De("div", "rk-jacket"), H = nr("rk-rec", "", () => e.play(v), `Play ${v.title}`), ie = De("span", "rk-rec-spin");
+    ie.append(R(De("span", "rk-rec-label"), e.art(v), v.id), De("span", "rk-rec-hole")), H.append(ie);
+    const ue = De("div", "rk-face rk-jk-front");
+    ue.append(M(v, "rk-front-art")), v.copy && ue.append(De("span", "rk-sticker", `${v.copy} · Vinyl`)), ue.addEventListener("click", () => Ie(v, o === "out" ? "front" : "out"));
     const V = J(v, "rk-face rk-jk-back");
-    return be.append(H, ue, V), xe.append(be), se.append(xe), R.append(se), N(R), S = { stage: R, zoom: se, body: be, faces: { front: ue, back: V, rec: H, wrap: xe }, cd: !1 }, R;
+    return be.append(H, ue, V), xe.append(be), se.append(xe), F.append(se), N(F), S = { stage: F, zoom: se, body: be, faces: { front: ue, back: V, rec: H, wrap: xe }, cd: !1 }, F;
   }
   function P(v) {
-    const R = Oe("div", "rk-acts"), se = v.format === "cd", xe = [tr("rk-play", v.playing ? "▶ Playing · go to it" : "▶ Play album", () => e.play(v))];
-    v.playing && xe.push(tr("rk-btn", "Back to the radio", () => e.stop(v)));
-    const be = tr("rk-btn", o === "back" ? "Front" : "Turn over", () => $e(v, o === "back" ? "front" : "back"));
-    if (se ? xe.push(tr("rk-btn", o === "open" ? "Close case" : "Open case", () => $e(v, o === "open" ? "front" : "open")), be) : xe.push(tr("rk-btn", o === "out" ? "Record back in" : "Take record out", () => $e(v, o === "out" ? "front" : "out")), be), !t) {
-      const V = tr("rk-btn", "Put away", () => {
+    const F = De("div", "rk-acts"), se = v.format === "cd", xe = [nr("rk-play", v.playing ? "▶ Playing · go to it" : "▶ Play album", () => e.play(v))];
+    v.playing && xe.push(nr("rk-btn", "Back to the radio", () => e.stop(v)));
+    const be = nr("rk-btn", o === "back" ? "Front" : "Turn over", () => Ie(v, o === "back" ? "front" : "back"));
+    if (se ? xe.push(nr("rk-btn", o === "open" ? "Close case" : "Open case", () => Ie(v, o === "open" ? "front" : "open")), be) : xe.push(nr("rk-btn", o === "out" ? "Record back in" : "Take record out", () => Ie(v, o === "out" ? "front" : "out")), be), !t) {
+      const V = nr("rk-btn", "Put away", () => {
         s = null, e.archive(v, !0), ke(!0);
       });
       V.disabled = e.busy(), xe.push(V);
     }
-    R.append(...xe);
+    F.append(...xe);
     const H = [];
     if (se && o === "open") {
-      const V = Oe("div", "rk-parts");
+      const V = De("div", "rk-parts");
       V.setAttribute("role", "group"), V.setAttribute("aria-label", "What to look at");
       const oe = [["book", "Booklet"], ["disc", "Disc"], ...uw() ? [["both", "Both"]] : []];
-      for (const [fe, rt] of oe) {
-        const at = tr("rk-part", rt, () => {
-          i = fe, ce(), Te(v);
+      for (const [he, nt] of oe) {
+        const it = nr("rk-part", nt, () => {
+          i = he, ce(), Ne(v);
         });
-        at.setAttribute("aria-pressed", String(i === fe)), V.append(at);
+        it.setAttribute("aria-pressed", String(i === he)), V.append(it);
       }
       H.push(V);
     }
-    H.push(R, Oe("p", "rk-tip", "Drag to turn it · pinch or double-tap to zoom"));
+    H.push(F, De("p", "rk-tip", "Drag to turn it · pinch or double-tap to zoom"));
     const ie = se ? o === "open" : o === "out", ue = v.songs.filter((V) => {
       var oe;
       return (oe = v.songNotes) == null ? void 0 : oe[V.id];
     });
     if (ie && (v.liner || ue.length)) {
-      const V = Oe("div", "rk-words");
-      if (V.append(Oe("h4", "rk-words-h", se ? "In the booklet" : "On the inner sleeve")), v.liner) for (const oe of v.liner.split(/\n{2,}/)) V.append(Oe("p", "rk-liner", oe));
+      const V = De("div", "rk-words");
+      if (V.append(De("h4", "rk-words-h", se ? "In the booklet" : "On the inner sleeve")), v.liner) for (const oe of v.liner.split(/\n{2,}/)) V.append(De("p", "rk-liner", oe));
       if (ue.length) {
-        const oe = Oe("ol", "rk-snotes");
-        for (const fe of ue) {
-          const rt = Oe("li");
-          rt.dataset.song = String(fe.id), rt.append(Oe("b", "", `${ou(v.songs.indexOf(fe) + 1)} · ${fe.title}`), Oe("p", "", v.songNotes[fe.id])), oe.append(rt);
+        const oe = De("ol", "rk-snotes");
+        for (const he of ue) {
+          const nt = De("li");
+          nt.dataset.song = String(he.id), nt.append(De("b", "", `${ou(v.songs.indexOf(he) + 1)} · ${he.title}`), De("p", "", v.songNotes[he.id])), oe.append(nt);
         }
         V.append(oe);
       }
@@ -17523,93 +17530,93 @@ function V2(e) {
     const v = b();
     g.pitch = 0, g.zoom = 1, g.panX = 0, g.panY = 0, g.yaw = e_(g.yaw, o === "back"), g.lid = o === "open" ? 1 : 0, g.rec = o === "out" ? 0.78 : 0.3, g.shift = o === "open" && (v == null ? void 0 : v.format) === "cd" ? i === "book" ? 1 : i === "both" ? 0.5 : 0 : 0, A();
   }
-  function $e(v, R) {
-    R === "open" && o !== "open" && (i = uw() ? "both" : "book"), o = R, ce(), Te(v);
+  function Ie(v, F) {
+    F === "open" && o !== "open" && (i = uw() ? "both" : "book"), o = F, ce(), Ne(v);
   }
-  function Te(v, R) {
+  function Ne(v, F) {
     const se = n.querySelector(".rk-out");
     if (!se) return;
     se.dataset.view = o, se.dataset.part = i, se.querySelectorAll(".rk-parts, .rk-acts, .rk-tip, .rk-words").forEach((be) => be.remove());
     const xe = se.querySelector(".rk-detail") ?? se.querySelector(".rk-close");
     for (const be of P(v)) se.insertBefore(be, xe);
-    Vt();
+    Xt();
   }
-  function Qe(v) {
+  function et(v) {
     var xe;
-    const R = Oe("div", `rk-out rk-${v.format}${d ? " is-enter" : ""}${t ? " rk-sheet" : ""}`);
-    d = !1, R.dataset.view = o, R.dataset.part = i, t && (R.setAttribute("role", "dialog"), R.setAttribute("aria-modal", "true"), R.setAttribute("aria-label", v.title));
+    const F = De("div", `rk-out rk-${v.format}${d ? " is-enter" : ""}${t ? " rk-sheet" : ""}`);
+    d = !1, F.dataset.view = o, F.dataset.part = i, t && (F.setAttribute("role", "dialog"), F.setAttribute("aria-modal", "true"), F.setAttribute("aria-label", v.title));
     const se = (xe = e.detail) == null ? void 0 : xe.call(e, v);
-    return se && se.classList.add("rk-detail"), R.append(
+    return se && se.classList.add("rk-detail"), F.append(
       v.format === "cd" ? Ue(v) : $(v),
       ...P(v),
       ...se ? [se] : [],
-      tr("rk-close", "✕", () => {
+      nr("rk-close", "✕", () => {
         s = null, ke(!0);
       }, t ? "Back to the shelves" : "Put it back on the rack")
-    ), t && R.addEventListener("keydown", (be) => {
+    ), t && F.addEventListener("keydown", (be) => {
       be.key === "Escape" && (s = null, ke(!0));
-    }), R;
+    }), F;
   }
-  function Vt() {
-    const v = e.now(), R = b(), se = !!(R != null && R.playing) && v.playing;
-    n.querySelectorAll("[data-song]").forEach((xe) => xe.classList.toggle("is-now", !!(R != null && R.playing) && Number(xe.dataset.song) === v.id)), n.querySelectorAll(".rk-cdisc, .rk-rec").forEach((xe) => xe.classList.toggle("is-spin", se));
+  function Xt() {
+    const v = e.now(), F = b(), se = !!(F != null && F.playing) && v.playing;
+    n.querySelectorAll("[data-song]").forEach((xe) => xe.classList.toggle("is-now", !!(F != null && F.playing) && Number(xe.dataset.song) === v.id)), n.querySelectorAll(".rk-cdisc, .rk-rec").forEach((xe) => xe.classList.toggle("is-spin", se));
   }
-  function nt(v) {
-    const R = Oe("div", "rk-arc");
+  function tt(v) {
+    const F = De("div", "rk-arc");
     if (!v.length)
-      return R.append(Oe("p", "rk-mute", "Nothing put away.")), R;
+      return F.append(De("p", "rk-mute", "Nothing put away.")), F;
     for (const se of v) {
-      const xe = Oe("div", "rk-arc-row"), be = Oe("span", "rk-arc-t");
-      be.append(Oe("b", "", se.title), Oe("small", "", [se.by, se.format === "vinyl" ? "Vinyl" : "", se.copy].filter(Boolean).join(" · "))), xe.append(M(se, "rk-arc-art"), be, tr("rk-btn", "Back on the rack", () => e.archive(se, !1))), se.removable && xe.append(tr("rk-btn rk-rm", "Remove", () => e.remove(se), `Remove ${se.title} from your player`));
+      const xe = De("div", "rk-arc-row"), be = De("span", "rk-arc-t");
+      be.append(De("b", "", se.title), De("small", "", [se.by, se.format === "vinyl" ? "Vinyl" : "", se.copy].filter(Boolean).join(" · "))), xe.append(M(se, "rk-arc-art"), be, nr("rk-btn", "Back on the rack", () => e.archive(se, !1))), se.removable && xe.append(nr("rk-btn rk-rm", "Remove", () => e.remove(se), `Remove ${se.title} from your player`));
       for (const H of xe.querySelectorAll("button")) H.disabled = e.busy();
-      R.append(xe);
+      F.append(xe);
     }
-    return R.append(Oe("p", "rk-mute", "Put away is not gone: an album stays yours, out of sight, until you bring it back. Remove takes an album you added off your player; its link adds it again.")), R;
+    return F.append(De("p", "rk-mute", "Put away is not gone: an album stays yours, out of sight, until you bring it back. Remove takes an album you added off your player; its link adds it again.")), F;
   }
   function ke(v = !1) {
-    var _e, Fe, et, tt, qt;
-    const R = e.albums(), se = s ? R.find((Ge) => Ge.key === s) : void 0, xe = JSON.stringify([R.map((Ge) => [Ge.key, Ge.archived, Ge.playing, Ge.copy, Ge.format, Ge.tag, Ge.badge, Ge.mark, !!Ge.liner, Ge.songNotes ? Object.keys(Ge.songNotes).length : 0, !!e.art(Ge)]), s, se == null ? void 0 : se.songs.map((Ge) => !!e.songArt(Ge.id)), a, e.note(), e.busy(), R.length ? "" : ((_e = e.empty) == null ? void 0 : _e.call(e)) ?? ""]), be = ((Fe = e.stamp) == null ? void 0 : Fe.call(e)) ?? "";
+    var ht, Ee, Ye, He, Tt;
+    const F = e.albums(), se = s ? F.find((We) => We.key === s) : void 0, xe = JSON.stringify([F.map((We) => [We.key, We.archived, We.playing, We.copy, We.format, We.tag, We.badge, We.mark, !!We.liner, We.songNotes ? Object.keys(We.songNotes).length : 0, !!e.art(We)]), s, se == null ? void 0 : se.songs.map((We) => !!e.songArt(We.id)), a, e.note(), e.busy(), F.length ? "" : ((ht = e.empty) == null ? void 0 : ht.call(e)) ?? ""]), be = ((Ee = e.stamp) == null ? void 0 : Ee.call(e)) ?? "";
     if (!v && xe === u) {
       if (be !== r && se) {
         r = be;
-        const Ge = n.querySelector(".rk-out .rk-detail"), B = (et = e.detail) == null ? void 0 : et.call(e, se);
-        B && B.classList.add("rk-detail"), Ge && B ? Ge.replaceWith(B) : Ge ? Ge.remove() : B && ((tt = n.querySelector(".rk-out .rk-close")) == null || tt.before(B));
+        const We = n.querySelector(".rk-out .rk-detail"), B = (Ye = e.detail) == null ? void 0 : Ye.call(e, se);
+        B && B.classList.add("rk-detail"), We && B ? We.replaceWith(B) : We ? We.remove() : B && ((He = n.querySelector(".rk-out .rk-close")) == null || He.before(B));
       }
-      Vt();
+      Xt();
       return;
     }
     u = xe, r = be;
-    const H = R.filter((Ge) => !Ge.archived), ie = R.filter((Ge) => Ge.archived);
-    s && !H.some((Ge) => Ge.key === s) && (s = null), w && (cancelAnimationFrame(w), w = 0), S = null;
-    const ue = [], V = Oe("div", "rk-head"), oe = e.heading === void 0 ? "Your albums" : e.heading;
-    if (oe && V.append(Oe("h3", "rk-h", oe)), !t && (ie.length || a)) {
-      const Ge = tr("rk-arc-btn", `Archived (${ie.length})`, () => {
+    const H = F.filter((We) => !We.archived), ie = F.filter((We) => We.archived);
+    s && !H.some((We) => We.key === s) && (s = null), w && (cancelAnimationFrame(w), w = 0), S = null;
+    const ue = [], V = De("div", "rk-head"), oe = e.heading === void 0 ? "Your albums" : e.heading;
+    if (oe && V.append(De("h3", "rk-h", oe)), !t && (ie.length || a)) {
+      const We = nr("rk-arc-btn", `Archived (${ie.length})`, () => {
         a = !a, s = null, ke(!0);
       });
-      Ge.setAttribute("aria-expanded", String(a)), V.append(Ge);
+      We.setAttribute("aria-expanded", String(a)), V.append(We);
     }
     V.childElementCount && ue.push(V);
-    const fe = e.note();
-    fe && ue.push(Oe("p", "rk-warn", fe)), a && ue.push(nt(ie));
-    const rt = H.filter((Ge) => Ge.format === "cd"), at = H.filter((Ge) => Ge.format === "vinyl");
-    H.length || ue.push(Oe("p", "rk-mute", ((qt = e.empty) == null ? void 0 : qt.call(e)) ?? (ie.length ? "Your rack is empty. The albums you put away are under Archived." : "No albums yet.")));
-    const Ae = (Ge, B, U, ae) => {
+    const he = e.note();
+    he && ue.push(De("p", "rk-warn", he)), a && ue.push(tt(ie));
+    const nt = H.filter((We) => We.format === "cd"), it = H.filter((We) => We.format === "vinyl");
+    H.length || ue.push(De("p", "rk-mute", ((Tt = e.empty) == null ? void 0 : Tt.call(e)) ?? (ie.length ? "Your rack is empty. The albums you put away are under Archived." : "No albums yet.")));
+    const Ae = (We, B, O, ae) => {
       if (!B.length) return;
-      const de = Oe("div", `rk-shelf ${ae}`);
-      de.setAttribute("role", "list"), de.setAttribute("aria-label", Ge);
-      for (const ct of B) {
-        const Be = U(ct);
-        Be.setAttribute("role", "listitem"), de.append(Be);
+      const de = De("div", `rk-shelf ${ae}`);
+      de.setAttribute("role", "list"), de.setAttribute("aria-label", We);
+      for (const at of B) {
+        const _e = O(at);
+        _e.setAttribute("role", "listitem"), de.append(_e);
       }
-      ue.push(Oe("p", "rk-lab", `${Ge} · ${B.length.toLocaleString()}`), de);
-      const Ie = B.find((ct) => ct.key === s);
-      Ie && ue.push(Qe(Ie));
+      ue.push(De("p", "rk-lab", `${We} · ${B.length.toLocaleString()}`), de);
+      const Ce = B.find((at) => at.key === s);
+      Ce && ue.push(et(Ce));
     };
-    t ? (Ae("CDs", rt, z, "rk-faces"), Ae("Vinyl", at, z, "rk-faces rk-faces--lp")) : (Ae("CDs", rt, _, "rk-cds"), Ae("Vinyl", at, W, "rk-crate")), t && document.documentElement.classList.toggle("rk-sheet-open", !!s);
-    const De = [...n.querySelectorAll(".rk-shelf")].map((Ge) => Ge.scrollLeft);
-    n.replaceChildren(...ue), [...n.querySelectorAll(".rk-shelf")].forEach((Ge, B) => {
-      De[B] && (Ge.scrollLeft = De[B]);
-    }), S && (L(), JSON.stringify(l) !== JSON.stringify(g) && A()), Vt();
+    t ? (Ae("CDs", nt, z, "rk-faces"), Ae("Vinyl", it, z, "rk-faces rk-faces--lp")) : (Ae("CDs", nt, _, "rk-cds"), Ae("Vinyl", it, W, "rk-crate")), t && document.documentElement.classList.toggle("rk-sheet-open", !!s);
+    const Fe = [...n.querySelectorAll(".rk-shelf")].map((We) => We.scrollLeft);
+    n.replaceChildren(...ue), [...n.querySelectorAll(".rk-shelf")].forEach((We, B) => {
+      Fe[B] && (We.scrollLeft = Fe[B]);
+    }), S && (L(), JSON.stringify(l) !== JSON.stringify(g) && A()), Xt();
   }
   function ne() {
     return !t && !e.albums().length ? null : (ke(), n);
@@ -17662,14 +17669,14 @@ function a_(e) {
     return [$.title, $.subtitle, e.who($.artist), ((P = $.edition.content.notes) == null ? void 0 : P.genre) ?? "", $.edition.name].join(" ").toLowerCase();
   }, g = () => {
     const $ = t.items ?? [], P = s.trim().toLowerCase();
-    return i_($.filter((ce) => ce.edition.content.format === r && (!i || !!ce.edition.human) && (!P || P.split(/\s+/).every(($e) => l(ce).includes($e)))), o);
+    return i_($.filter((ce) => ce.edition.content.format === r && (!i || !!ce.edition.human) && (!P || P.split(/\s+/).every((Ie) => l(ce).includes(Ie)))), o);
   }, w = ($) => {
     if (e.owned($.id) !== void 0) return "In your rack";
     if ($.edition.soldOut) return "Sold out";
     if ($.edition.terms.status === "paused") return "Not on sale";
     if ($.edition.remaining <= 5) return $.edition.remaining === 0 ? "Being bought" : `${$.edition.remaining} left`;
   }, k = ($) => {
-    var $e, Te;
+    var Ie, Ne;
     const P = e.owned($.id), ce = $.edition.content.size;
     return {
       key: "e:" + $.id,
@@ -17677,7 +17684,7 @@ function a_(e) {
       title: $.title,
       by: $.subtitle || e.who($.artist),
       format: $.edition.content.format,
-      songs: Ur($).map((Qe) => ({ id: Qe.id, title: Qe.title || `#${Qe.id}` })),
+      songs: Ur($).map((et) => ({ id: et.id, title: et.title || `#${et.id}` })),
       ...typeof P == "number" ? { copy: `No. ${P} of ${ce.toLocaleString()}` } : {},
       removable: !1,
       archived: !1,
@@ -17685,45 +17692,45 @@ function a_(e) {
       tag: gw($) + (yw($) > 0n ? " · plays incl." : ""),
       ...w($) ? { badge: w($) } : {},
       ...$.edition.human ? { mark: "Human made" } : {},
-      ...($e = $.edition.content.notes) != null && $e.liner ? { liner: $.edition.content.notes.liner } : {},
-      ...(Te = $.edition.content.songNotes) != null && Te.length ? { songNotes: Object.fromEntries($.edition.content.songNotes.map((Qe) => [Qe.id, Qe.note])) } : {}
+      ...(Ie = $.edition.content.notes) != null && Ie.liner ? { liner: $.edition.content.notes.liner } : {},
+      ...(Ne = $.edition.content.songNotes) != null && Ne.length ? { songNotes: Object.fromEntries($.edition.content.songNotes.map((et) => [et.id, et.note])) } : {}
     };
   }, S = () => (u.clear(), g().map(($) => (u.set("e:" + $.id, $), k($))));
   function L($) {
-    var ne, he;
+    var ne, fe;
     const P = u.get($.key);
     if (!P) return null;
-    const ce = P.edition, $e = ce.content.size, Te = Kt("div", "", "shp-deal");
-    if (Te.append(Kt("p", [ce.name, ce.content.format === "vinyl" ? "Vinyl" : "CD", n_[ce.content.kind ?? ""] ?? ""].filter(Boolean).join(" · "), "shp-ed")), Te.append(Kt("h3", P.title, "shp-t")), Te.append(Kt("p", `Released by ${P.subtitle ? `${P.subtitle} · ` : ""}${e.who(P.artist)}`, "shp-by")), ce.human) {
+    const ce = P.edition, Ie = ce.content.size, Ne = Kt("div", "", "shp-deal");
+    if (Ne.append(Kt("p", [ce.name, ce.content.format === "vinyl" ? "Vinyl" : "CD", n_[ce.content.kind ?? ""] ?? ""].filter(Boolean).join(" · "), "shp-ed")), Ne.append(Kt("h3", P.title, "shp-t")), Ne.append(Kt("p", `Released by ${P.subtitle ? `${P.subtitle} · ` : ""}${e.who(P.artist)}`, "shp-by")), ce.human) {
       const te = Kt("details", "", "shp-human"), v = ce.human.how === "declared" && ce.human.at ? ` · declared later, ${new Date(ce.human.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : "";
-      te.append(Kt("summary", `✋ Human made${v}`), Kt("p", `Declared and signed by the artist. ${ce.human.definition ?? ""} Xtrata does not check it: it is the artist’s own word, signed for good.`.trim())), Te.append(te);
+      te.append(Kt("summary", `✋ Human made${v}`), Kt("p", `Declared and signed by the artist. ${ce.human.definition ?? ""} Xtrata does not check it: it is the artist’s own word, signed for good.`.trim())), Ne.append(te);
     }
-    const Qe = Kt("p", "", "shp-price");
-    Qe.append(Kt("b", gw(P))), yw(P) > 0n && Qe.append(Kt("span", ` + about ${(ce.terms.playsApprox ?? 0).toLocaleString()} plays of it included`)), Te.append(Qe);
-    const Vt = ce.soldOut ? `Sold out · all ${$e.toLocaleString()} copies have gone` : `${ce.sold.toLocaleString()} of ${$e.toLocaleString()} sold · ${ce.remaining.toLocaleString()} left${ce.reserved ? ` (${ce.reserved.toLocaleString()} being paid for)` : ""}`;
-    Te.append(Kt("p", Vt, ce.soldOut ? "shp-count is-out" : "shp-count"));
-    const nt = e.owned(P.id);
-    if (ce.terms.status === "paused" && nt === void 0) Te.append(Kt("p", "Not on sale right now. The artist can put it back on sale.", "shp-warn"));
-    else if (nt !== void 0 || s_(P)) {
+    const et = Kt("p", "", "shp-price");
+    et.append(Kt("b", gw(P))), yw(P) > 0n && et.append(Kt("span", ` + about ${(ce.terms.playsApprox ?? 0).toLocaleString()} plays of it included`)), Ne.append(et);
+    const Xt = ce.soldOut ? `Sold out · all ${Ie.toLocaleString()} copies have gone` : `${ce.sold.toLocaleString()} of ${Ie.toLocaleString()} sold · ${ce.remaining.toLocaleString()} left${ce.reserved ? ` (${ce.reserved.toLocaleString()} being paid for)` : ""}`;
+    Ne.append(Kt("p", Xt, ce.soldOut ? "shp-count is-out" : "shp-count"));
+    const tt = e.owned(P.id);
+    if (ce.terms.status === "paused" && tt === void 0) Ne.append(Kt("p", "Not on sale right now. The artist can put it back on sale.", "shp-warn"));
+    else if (tt !== void 0 || s_(P)) {
       const te = Kt("div", "", "shp-buy");
-      te.append(...e.buyBox(P)), Te.append(te);
+      te.append(...e.buyBox(P)), Ne.append(te);
     }
     const ke = ce.content.notes ?? {};
     if ((ne = ce.shopNote) != null && ne.text) {
       const te = Kt("div", "", "shp-words shp-note");
-      te.append(Kt("h4", "From the artist"), ...ce.shopNote.text.split(/\n{2,}/).map((v) => Kt("p", v))), Te.append(te);
+      te.append(Kt("h4", "From the artist"), ...ce.shopNote.text.split(/\n{2,}/).map((v) => Kt("p", v))), Ne.append(te);
     }
-    if (ke.genre && Te.append(Kt("p", ke.genre, "shp-genre")), ke.description) {
+    if (ke.genre && Ne.append(Kt("p", ke.genre, "shp-genre")), ke.description) {
       const te = Kt("div", "", "shp-words");
-      te.append(Kt("h4", "About it"), ...ke.description.split(/\n{2,}/).map((v) => Kt("p", v))), Te.append(te);
+      te.append(Kt("h4", "About it"), ...ke.description.split(/\n{2,}/).map((v) => Kt("p", v))), Ne.append(te);
     }
     if (ke.credits) {
       const te = Kt("div", "", "shp-words");
-      te.append(Kt("h4", "Credits"), ...ke.credits.split(/\n+/).map((v) => Kt("p", v))), Te.append(te);
+      te.append(Kt("h4", "Credits"), ...ke.credits.split(/\n+/).map((v) => Kt("p", v))), Ne.append(te);
     }
-    return (ke.liner || (he = ce.content.songNotes) != null && he.length) && Te.append(Kt("p", ce.content.format === "vinyl" ? "Take the record out to read the words on its inner sleeve." : "Open the case to read the words in its booklet.", "shp-hint")), Te;
+    return (ke.liner || (fe = ce.content.songNotes) != null && fe.length) && Ne.append(Kt("p", ce.content.format === "vinyl" ? "Take the record out to read the words on its inner sleeve." : "Open the case to read the words in its booklet.", "shp-hint")), Ne;
   }
-  const O = V2({
+  const U = V2({
     layout: "shop",
     heading: null,
     albums: S,
@@ -17755,13 +17762,13 @@ function a_(e) {
   const X = ($) => {
     const P = Kt("button", "", "shp-fmt-b");
     return P.type = "button", P.setAttribute("role", "tab"), P.dataset.f = $, P.onclick = () => {
-      r !== $ && (r = $, e.store.set(fw, $), O.takeOut(null), ye(), e.changed());
+      r !== $ && (r = $, e.store.set(fw, $), U.takeOut(null), ye(), e.changed());
     }, P;
-  }, re = X("cd"), j = X("vinyl");
-  N.append(re, j);
+  }, re = X("cd"), R = X("vinyl");
+  N.append(re, R);
   const M = Kt("div", "", "shp-find"), b = Kt("input");
   b.type = "search", b.placeholder = "Search the shop", b.autocomplete = "off", b.spellcheck = !1, b.setAttribute("aria-label", "Search the shop"), b.oninput = () => {
-    s = b.value, O.takeOut(null), e.changed();
+    s = b.value, U.takeOut(null), e.changed();
   };
   const _ = Kt("select");
   _.setAttribute("aria-label", "Sort");
@@ -17775,36 +17782,36 @@ function a_(e) {
   };
   const W = Kt("label", "", "shp-hm"), z = Kt("input");
   z.type = "checkbox", z.checked = i, z.onchange = () => {
-    i = z.checked, e.store.set(hw, i ? "1" : null), O.takeOut(null), ye(), e.changed();
+    i = z.checked, e.store.set(hw, i ? "1" : null), U.takeOut(null), ye(), e.changed();
   }, W.append(z, document.createTextNode(" Human made only")), W.title = "Only editions whose artist declared and signed that the music is human made", M.append(b, _);
   const q = Kt("a", "Walk into the 3D record shop ↗", "shp-walk");
   q.href = e.walkUrl, q.target = "_blank", q.rel = "noopener", A.append(E, N, M, W);
   const J = Kt("div", "", "shp-body");
   D.append(A, J, q);
   function ye() {
-    const $ = t.items ?? [], P = (ce) => $.filter(($e) => $e.edition.content.format === ce && (!i || !!$e.edition.human)).length;
-    re.textContent = t.items ? `CDs · ${P("cd")}` : "CDs", j.textContent = t.items ? `Vinyl · ${P("vinyl")}` : "Vinyl";
-    for (const ce of [re, j]) ce.setAttribute("aria-selected", String(ce.dataset.f === r));
+    const $ = t.items ?? [], P = (ce) => $.filter((Ie) => Ie.edition.content.format === ce && (!i || !!Ie.edition.human)).length;
+    re.textContent = t.items ? `CDs · ${P("cd")}` : "CDs", R.textContent = t.items ? `Vinyl · ${P("vinyl")}` : "Vinyl";
+    for (const ce of [re, R]) ce.setAttribute("aria-selected", String(ce.dataset.f === r));
   }
   function Pe($) {
     if (!$) {
-      const ce = O.current();
-      return ce && (d = ce, O.takeOut(null)), D;
+      const ce = U.current();
+      return ce && (d = ce, U.takeOut(null)), D;
     }
     if (d) {
       const ce = d;
-      d = null, (u.has(ce) || g().some(($e) => "e:" + $e.id === ce)) && (O.render(), O.takeOut(ce));
+      d = null, (u.has(ce) || g().some((Ie) => "e:" + Ie.id === ce)) && (U.render(), U.takeOut(ce));
     }
     if (!n && Date.now() - t.at > (t.error ? 15e3 : t_) && f(), a && t.items) {
-      const ce = t.items.find(($e) => $e.id === a);
+      const ce = t.items.find((Ie) => Ie.id === a);
       if (a = null, ce) {
         r = ce.edition.content.format, s = "", b.value = "", ye();
-        const $e = O.render();
-        $e && J.firstChild !== $e && J.replaceChildren($e), O.takeOut("e:" + ce.id);
+        const Ie = U.render();
+        Ie && J.firstChild !== Ie && J.replaceChildren(Ie), U.takeOut("e:" + ce.id);
       }
     }
     ye();
-    const P = O.render();
+    const P = U.render();
     return P && J.firstChild !== P && J.replaceChildren(P), D;
   }
   return { render: Pe, wants: () => !!a };
@@ -17858,7 +17865,7 @@ function m_(e, t) {
     const ie = (ue = r == null ? void 0 : r.find((V) => V.id === H)) == null ? void 0 : ue.holder;
     return ie && ie !== n ? ie : null;
   };
-  let S = null, L = -1 / 0, O = !1, D, A = "closed", E = Hf(), N = null, X = "", re = "", j = "", M = null, b = !1, _ = !1, W = 0, z = "";
+  let S = null, L = -1 / 0, U = !1, D, A = "closed", E = Hf(), N = null, X = "", re = "", R = "", M = null, b = !1, _ = !1, W = 0, z = "";
   tl(() => {
     r != null && r.length && (W++, xe());
   });
@@ -17868,49 +17875,49 @@ function m_(e, t) {
     H !== D && (D = H, window.dispatchEvent(new CustomEvent("xtrata:radio-masters", { detail: { has: H } })));
   };
   async function ye(H) {
-    var Ae, De, _e;
-    if (O) return;
-    O = !0, _ || (_ = !0, t.json("/radio/release/config").then((Fe) => {
-      b = (Fe == null ? void 0 : Fe.playsIncluded) === !0, W++, t.changed();
+    var Ae, Fe, ht;
+    if (U) return;
+    U = !0, _ || (_ = !0, t.json("/radio/release/config").then((Ee) => {
+      b = (Ee == null ? void 0 : Ee.playsIncluded) === !0, W++, t.changed();
     }, () => {
       _ = !1;
     }));
     const ie = g(H);
     f = ie.join(",");
-    const [ue, V, oe, fe, rt] = await Promise.allSettled([
+    const [ue, V, oe, he, nt] = await Promise.allSettled([
       t.json(`/radio/release/songs?wallet=${encodeURIComponent(H)}`),
       t.json(`/radio/release/by?artist=${encodeURIComponent(H)}`),
       S ? Promise.resolve(null) : t.json("/radio/counts?range=all&chainLikes=0"),
       A !== "closed" ? Pe(H) : Promise.resolve(null),
-      Promise.allSettled(ie.map((Fe) => t.json(`/radio/release/songs?wallet=${encodeURIComponent(Fe)}`)))
+      Promise.allSettled(ie.map((Ee) => t.json(`/radio/release/songs?wallet=${encodeURIComponent(Ee)}`)))
     ]);
-    if (O = !1, H !== n) return;
+    if (U = !1, H !== n) return;
     L = t.now();
-    const at = (Fe, et) => Fe.songs.filter((tt) => Number.isSafeInteger(tt == null ? void 0 : tt.id) && typeof (tt == null ? void 0 : tt.title) == "string").map((tt) => ({ id: tt.id, title: tt.title, artist: typeof tt.artist == "string" ? tt.artist : "", holder: et }));
+    const it = (Ee, Ye) => Ee.songs.filter((He) => Number.isSafeInteger(He == null ? void 0 : He.id) && typeof (He == null ? void 0 : He.title) == "string").map((He) => ({ id: He.id, title: He.title, artist: typeof He.artist == "string" ? He.artist : "", holder: Ye }));
     if (ue.status === "fulfilled" && Array.isArray((Ae = ue.value) == null ? void 0 : Ae.songs)) {
-      const Fe = at(ue.value, H);
-      l = [], rt.status === "fulfilled" && rt.value.forEach((et, tt) => {
-        var qt;
-        if (et.status === "fulfilled" && Array.isArray((qt = et.value) == null ? void 0 : qt.songs))
-          for (const Ge of at(et.value, ie[tt])) Fe.some((B) => B.id === Ge.id) || Fe.push(Ge);
-        else l.push(ie[tt]);
-      }), r = Fe, i = !1;
+      const Ee = it(ue.value, H);
+      l = [], nt.status === "fulfilled" && nt.value.forEach((Ye, He) => {
+        var Tt;
+        if (Ye.status === "fulfilled" && Array.isArray((Tt = Ye.value) == null ? void 0 : Tt.songs))
+          for (const We of it(Ye.value, ie[He])) Ee.some((B) => B.id === We.id) || Ee.push(We);
+        else l.push(ie[He]);
+      }), r = Ee, i = !1;
     } else i = !0;
-    if (V.status === "fulfilled" && Array.isArray((De = V.value) == null ? void 0 : De.releases) ? (s = V.value.releases, a = !1) : a = !0, oe.status === "fulfilled" && oe.value) {
-      const Fe = /* @__PURE__ */ new Map();
-      for (const et of Array.isArray((_e = oe.value) == null ? void 0 : _e.tracks) ? oe.value.tracks : []) {
-        const tt = Number(et == null ? void 0 : et.id);
-        Number.isSafeInteger(tt) && Fe.set(tt, { plays: Number.isFinite(et == null ? void 0 : et.paid_plays) ? et.paid_plays : null, likes: Number.isFinite(et == null ? void 0 : et.onchain_likes) ? et.onchain_likes : null });
+    if (V.status === "fulfilled" && Array.isArray((Fe = V.value) == null ? void 0 : Fe.releases) ? (s = V.value.releases, a = !1) : a = !0, oe.status === "fulfilled" && oe.value) {
+      const Ee = /* @__PURE__ */ new Map();
+      for (const Ye of Array.isArray((ht = oe.value) == null ? void 0 : ht.tracks) ? oe.value.tracks : []) {
+        const He = Number(Ye == null ? void 0 : Ye.id);
+        Number.isSafeInteger(He) && Ee.set(He, { plays: Number.isFinite(Ye == null ? void 0 : Ye.paid_plays) ? Ye.paid_plays : null, likes: Number.isFinite(Ye == null ? void 0 : Ye.onchain_likes) ? Ye.onchain_likes : null });
       }
-      S = Fe, u = !1;
+      S = Ee, u = !1;
     } else oe.status === "rejected" && (u = !0);
-    fe.status === "fulfilled" && fe.value ? (o = fe.value, d = !1) : fe.status === "rejected" && (d = !0), W++, t.changed();
+    he.status === "fulfilled" && he.value ? (o = he.value, d = !1) : he.status === "rejected" && (d = !0), W++, t.changed();
   }
   async function Pe(H) {
     const ie = async (oe) => {
-      const fe = await t.json(`/radio/release/images?wallet=${encodeURIComponent(oe)}`);
-      if (!Array.isArray(fe == null ? void 0 : fe.images)) throw new Error("unreadable");
-      return fe.images.filter((rt) => Number.isSafeInteger(rt));
+      const he = await t.json(`/radio/release/images?wallet=${encodeURIComponent(oe)}`);
+      if (!Array.isArray(he == null ? void 0 : he.images)) throw new Error("unreadable");
+      return he.images.filter((nt) => Number.isSafeInteger(nt));
     }, ue = await ie(H), V = await Promise.allSettled(g(H).map(ie));
     return [.../* @__PURE__ */ new Set([...ue, ...V.flatMap((oe) => oe.status === "fulfilled" ? oe.value : [])])];
   }
@@ -17921,14 +17928,14 @@ function m_(e, t) {
     var ue;
     if (!X) {
       if (!t.signEdition) {
-        j = "Signing is not available here.", q();
+        R = "Signing is not available here.", q();
         return;
       }
-      X = H, j = "", re = "", q();
+      X = H, R = "", re = "", q();
       try {
         return await ie();
       } catch (V) {
-        j = $(V) ? "Not signed. Nothing changed." : (V == null ? void 0 : V.message) || "Something went wrong. Nothing changed.";
+        R = $(V) ? "Not signed. Nothing changed." : (V == null ? void 0 : V.message) || "Something went wrong. Nothing changed.";
         return;
       } finally {
         X = "", (ue = t.show) == null || ue.call(t, "masters"), q();
@@ -17936,7 +17943,7 @@ function m_(e, t) {
     }
   }
   function ce() {
-    const H = E, ie = Number(H.size), ue = H.free ? "0" : au(H.price), V = (Ae) => (j = Ae, q(), null);
+    const H = E, ie = Number(H.size), ue = H.free ? "0" : au(H.price), V = (Ae) => (R = Ae, q(), null);
     if (!H.tracks.length) return V("Choose at least one song.");
     if (!H.title.trim()) return V("Give it a title.");
     if (H.cover === null) return V("Choose a cover.");
@@ -17944,11 +17951,11 @@ function m_(e, t) {
     if (ue === null) return V("A price is free, or 0.1 to 1,000 STX.");
     const oe = b && H.withPlays && ue !== "0" ? Pf(H.plays) : "0";
     if (oe === null || oe !== "0" && BigInt(oe) >= BigInt(ue)) return V("Plays included: at least 0.01 STX, and less than the price.");
-    const fe = Object.fromEntries(["genre", "description", "credits"].map((Ae) => [Ae, H[Ae].trim()]).filter(([, Ae]) => Ae));
-    if (H.liner.trim() && (fe.liner = H.liner.trim()), H.liner.trim().length > _i.liner) return V(`Liner notes: up to ${_i.liner.toLocaleString()} characters.`);
-    const rt = H.tracks.filter((Ae) => (H.songNotes[Ae] ?? "").trim()).map((Ae) => ({ id: Ae, note: H.songNotes[Ae].trim() }));
-    if (rt.some((Ae) => Ae.note.length > Bf)) return V(`A song note: up to ${Bf} characters.`);
-    const at = H.tracks.some((Ae) => k(Ae));
+    const he = Object.fromEntries(["genre", "description", "credits"].map((Ae) => [Ae, H[Ae].trim()]).filter(([, Ae]) => Ae));
+    if (H.liner.trim() && (he.liner = H.liner.trim()), H.liner.trim().length > _i.liner) return V(`Liner notes: up to ${_i.liner.toLocaleString()} characters.`);
+    const nt = H.tracks.filter((Ae) => (H.songNotes[Ae] ?? "").trim()).map((Ae) => ({ id: Ae, note: H.songNotes[Ae].trim() }));
+    if (nt.some((Ae) => Ae.note.length > Bf)) return V(`A song note: up to ${Bf} characters.`);
+    const it = H.tracks.some((Ae) => k(Ae));
     return {
       draft: {
         artist: n,
@@ -17958,72 +17965,72 @@ function m_(e, t) {
         cover: H.cover,
         explicit: [],
         size: ie,
-        notes: fe,
-        ...rt.length ? { songNotes: rt } : {},
+        notes: he,
+        ...nt.length ? { songNotes: nt } : {},
         ...H.human ? { humanMade: Mf } : {},
-        ...at ? { payout: "per-song" } : {}
+        ...it ? { payout: "per-song" } : {}
       },
       terms: { price: ue, status: H.start, inShop: H.inShop, ...oe !== "0" ? { plays: oe } : {} }
     };
   }
-  async function $e() {
+  async function Ie() {
     const H = ce();
     if (!(!H || X)) {
-      X = "Checking your edition…", j = "", q();
+      X = "Checking your edition…", R = "", q();
       try {
         N = await t.json("/radio/release/edition/prepare", iu({ draft: H.draft })), A = "review";
       } catch (ie) {
-        j = (ie == null ? void 0 : ie.message) || "Your edition could not be checked just now.";
+        R = (ie == null ? void 0 : ie.message) || "Your edition could not be checked just now.";
       } finally {
         X = "", q();
       }
     }
   }
-  async function Te() {
+  async function Ne() {
     var V;
     const H = ce();
     if (!H || !N) return;
     const ie = N.content, ue = await P("Waiting for your player…", async () => {
-      var fe;
-      (fe = t.show) == null || fe.call(t, "you");
+      var he;
+      (he = t.show) == null || he.call(t, "you");
       const oe = await t.signEdition("create", ie, H.terms);
       return X = "Saving your edition…", q(), t.json("/radio/release/edition/create", iu({ content: oe.content, signature: oe.signature, terms: oe.terms, termsSignature: oe.termsSignature }));
     });
     if (!ue) {
-      j && /changed since|would now be/.test(j) && (A = "form");
+      R && /changed since|would now be/.test(R) && (A = "form");
       return;
     }
     re = `Made ✓ ${((V = ue == null ? void 0 : ue.edition) == null ? void 0 : V.label) ?? N.name}. ${H.terms.status === "on-sale" ? "It is on sale now." : "It is paused until you put it on sale."}`, A = "closed", E = Hf(), N = null, Ue();
   }
-  async function Qe(H, ie) {
-    var rt, at;
+  async function et(H, ie) {
+    var nt, it;
     const ue = H.edition, V = { price: ue.terms.price, status: ue.terms.status, inShop: ue.terms.inShop, ...ue.terms.plays && ue.terms.plays !== "0" ? { plays: ue.terms.plays } : {}, ...ie };
     V.plays === "0" && delete V.plays;
     const oe = await P("Waiting for your player…", async () => {
-      var De;
-      (De = t.show) == null || De.call(t, "you");
+      var Fe;
+      (Fe = t.show) == null || Fe.call(t, "you");
       const Ae = await t.signEdition("terms", ue.content, V);
       return X = "Saving…", q(), t.json("/radio/release/edition/terms", iu({ request: Ae.terms, signature: Ae.termsSignature }));
     });
     if (!oe) return;
     M = null;
-    const fe = ((at = (rt = oe == null ? void 0 : oe.edition) == null ? void 0 : rt.terms) == null ? void 0 : at.status) ?? V.status;
-    re = fe === "ended" ? `${ue.label} has ended. No more copies will be sold.` : `Saved ✓ ${ue.label}: ${Mi(V.price)}, ${fe === "on-sale" ? "on sale" : "paused"}${V.inShop ? ", in the shop" : ""}.`, Ue();
+    const he = ((it = (nt = oe == null ? void 0 : oe.edition) == null ? void 0 : nt.terms) == null ? void 0 : it.status) ?? V.status;
+    re = he === "ended" ? `${ue.label} has ended. No more copies will be sold.` : `Saved ✓ ${ue.label}: ${Mi(V.price)}, ${he === "on-sale" ? "on sale" : "paused"}${V.inShop ? ", in the shop" : ""}.`, Ue();
   }
-  async function Vt(H, ie, ue) {
+  async function Xt(H, ie, ue) {
     const V = H.edition;
     if (!t.signStatement) {
-      j = "Signing is not available here.", q();
+      R = "Signing is not available here.", q();
       return;
     }
     await P("Waiting for your player…", async () => {
-      var rt;
-      (rt = t.show) == null || rt.call(t, "you");
-      const fe = await t.signStatement(ie, V.content, ue);
-      return X = "Saving…", q(), t.json(ie === "human" ? "/radio/release/edition/human" : "/radio/release/edition/note", iu({ request: fe.request, signature: fe.signature }));
+      var nt;
+      (nt = t.show) == null || nt.call(t, "you");
+      const he = await t.signStatement(ie, V.content, ue);
+      return X = "Saving…", q(), t.json(ie === "human" ? "/radio/release/edition/human" : "/radio/release/edition/note", iu({ request: he.request, signature: he.signature }));
     }) && (M = null, re = ie === "human" ? `Declared ✓ ${V.label} is human made, for good.` : ue ? `Saved ✓ The shop note for ${V.label} is up.` : `Saved ✓ The shop note for ${V.label} is gone.`, Ue());
   }
-  function nt(H) {
+  function tt(H) {
     const ie = we("span", "mst-art"), ue = H ? vo(String(H)) : "";
     if (ue) {
       const V = document.createElement("img");
@@ -18036,98 +18043,98 @@ function m_(e, t) {
     ue.setAttribute("aria-label", `Play ${H.title}`);
     const V = we("span", "mst-txt");
     V.append(we("b", "", H.title), we("small", "", [H.artist, `#${H.id}`, H.holder && H.holder !== n ? `in ${w(H.holder)}` : ""].filter(Boolean).join(" · ")));
-    const oe = S == null ? void 0 : S.get(H.id), fe = we("span", "mst-stats");
-    return S && oe ? (fe.append(we("span", "", oe.plays === null ? "▶ –" : `▶ ${oe.plays.toLocaleString()}`), we("span", "", oe.likes === null ? "♥ –" : `♥ ${oe.likes.toLocaleString()}`)), fe.title = `${oe.plays === null ? "Paid plays unavailable" : ni(oe.plays, "paid play")} · ${oe.likes === null ? "likes unavailable" : ni(oe.likes, "like")}`) : (u || S) && fe.append(we("span", "mst-mute", "Plays unavailable")), ue.append(nt(H.id), V, fe), ie.append(ue), ie;
+    const oe = S == null ? void 0 : S.get(H.id), he = we("span", "mst-stats");
+    return S && oe ? (he.append(we("span", "", oe.plays === null ? "▶ –" : `▶ ${oe.plays.toLocaleString()}`), we("span", "", oe.likes === null ? "♥ –" : `♥ ${oe.likes.toLocaleString()}`)), he.title = `${oe.plays === null ? "Paid plays unavailable" : ni(oe.plays, "paid play")} · ${oe.likes === null ? "likes unavailable" : ni(oe.likes, "like")}`) : (u || S) && he.append(we("span", "mst-mute", "Plays unavailable")), ue.append(tt(H.id), V, he), ie.append(ue), ie;
   }
   function ne(H) {
-    var fe;
+    var he;
     const ie = we("li", "mst-rel"), ue = we("span", "mst-txt"), V = H.tracks.length;
     ue.append(we("b", "", H.title), we("small", "", `${g_(V)} · ${ni(V, "song")}`));
     const oe = we("span", "mst-facts");
-    return oe.append(we("span", "mst-price", Mi(H.price))), H.price !== "0" && oe.append(we("span", "", `${ni(H.sold, "sold", "sold")}`)), oe.append(we("span", "", `In ${ni(H.added, "player")}`)), ie.append(nt(H.cover ?? ((fe = H.tracks[0]) == null ? void 0 : fe.id)), ue, oe), ie;
+    return oe.append(we("span", "mst-price", Mi(H.price))), H.price !== "0" && oe.append(we("span", "", `${ni(H.sold, "sold", "sold")}`)), oe.append(we("span", "", `In ${ni(H.added, "player")}`)), ie.append(tt(H.cover ?? ((he = H.tracks[0]) == null ? void 0 : he.id)), ue, oe), ie;
   }
-  function he(H) {
-    var Fe, et;
+  function fe(H) {
+    var Ee, Ye;
     const ie = H.edition, ue = ie.content, V = ie.terms, oe = we("li", "mst-ed");
     oe.dataset.ed = H.id;
-    const fe = we("div", "mst-rel"), rt = we("span", "mst-txt");
-    rt.append(we("b", "", ue.title), we("small", "", `${ie.name} · ${ww[ue.format]} · ${bw[ue.kind]} · ${ni(ue.tracks.length, "song")}`));
-    const at = we("span", "mst-facts");
-    at.append(we("span", "mst-price", Mi(V.price)), we("span", "", `${ie.sold.toLocaleString()} of ${ue.size.toLocaleString()} sold`));
+    const he = we("div", "mst-rel"), nt = we("span", "mst-txt");
+    nt.append(we("b", "", ue.title), we("small", "", `${ie.name} · ${ww[ue.format]} · ${bw[ue.kind]} · ${ni(ue.tracks.length, "song")}`));
+    const it = we("span", "mst-facts");
+    it.append(we("span", "mst-price", Mi(V.price)), we("span", "", `${ie.sold.toLocaleString()} of ${ue.size.toLocaleString()} sold`));
     const Ae = V.status === "ended" ? y_[V.endedReason ?? "artist"] : V.status === "on-sale" ? V.inShop ? "On sale · in the shop" : "On sale" : "Paused";
-    if (V.plays && V.plays !== "0" && at.append(we("span", "", `+ ${Of(V.plays)}`)), ie.human && at.append(we("span", "mst-human", ie.human.how === "declared" ? "Human made · declared later" : "Human made")), at.append(we("span", `mst-state mst-${V.status}`, Ae)), fe.append(nt(ue.cover), rt, at), oe.append(fe), (Fe = ie.shopNote) != null && Fe.text && V.status !== "ended" && oe.append(we("p", "mst-note", `Shop note: “${ie.shopNote.text}”`)), V.status === "ended") return oe;
-    const De = we("div", "mst-acts"), _e = !!X;
+    if (V.plays && V.plays !== "0" && it.append(we("span", "", `+ ${Of(V.plays)}`)), ie.human && it.append(we("span", "mst-human", ie.human.how === "declared" ? "Human made · declared later" : "Human made")), it.append(we("span", `mst-state mst-${V.status}`, Ae)), he.append(tt(ue.cover), nt, it), oe.append(he), (Ee = ie.shopNote) != null && Ee.text && V.status !== "ended" && oe.append(we("p", "mst-note", `Shop note: “${ie.shopNote.text}”`)), V.status === "ended") return oe;
+    const Fe = we("div", "mst-acts"), ht = !!X;
     if ((M == null ? void 0 : M.id) === H.id && M.step === "price") {
-      const tt = we("label", "mst-inline"), qt = we("input", "mst-in");
-      qt.inputMode = "decimal", qt.value = M.price, qt.dataset.k = `price-${H.id}`, qt.placeholder = "0 = free", qt.setAttribute("aria-label", "New price in STX (0 for free)"), qt.oninput = () => {
-        M && (M.price = qt.value);
-      }, tt.append(qt, we("span", "mst-unit", "STX"));
-      const Ge = [];
+      const He = we("label", "mst-inline"), Tt = we("input", "mst-in");
+      Tt.inputMode = "decimal", Tt.value = M.price, Tt.dataset.k = `price-${H.id}`, Tt.placeholder = "0 = free", Tt.setAttribute("aria-label", "New price in STX (0 for free)"), Tt.oninput = () => {
+        M && (M.price = Tt.value);
+      }, He.append(Tt, we("span", "mst-unit", "STX"));
+      const We = [];
       if (b || V.plays && V.plays !== "0") {
-        const B = we("label", "mst-inline"), U = we("input", "mst-in");
-        U.inputMode = "decimal", U.value = M.plays, U.dataset.k = `plays-${H.id}`, U.placeholder = "0 = album only", U.setAttribute("aria-label", "Plays included in STX (0 for the album only)"), U.oninput = () => {
-          M && (M.plays = U.value);
-        }, B.append(we("span", "mst-unit", "of it as plays"), U, we("span", "mst-unit", "STX")), Ge.push(B);
+        const B = we("label", "mst-inline"), O = we("input", "mst-in");
+        O.inputMode = "decimal", O.value = M.plays, O.dataset.k = `plays-${H.id}`, O.placeholder = "0 = album only", O.setAttribute("aria-label", "Plays included in STX (0 for the album only)"), O.oninput = () => {
+          M && (M.plays = O.value);
+        }, B.append(we("span", "mst-unit", "of it as plays"), O, we("span", "mst-unit", "STX")), We.push(B);
       }
-      De.append(tt, ...Ge, kn("mst-go", "Sign new price", () => {
-        const B = (M == null ? void 0 : M.price.trim()) ?? "", U = B === "" || B === "0" ? "0" : au(B);
-        if (U === null) {
-          j = "A price is free (0), or 0.1 to 1,000 STX.", q();
+      Fe.append(He, ...We, kn("mst-go", "Sign new price", () => {
+        const B = (M == null ? void 0 : M.price.trim()) ?? "", O = B === "" || B === "0" ? "0" : au(B);
+        if (O === null) {
+          R = "A price is free (0), or 0.1 to 1,000 STX.", q();
           return;
         }
-        const ae = (M == null ? void 0 : M.plays.trim()) ?? "", de = !Ge.length || ae === "" || ae === "0" || U === "0" ? "0" : Pf(ae);
-        if (de === null || de !== "0" && BigInt(de) >= BigInt(U)) {
-          j = "Plays included: at least 0.01 STX, and less than the price.", q();
+        const ae = (M == null ? void 0 : M.plays.trim()) ?? "", de = !We.length || ae === "" || ae === "0" || O === "0" ? "0" : Pf(ae);
+        if (de === null || de !== "0" && BigInt(de) >= BigInt(O)) {
+          R = "Plays included: at least 0.01 STX, and less than the price.", q();
           return;
         }
-        Qe(H, { price: U, plays: de });
+        et(H, { price: O, plays: de });
       }, `save-${H.id}`), kn("mst-ghost", "Keep it", () => {
         M = null, q();
       }));
     } else if ((M == null ? void 0 : M.id) === H.id && M.step === "human")
-      De.append(
+      Fe.append(
         we("span", "mst-warn", `Declare it human made, for good? ${_f[Mf]} Once declared it can never be taken back; the shop shows it as declared after pressing.`),
-        kn("mst-go", "Declare human made", () => void Vt(H, "human"), `human-${H.id}`),
+        kn("mst-go", "Declare human made", () => void Xt(H, "human"), `human-${H.id}`),
         kn("mst-ghost", "Not now", () => {
           M = null, q();
         })
       );
     else if ((M == null ? void 0 : M.id) === H.id && M.step === "note") {
-      const tt = we("textarea", "mst-in");
-      tt.maxLength = u_, tt.value = M.note ?? "", tt.dataset.k = `note-${H.id}`, tt.placeholder = "A few words beside it in the shop: news, a story, a thank you. You can change it any time.", tt.setAttribute("aria-label", "Shop note"), tt.oninput = () => {
-        M && (M.note = tt.value);
-      }, De.append(
-        tt,
-        kn("mst-go", (M.note ?? "").trim() || !ie.shopNote ? "Sign note" : "Take the note away", () => void Vt(H, "note", ((M == null ? void 0 : M.note) ?? "").trim()), `note-save-${H.id}`),
+      const He = we("textarea", "mst-in");
+      He.maxLength = u_, He.value = M.note ?? "", He.dataset.k = `note-${H.id}`, He.placeholder = "A few words beside it in the shop: news, a story, a thank you. You can change it any time.", He.setAttribute("aria-label", "Shop note"), He.oninput = () => {
+        M && (M.note = He.value);
+      }, Fe.append(
+        He,
+        kn("mst-go", (M.note ?? "").trim() || !ie.shopNote ? "Sign note" : "Take the note away", () => void Xt(H, "note", ((M == null ? void 0 : M.note) ?? "").trim()), `note-save-${H.id}`),
         kn("mst-ghost", "Keep it", () => {
           M = null, q();
         })
       );
-    } else (M == null ? void 0 : M.id) === H.id && M.step === "end" ? De.append(
+    } else (M == null ? void 0 : M.id) === H.id && M.step === "end" ? Fe.append(
       we("span", "mst-warn", `End it for good? The ${ie.remaining.toLocaleString()} unsold ${ie.remaining === 1 ? "copy" : "copies"} can never be sold.`),
-      kn("mst-danger", "End for good", () => void Qe(H, { status: "ended" })),
+      kn("mst-danger", "End for good", () => void et(H, { status: "ended" })),
       kn("mst-ghost", "Keep it", () => {
         M = null, q();
       })
-    ) : De.append(
+    ) : Fe.append(
       kn("mst-ghost", "Change price", () => {
-        M = { id: H.id, step: "price", price: Sw(V.price) || "0", plays: V.plays && V.plays !== "0" ? Sw(V.plays) : "0" }, j = "", q();
+        M = { id: H.id, step: "price", price: Sw(V.price) || "0", plays: V.plays && V.plays !== "0" ? Sw(V.plays) : "0" }, R = "", q();
       }, `price-open-${H.id}`),
-      kn("mst-ghost", V.status === "on-sale" ? "Pause" : "Put on sale", () => void Qe(H, { status: V.status === "on-sale" ? "paused" : "on-sale" })),
-      kn("mst-ghost", V.inShop ? "Take out of shop" : "Put in shop", () => void Qe(H, { inShop: !V.inShop })),
-      kn("mst-ghost", (et = ie.shopNote) != null && et.text ? "Change shop note" : "Add shop note", () => {
-        var tt;
-        M = { id: H.id, step: "note", price: "", plays: "", note: ((tt = ie.shopNote) == null ? void 0 : tt.text) ?? "" }, j = "", q();
+      kn("mst-ghost", V.status === "on-sale" ? "Pause" : "Put on sale", () => void et(H, { status: V.status === "on-sale" ? "paused" : "on-sale" })),
+      kn("mst-ghost", V.inShop ? "Take out of shop" : "Put in shop", () => void et(H, { inShop: !V.inShop })),
+      kn("mst-ghost", (Ye = ie.shopNote) != null && Ye.text ? "Change shop note" : "Add shop note", () => {
+        var He;
+        M = { id: H.id, step: "note", price: "", plays: "", note: ((He = ie.shopNote) == null ? void 0 : He.text) ?? "" }, R = "", q();
       }, `note-open-${H.id}`),
       ...ie.human ? [] : [kn("mst-ghost", "Declare human made…", () => {
-        M = { id: H.id, step: "human", price: "", plays: "" }, j = "", q();
+        M = { id: H.id, step: "human", price: "", plays: "" }, R = "", q();
       }, `human-open-${H.id}`)],
       kn("mst-ghost mst-end", "End…", () => {
-        M = { id: H.id, step: "end", price: "", plays: "" }, j = "", q();
+        M = { id: H.id, step: "end", price: "", plays: "" }, R = "", q();
       })
     );
-    for (const tt of De.querySelectorAll("button")) tt.disabled = _e;
-    return oe.append(De), oe;
+    for (const He of Fe.querySelectorAll("button")) He.disabled = ht;
+    return oe.append(Fe), oe;
   }
   function te(H, ie, ue) {
     const V = we("div", "mst-f"), oe = we("span", "mst-fl", H);
@@ -18139,25 +18146,25 @@ function m_(e, t) {
       E[H] = oe.value;
     }, oe;
   }
-  function R(H, ie) {
+  function F(H, ie) {
     const ue = we("div", "mst-seg");
     ue.setAttribute("role", "radiogroup");
     for (const [V, oe] of ie) {
-      const fe = kn("mst-segb", oe, () => {
+      const he = kn("mst-segb", oe, () => {
         E[H] = V, q();
       }, `d-${H}-${V}`);
-      fe.setAttribute("role", "radio"), fe.setAttribute("aria-checked", String(E[H] === V)), ue.append(fe);
+      he.setAttribute("role", "radio"), he.setAttribute("aria-checked", String(E[H] === V)), ue.append(he);
     }
     return ue;
   }
   function se() {
-    var de, Ie, ct, Be;
+    var de, Ce, at, _e;
     const H = we("section", "mst-make");
     if (H.setAttribute("aria-label", "Make an edition"), A === "review" && N) {
-      const pe = N.content, ze = E, je = ze.free ? "Free" : Mi(au(ze.price) ?? "x");
+      const pe = N.content, Ve = E, je = Ve.free ? "Free" : Mi(au(Ve.price) ?? "x");
       H.append(we("h4", "mst-mh", "Check your edition"));
       const It = we("div", "mst-rel"), on = we("span", "mst-txt");
-      on.append(we("b", "", pe.title), we("small", "", `${N.name} · ${ww[pe.format]} · ${bw[pe.kind]}`)), It.append(nt(pe.cover), on);
+      on.append(we("b", "", pe.title), we("small", "", `${N.name} · ${ww[pe.format]} · ${bw[pe.kind]}`)), It.append(tt(pe.cover), on);
       const dn = we("ol", "mst-tl");
       for (const le of pe.tracks) {
         const Z = k(le);
@@ -18167,137 +18174,137 @@ function m_(e, t) {
       for (const le of [
         `${pe.size.toLocaleString()} ${pe.size === 1 ? "copy" : "copies"}, numbered 1 to ${pe.size.toLocaleString()}. One per player.`,
         (() => {
-          const Z = b && ze.withPlays && !ze.free ? Pf(ze.plays) : null, ee = pe.payout ? "split equally by song between the wallets that hold them" : "paid straight to this player";
-          return `${je === "Free" ? "Free" : Z ? `${je} each: ${Mi((BigInt(au(ze.price) ?? "0") - BigInt(Z)).toString())} ${ee}, and ${Mi(Z)} into the buyer's player as ${Of(Z)} of this album` : `${je} each, ${ee}`}. ${ze.start === "on-sale" ? "On sale as soon as it is made" : "Paused until you put it on sale"}${ze.inShop ? ", in the Xtrata record shop" : ""}.`;
+          const Z = b && Ve.withPlays && !Ve.free ? Pf(Ve.plays) : null, ee = pe.payout ? "split equally by song between the wallets that hold them" : "paid straight to this player";
+          return `${je === "Free" ? "Free" : Z ? `${je} each: ${Mi((BigInt(au(Ve.price) ?? "0") - BigInt(Z)).toString())} ${ee}, and ${Mi(Z)} into the buyer's player as ${Of(Z)} of this album` : `${je} each, ${ee}`}. ${Ve.start === "on-sale" ? "On sale as soon as it is made" : "Paused until you put it on sale"}${Ve.inShop ? ", in the Xtrata record shop" : ""}.`;
         })(),
         pe.art.length ? `Includes ${ni(pe.art.length, "piece")} of artwork this player holds.` : "",
-        pe.notes.liner || (Ie = pe.songNotes) != null && Ie.length ? `Printed in it: ${[pe.notes.liner ? "liner notes" : "", (ct = pe.songNotes) != null && ct.length ? ni(pe.songNotes.length, "song note") : ""].filter(Boolean).join(" and ")}.` : "",
+        pe.notes.liner || (Ce = pe.songNotes) != null && Ce.length ? `Printed in it: ${[pe.notes.liner ? "liner notes" : "", (at = pe.songNotes) != null && at.length ? ni(pe.songNotes.length, "song note") : ""].filter(Boolean).join(" and ")}.` : "",
         pe.humanMade ? `You declare it human made. ${_f[pe.humanMade]}` : "",
         pe.payout ? `Paid per song: ${pe.tracks.filter((Z) => k(Z)).length} of its songs are in your other wallets (${[...new Set(pe.tracks.map(k).filter((Z) => !!Z))].map(w).join(", ")}). ${d_[pe.payout]}` : "",
         "Once signed, the songs, cover, format, size, notes and words are fixed for good, like a pressing. Only the price, pausing and ending can change, and the shop note any time."
       ].filter(Boolean)) I.append(we("li", "", le));
       H.append(It, dn, I, we("p", "mst-hint", "Next, your player shows this and asks you to sign it. A signature, not a payment: nothing is spent."));
       const Q = we("div", "mst-acts");
-      return Q.append(kn("mst-go", "Sign in my player", () => void Te(), "sign"), kn("mst-ghost", "Back", () => {
-        A = "form", N = null, j = "", q();
+      return Q.append(kn("mst-go", "Sign in my player", () => void Ne(), "sign"), kn("mst-ghost", "Back", () => {
+        A = "form", N = null, R = "", q();
       })), H.append(Q), H;
     }
     H.append(we("h4", "mst-mh", "New edition"));
     const ie = we("ol", "mst-pick");
     for (const pe of r ?? []) {
-      const ze = E.tracks.indexOf(pe.id), je = kn(`mst-pk${ze >= 0 ? " on" : ""}`, "", () => {
-        E.tracks = ze >= 0 ? E.tracks.filter((I) => I !== pe.id) : [...E.tracks, pe.id], E.cover !== null && !E.tracks.includes(E.cover) && !(o ?? []).includes(E.cover) && (E.cover = null), E.cover === null && E.tracks.length && !(o ?? []).length && (E.cover = E.tracks[0]), j = "", q();
+      const Ve = E.tracks.indexOf(pe.id), je = kn(`mst-pk${Ve >= 0 ? " on" : ""}`, "", () => {
+        E.tracks = Ve >= 0 ? E.tracks.filter((I) => I !== pe.id) : [...E.tracks, pe.id], E.cover !== null && !E.tracks.includes(E.cover) && !(o ?? []).includes(E.cover) && (E.cover = null), E.cover === null && E.tracks.length && !(o ?? []).length && (E.cover = E.tracks[0]), R = "", q();
       }, `pick-${pe.id}`);
-      je.setAttribute("aria-pressed", String(ze >= 0));
+      je.setAttribute("aria-pressed", String(Ve >= 0));
       const It = k(pe.id), on = we("span", "mst-pkt", pe.title);
-      It && on.append(we("small", "mst-in", ` · in ${w(It)}`)), je.append(we("span", "mst-no", ze >= 0 ? String(ze + 1) : "+"), nt(pe.id), on);
+      It && on.append(we("small", "mst-in", ` · in ${w(It)}`)), je.append(we("span", "mst-no", Ve >= 0 ? String(Ve + 1) : "+"), tt(pe.id), on);
       const dn = we("li");
       dn.append(je), ie.append(dn);
     }
     const ue = E.tracks.some((pe) => k(pe));
-    H.append(te("Songs", ue ? "Tap them in the order they play. With songs from your other wallets, each sale is split equally by song between the wallets that hold them. Masters are for holding: listing one for sale pauses this edition." : "Tap them in the order they play. Tap again to take one out.", ie)), l.length && H.append(we("p", "mst-warn", `Songs in ${l.map(w).join(", ")} could not be read just now, so they are not offered.`)), H.append(te("Title", "", v("title", 60, "Name of the release"))), H.append(te("Format", "CD and vinyl are separate editions, each numbered on its own.", R("format", [["vinyl", "Vinyl"], ["cd", "CD"]])));
+    H.append(te("Songs", ue ? "Tap them in the order they play. With songs from your other wallets, each sale is split equally by song between the wallets that hold them. Masters are for holding: listing one for sale pauses this edition." : "Tap them in the order they play. Tap again to take one out.", ie)), l.length && H.append(we("p", "mst-warn", `Songs in ${l.map(w).join(", ")} could not be read just now, so they are not offered.`)), H.append(te("Title", "", v("title", 60, "Name of the release"))), H.append(te("Format", "CD and vinyl are separate editions, each numbered on its own.", F("format", [["vinyl", "Vinyl"], ["cd", "CD"]])));
     const V = we("div", "mst-covers"), oe = [.../* @__PURE__ */ new Set([...E.tracks, ...o ?? []])];
     for (const pe of oe) {
-      const ze = kn(`mst-cv${E.cover === pe ? " on" : ""}`, "", () => {
-        E.cover = pe, j = "", q();
+      const Ve = kn(`mst-cv${E.cover === pe ? " on" : ""}`, "", () => {
+        E.cover = pe, R = "", q();
       }, `cover-${pe}`);
-      ze.setAttribute("aria-pressed", String(E.cover === pe)), ze.setAttribute("aria-label", E.tracks.includes(pe) ? `Cover: the artwork of song #${pe}` : `Cover: image #${pe}`), ze.append(nt(pe), we("small", "", `#${pe}`)), V.append(ze);
+      Ve.setAttribute("aria-pressed", String(E.cover === pe)), Ve.setAttribute("aria-label", E.tracks.includes(pe) ? `Cover: the artwork of song #${pe}` : `Cover: image #${pe}`), Ve.append(tt(pe), we("small", "", `#${pe}`)), V.append(Ve);
     }
-    const fe = d ? "Your images could not be read just now, so only the songs’ own artwork is offered." : o === null ? "Reading the images this player holds…" : oe.length ? "Covers must be held by this player or a wallet under it." : "Choose a song first. Covers must be held by this player or a wallet under it.";
-    H.append(te("Cover", fe, V));
-    const rt = v("size", 5);
-    rt.inputMode = "numeric", H.append(te("Copies", `1 to ${Nf.toLocaleString()}. Each copy is numbered. Fixed for good.`, rt));
-    const at = we("div", "mst-inline"), Ae = we("label", "mst-check"), De = we("input");
-    if (De.type = "checkbox", De.checked = E.free, De.dataset.k = "d-free", De.onchange = () => {
-      E.free = De.checked, q();
-    }, Ae.append(De, document.createTextNode(" Free")), !E.free) {
+    const he = d ? "Your images could not be read just now, so only the songs’ own artwork is offered." : o === null ? "Reading the images this player holds…" : oe.length ? "Covers must be held by this player or a wallet under it." : "Choose a song first. Covers must be held by this player or a wallet under it.";
+    H.append(te("Cover", he, V));
+    const nt = v("size", 5);
+    nt.inputMode = "numeric", H.append(te("Copies", `1 to ${Nf.toLocaleString()}. Each copy is numbered. Fixed for good.`, nt));
+    const it = we("div", "mst-inline"), Ae = we("label", "mst-check"), Fe = we("input");
+    if (Fe.type = "checkbox", Fe.checked = E.free, Fe.dataset.k = "d-free", Fe.onchange = () => {
+      E.free = Fe.checked, q();
+    }, Ae.append(Fe, document.createTextNode(" Free")), !E.free) {
       const pe = v("price", 12, "1");
-      pe.inputMode = "decimal", at.append(pe, we("span", "mst-unit", "STX"));
+      pe.inputMode = "decimal", it.append(pe, we("span", "mst-unit", "STX"));
     }
-    if (at.append(Ae), H.append(te("Price each", "Free, or 0.1 to 1,000 STX, paid straight to this player. You can change it later.", at)), b && !E.free) {
-      const pe = we("div", "mst-f"), ze = we("label", "mst-check"), je = we("input");
+    if (it.append(Ae), H.append(te("Price each", "Free, or 0.1 to 1,000 STX, paid straight to this player. You can change it later.", it)), b && !E.free) {
+      const pe = we("div", "mst-f"), Ve = we("label", "mst-check"), je = we("input");
       if (je.type = "checkbox", je.checked = E.withPlays, je.dataset.k = "d-withPlays", je.onchange = () => {
         E.withPlays = je.checked, q();
-      }, ze.append(je, document.createTextNode(" Include plays with each copy")), pe.append(ze), E.withPlays) {
+      }, Ve.append(je, document.createTextNode(" Include plays with each copy")), pe.append(Ve), E.withPlays) {
         const It = we("div", "mst-inline"), on = v("plays", 12, "0.1");
         on.inputMode = "decimal", It.append(on, we("span", "mst-unit", "STX of each price")), pe.append(It, we("small", "mst-hint", `Goes into the buyer's player for this album only (0.1 STX is ${Of("100000")}); the rest of the price is yours. A buyer with no player gets one. When these plays run out, the album plays from their own credits.`));
       } else pe.append(we("small", "mst-hint", "Off: the album only, played with the buyer's own plays."));
       H.append(pe);
     }
-    const _e = we("details", "mst-more");
-    _e.dataset.k = "d-more", _e.append(
+    const ht = we("details", "mst-more");
+    ht.dataset.k = "d-more", ht.append(
       we("summary", "", "Notes (optional)"),
       te("Genre", "", v("genre", _i.genre, "e.g. Chiptune")),
       te("About it", "", v("description", _i.description, "A few words for the shop", !0)),
       te("Credits", "", v("credits", _i.credits, "Who made it", !0))
-    ), (E.genre || E.description || E.credits) && (_e.open = !0), H.append(_e);
-    const Fe = we("details", "mst-more");
-    Fe.dataset.k = "d-words";
-    const et = v("liner", _i.liner, E.format === "vinyl" ? "Printed on the inner sleeve: the story of the record, thanks, whatever you want to say" : "Printed inside the booklet: the story of the record, thanks, whatever you want to say", !0);
-    et.rows = 6, Fe.append(
+    ), (E.genre || E.description || E.credits) && (ht.open = !0), H.append(ht);
+    const Ee = we("details", "mst-more");
+    Ee.dataset.k = "d-words";
+    const Ye = v("liner", _i.liner, E.format === "vinyl" ? "Printed on the inner sleeve: the story of the record, thanks, whatever you want to say" : "Printed inside the booklet: the story of the record, thanks, whatever you want to say", !0);
+    Ye.rows = 6, Ee.append(
       we("summary", "", "Words on the record (optional)"),
-      te("Liner notes", `Up to ${_i.liner.toLocaleString()} characters. Paragraphs are kept.`, et)
+      te("Liner notes", `Up to ${_i.liner.toLocaleString()} characters. Paragraphs are kept.`, Ye)
     );
     for (const pe of E.tracks) {
-      const ze = we("textarea", "mst-in");
-      ze.maxLength = Bf, ze.rows = 2, ze.value = E.songNotes[pe] ?? "", ze.dataset.k = `d-sn-${pe}`, ze.placeholder = "Its story, or a line of its words", ze.oninput = () => {
-        E.songNotes[pe] = ze.value;
-      }, Fe.append(te(`${E.tracks.indexOf(pe) + 1}. ${((Be = r == null ? void 0 : r.find((je) => je.id === pe)) == null ? void 0 : Be.title) ?? `#${pe}`}`, "", ze));
+      const Ve = we("textarea", "mst-in");
+      Ve.maxLength = Bf, Ve.rows = 2, Ve.value = E.songNotes[pe] ?? "", Ve.dataset.k = `d-sn-${pe}`, Ve.placeholder = "Its story, or a line of its words", Ve.oninput = () => {
+        E.songNotes[pe] = Ve.value;
+      }, Ee.append(te(`${E.tracks.indexOf(pe) + 1}. ${((_e = r == null ? void 0 : r.find((je) => je.id === pe)) == null ? void 0 : _e.title) ?? `#${pe}`}`, "", Ve));
     }
-    E.tracks.length || Fe.append(we("small", "mst-hint", "Choose songs above to add a note to each.")), Fe.append(we("small", "mst-hint", "Printed into the edition: fixed for good, like the rest of a pressing. A shop note you can change comes later, on the edition itself.")), (E.liner || Object.values(E.songNotes).some((pe) => pe.trim())) && (Fe.open = !0), H.append(Fe);
-    const tt = we("label", "mst-check"), qt = we("input");
-    qt.type = "checkbox", qt.checked = E.human, qt.dataset.k = "d-human", qt.onchange = () => {
-      E.human = qt.checked;
-    }, tt.append(qt, document.createTextNode(" This music is human made")), H.append(te("Human made", `${_f[Mf]} Signed with the edition, shown in the shop, and fixed for good.`, tt));
-    const Ge = we("label", "mst-check"), B = we("input");
+    E.tracks.length || Ee.append(we("small", "mst-hint", "Choose songs above to add a note to each.")), Ee.append(we("small", "mst-hint", "Printed into the edition: fixed for good, like the rest of a pressing. A shop note you can change comes later, on the edition itself.")), (E.liner || Object.values(E.songNotes).some((pe) => pe.trim())) && (Ee.open = !0), H.append(Ee);
+    const He = we("label", "mst-check"), Tt = we("input");
+    Tt.type = "checkbox", Tt.checked = E.human, Tt.dataset.k = "d-human", Tt.onchange = () => {
+      E.human = Tt.checked;
+    }, He.append(Tt, document.createTextNode(" This music is human made")), H.append(te("Human made", `${_f[Mf]} Signed with the edition, shown in the shop, and fixed for good.`, He));
+    const We = we("label", "mst-check"), B = we("input");
     B.type = "checkbox", B.checked = E.inShop, B.dataset.k = "d-shop", B.onchange = () => {
       E.inShop = B.checked;
-    }, Ge.append(B, document.createTextNode(" List it in the Xtrata record shop")), H.append(te("Start", "", R("start", [["on-sale", "On sale"], ["paused", "Paused"]])), Ge);
-    const U = we("div", "mst-acts"), ae = kn("mst-go", "Check edition", () => void $e(), "check");
-    return ae.disabled = !!X, U.append(ae, kn("mst-ghost", "Cancel", () => {
-      A = "closed", j = "", q();
-    })), H.append(U), H;
+    }, We.append(B, document.createTextNode(" List it in the Xtrata record shop")), H.append(te("Start", "", F("start", [["on-sale", "On sale"], ["paused", "Paused"]])), We);
+    const O = we("div", "mst-acts"), ae = kn("mst-go", "Check edition", () => void Ie(), "check");
+    return ae.disabled = !!X, O.append(ae, kn("mst-ghost", "Cancel", () => {
+      A = "closed", R = "", q();
+    })), H.append(O), H;
   }
   function xe() {
     const H = JSON.stringify([W, n, !!r, i, a, f]);
     if (H === z && e.childElementCount) return;
     z = H;
-    const ie = document.activeElement, ue = ie && e.contains(ie) ? ie.dataset.k : void 0, V = ie instanceof HTMLInputElement || ie instanceof HTMLTextAreaElement ? [ie.selectionStart, ie.selectionEnd] : null, oe = [...e.querySelectorAll("details[data-k]")].filter((Ae) => Ae.open).map((Ae) => Ae.dataset.k), fe = [];
-    if (fe.push(we("p", "mst-lead", "You hold the master of these songs. Every play of them, by anyone on Xtrata, pays this player.")), i && !r) {
+    const ie = document.activeElement, ue = ie && e.contains(ie) ? ie.dataset.k : void 0, V = ie instanceof HTMLInputElement || ie instanceof HTMLTextAreaElement ? [ie.selectionStart, ie.selectionEnd] : null, oe = [...e.querySelectorAll("details[data-k]")].filter((Ae) => Ae.open).map((Ae) => Ae.dataset.k), he = [];
+    if (he.push(we("p", "mst-lead", "You hold the master of these songs. Every play of them, by anyone on Xtrata, pays this player.")), i && !r) {
       const Ae = we("p", "mst-warn", "Your masters could not be read just now. ");
-      Ae.append(kn("mst-again", "Try again", Ue)), fe.push(Ae);
+      Ae.append(kn("mst-again", "Try again", Ue)), he.push(Ae);
     } else if (r) {
       const Ae = we("ol", "mst-songs");
-      for (const De of r) Ae.append(ke(De));
-      l.length && fe.push(we("p", "mst-warn", `Songs in ${l.map(w).join(", ")} could not be read just now.`)), fe.push(we("h3", "mst-h", `Your masters · ${r.length.toLocaleString()}`), Ae);
+      for (const Fe of r) Ae.append(ke(Fe));
+      l.length && he.push(we("p", "mst-warn", `Songs in ${l.map(w).join(", ")} could not be read just now.`)), he.push(we("h3", "mst-h", `Your masters · ${r.length.toLocaleString()}`), Ae);
     }
-    if (fe.push(we("h3", "mst-h", "Your editions")), X && fe.push(we("p", "mst-work", X)), j && fe.push(we("p", "mst-warn", j)), re && !X && fe.push(we("p", "mst-ok", re)), A !== "closed" && (r != null && r.length)) fe.push(se());
+    if (he.push(we("h3", "mst-h", "Your editions")), X && he.push(we("p", "mst-work", X)), R && he.push(we("p", "mst-warn", R)), re && !X && he.push(we("p", "mst-ok", re)), A !== "closed" && (r != null && r.length)) he.push(se());
     else if (r != null && r.length) {
       const Ae = kn("mst-go mst-new", "Make an edition", () => {
-        A = "form", re = "", j = "", (o === null || d) && Pe(n).then((De) => {
-          o = De, d = !1;
+        A = "form", re = "", R = "", (o === null || d) && Pe(n).then((Fe) => {
+          o = Fe, d = !1;
         }, () => {
           d = !0;
         }).finally(q), q();
       }, "new");
-      t.signEdition || (Ae.disabled = !0), fe.push(Ae);
+      t.signEdition || (Ae.disabled = !0), he.push(Ae);
     }
-    const rt = (s ?? []).filter((Ae) => Ae.edition), at = (s ?? []).filter((Ae) => !Ae.edition);
-    if (a && !s) fe.push(we("p", "mst-warn", "Your editions could not be read just now."));
-    else if (rt.length) {
+    const nt = (s ?? []).filter((Ae) => Ae.edition), it = (s ?? []).filter((Ae) => !Ae.edition);
+    if (a && !s) he.push(we("p", "mst-warn", "Your editions could not be read just now."));
+    else if (nt.length) {
       const Ae = we("ol", "mst-eds");
-      for (const De of rt) Ae.append(he(De));
-      fe.push(Ae);
-    } else s && A === "closed" && fe.push(we("p", "mst-mute", "None yet. Turn your masters into a single, EP or album: a numbered edition on CD or vinyl, with a price, for the Xtrata record shop."));
-    if (at.length) {
+      for (const Fe of nt) Ae.append(fe(Fe));
+      he.push(Ae);
+    } else s && A === "closed" && he.push(we("p", "mst-mute", "None yet. Turn your masters into a single, EP or album: a numbered edition on CD or vinyl, with a price, for the Xtrata record shop."));
+    if (it.length) {
       const Ae = we("ol", "mst-rels");
-      for (const De of at) Ae.append(ne(De));
-      fe.push(we("h3", "mst-h", "Earlier releases"), Ae);
+      for (const Fe of it) Ae.append(ne(Fe));
+      he.push(we("h3", "mst-h", "Earlier releases"), Ae);
     }
-    e.replaceChildren(...fe);
+    e.replaceChildren(...he);
     for (const Ae of oe) {
-      const De = e.querySelector(`details[data-k="${Ae}"]`);
-      De && (De.open = !0);
+      const Fe = e.querySelector(`details[data-k="${Ae}"]`);
+      Fe && (Fe.open = !0);
     }
     if (ue) {
       const Ae = e.querySelector(`[data-k="${CSS.escape(ue)}"]`);
@@ -18309,11 +18316,11 @@ function m_(e, t) {
     }
   }
   function be(H) {
-    if (H !== n && (n = H, r = null, s = null, o = null, i = a = d = !1, L = -1 / 0, A = "closed", E = Hf(), N = null, M = null, re = j = "", W++, e.replaceChildren()), !H) {
+    if (H !== n && (n = H, r = null, s = null, o = null, i = a = d = !1, L = -1 / 0, A = "closed", E = Hf(), N = null, M = null, re = R = "", W++, e.replaceChildren()), !H) {
       J(!1);
       return;
     }
-    !O && !X && (t.now() - L > p_ || g(H).join(",") !== f) && ye(H), J(!!(r != null && r.length)), r != null && r.length && xe();
+    !U && !X && (t.now() - L > p_ || g(H).join(",") !== f) && ye(H), J(!!(r != null && r.length)), r != null && r.length && xe();
   }
   return { render: be };
 }
@@ -18464,7 +18471,7 @@ function B_(e = {}) {
 }
 const __ = [100, 250, 500, 1e3], M_ = (e, t = fo) => BigInt(e) * Gn(t);
 function P_(e, t = fo, n = 0n) {
-  const r = ds - e - n;
+  const r = fs - e - n;
   return r > 0n ? Number(r / Gn(t)) : 0;
 }
 function H_(e, t = fo, n = 0n) {
@@ -18519,28 +18526,28 @@ function F_(e) {
     else {
       const k = Cn("div", "ppp-restock__packs");
       k.setAttribute("role", "group"), k.setAttribute("aria-label", "How many plays");
-      for (const O of a) {
-        const D = Cn("button", "ppp-restock__pack" + (O.plays === n ? " is-on" : ""));
-        D.type = "button", D.disabled = !O.fits, D.setAttribute("aria-pressed", String(O.plays === n)), D.append(Cn("b", "", O.plays.toLocaleString()), Cn("span", "", "plays")), D.onclick = () => {
-          n = O.plays, o();
+      for (const U of a) {
+        const D = Cn("button", "ppp-restock__pack" + (U.plays === n ? " is-on" : ""));
+        D.type = "button", D.disabled = !U.fits, D.setAttribute("aria-pressed", String(U.plays === n)), D.append(Cn("b", "", U.plays.toLocaleString()), Cn("span", "", "plays")), D.onclick = () => {
+          n = U.plays, o();
         }, k.append(D);
       }
       d.push(k);
       const S = Cn("div", "ppp-restock__ways");
       S.setAttribute("role", "group"), S.setAttribute("aria-label", "How to pay");
-      for (const O of u) {
-        const D = Cn("button", "ppp-restock__way" + (O.id === r ? " is-on" : ""));
-        D.type = "button", D.disabled = !O.on, D.setAttribute("aria-pressed", String(O.id === r)), D.append(Cn("b", "", O.label), Cn("span", "", O.on ? O.blurb : "Soon")), D.onclick = () => {
-          r = O.id, o();
+      for (const U of u) {
+        const D = Cn("button", "ppp-restock__way" + (U.id === r ? " is-on" : ""));
+        D.type = "button", D.disabled = !U.on, D.setAttribute("aria-pressed", String(U.id === r)), D.append(Cn("b", "", U.label), Cn("span", "", U.on ? U.blurb : "Soon")), D.onclick = () => {
+          r = U.id, o();
         }, S.append(D);
       }
       d.push(S);
-      const L = a.find((O) => O.plays === n);
+      const L = a.find((U) => U.plays === n);
       if (L && r === "stx") {
-        const O = Cn("div", "ppp-restock__pay"), D = U_({ unit: "microSTX", amount: L.stx }), A = Cn("p", "ppp-restock__amount");
-        A.append("Send ", Cn("b", "", D), " to your player:"), O.append(A, Cn("p", "ppp-addr-full ppp-restock__addr", i.address));
+        const U = Cn("div", "ppp-restock__pay"), D = U_({ unit: "microSTX", amount: L.stx }), A = Cn("p", "ppp-restock__amount");
+        A.append("Send ", Cn("b", "", D), " to your player:"), U.append(A, Cn("p", "ppp-addr-full ppp-restock__addr", i.address));
         const E = Cn("div", "ppp-restock__row");
-        E.append(e.copyButton("restock-address", "Copy address", () => i.address, "primary"), e.copyButton("restock-amount", "Copy amount", () => ao(L.stx), "")), O.append(E), O.append(Cn("p", "ppp-restock__note", `From any Stacks wallet or an exchange, on the Stacks network. A different amount is fine: ${i.backedUp ? "your player is backed up, though larger amounts are safer in your main wallet" : "your player holds up to 1 STX"}. The plays appear here by themselves, usually within a few minutes, so you can close this.`)), d.push(O);
+        E.append(e.copyButton("restock-address", "Copy address", () => i.address, "primary"), e.copyButton("restock-amount", "Copy amount", () => ao(L.stx), "")), U.append(E), U.append(Cn("p", "ppp-restock__note", `From any Stacks wallet or an exchange, on the Stacks network. A different amount is fine: ${i.backedUp ? "your player is backed up, though larger amounts are safer in your main wallet" : "your player holds up to 1 STX"}. The plays appear here by themselves, usually within a few minutes, so you can close this.`)), d.push(U);
       }
     }
     d.push(Cn("p", "ppp-restock__why", "Every play pays whoever owns the song, directly. Nobody sits in between, and anyone can check it."));
@@ -18657,26 +18664,26 @@ function G_(e, t) {
       }, u.append(E), d.replaceChildren(), f.replaceChildren();
       return;
     }
-    const S = z_(n), L = (E, N, X, re = "", j = "") => {
-      const M = zr("button", "find-chip" + (j ? " " + j : "") + (N ? " is-on" : ""), E);
+    const S = z_(n), L = (E, N, X, re = "", R = "") => {
+      const M = zr("button", "find-chip" + (R ? " " + R : "") + (N ? " is-on" : ""), E);
       return M.type = "button", M.setAttribute("aria-pressed", String(N)), re && (M.title = re), M.onclick = X, M;
-    }, O = (E, N, X = "") => L(N, Ao(E.name) === Ao(o), () => {
+    }, U = (E, N, X = "") => L(N, Ao(E.name) === Ao(o), () => {
       var re;
       o = Ao(E.name) === Ao(o) ? "" : E.name, w(), o && t.artistsMount && ((re = e.scrollIntoView) == null || re.call(e, { block: "start", behavior: "smooth" }));
     }, `Show ${E.name}’s ${E.songs === 1 ? "song" : `${E.songs} songs`}`, X);
     if (t.grid) {
       const E = S.filter((re) => Ew(re.name)), N = S.filter((re) => !Ew(re.name)), X = i ? N : N.filter((re) => Ao(re.name) === Ao(o));
       d.replaceChildren(
-        ...E.map((re) => O(re, re.name)),
+        ...E.map((re) => U(re, re.name)),
         ...N.length ? [L(i ? "Fewer artists" : `${N.length} more ${N.length === 1 ? "artist" : "artists"}`, !1, () => {
           i = !i, w();
         }, "", "find-more")] : [],
-        ...X.map((re) => O(re, `${re.name} · ${re.songs}`, "find-chip--long"))
+        ...X.map((re) => U(re, `${re.name} · ${re.songs}`, "find-chip--long"))
       );
     } else {
       const E = i ? S : S.slice(0, Aw);
       d.replaceChildren(
-        ...E.map((N) => O(N, `${N.name} · ${N.songs}`)),
+        ...E.map((N) => U(N, `${N.name} · ${N.songs}`)),
         ...S.length > Aw ? [L(i ? "Fewer artists" : `All ${S.length} artists`, !1, () => {
           i = !i, w();
         })] : []
@@ -18684,13 +18691,13 @@ function G_(e, t) {
     }
     const D = V_(n, s, o), A = t.current();
     f.replaceChildren(...D.songs.map((E) => {
-      var re, j;
+      var re, R;
       const N = zr("li", "lrow" + (E.id === A ? " now" : "")), X = zr("button", "lt", E.title);
       if (X.type = "button", X.title = `Play “${E.title}”${E.artist ? ` by ${E.artist}` : ""}`, X.onclick = () => t.play(E.id), (re = t.explicit) != null && re.call(t, E.id)) {
         const M = zr("span", "exp", "E");
         M.title = "Explicit lyrics: only plays when you choose it", X.append(" ", M);
       }
-      if ((j = t.liked) != null && j.call(t, E.id)) {
+      if ((R = t.liked) != null && R.call(t, E.id)) {
         const M = zr("span", "find-liked", "♥");
         M.title = "You like this song", M.setAttribute("role", "img"), M.setAttribute("aria-label", "Liked"), N.append(X, M);
       } else N.append(X);
@@ -18810,8 +18817,8 @@ function rM(e) {
     },
     bridge: async (c) => {
       d = document.createElement("iframe"), d.title = "Xtrata listening wallet", d.setAttribute("allow", `publickey-credentials-get ${c}; publickey-credentials-create ${c}`), d.referrerPolicy = "no-referrer";
-      const h = new Promise((ge, Ce) => {
-        d.addEventListener("load", () => ge(), { once: !0 }), setTimeout(() => Ce(new Error("The listening wallet did not load.")), 15e3);
+      const h = new Promise((ge, Le) => {
+        d.addEventListener("load", () => ge(), { once: !0 }), setTimeout(() => Le(new Error("The listening wallet did not load.")), 15e3);
       });
       d.src = c + "/", o.replaceChildren(d), await h;
       const m = new kx({ walletOrigin: c, frame: d, timeoutMs: 30 * 6e4 }), p = /* @__PURE__ */ new Set([
@@ -18830,9 +18837,9 @@ function rM(e) {
         "listening.forget",
         "listening.signListener",
         "listening.signCompilation"
-      ]), Y = (ge, Ce) => p.has(ge) ? m.request(ge, Ce) : Promise.race([
-        m.request(ge, Ce),
-        new Promise((He, pt) => setTimeout(() => pt(new Error("The listening wallet is not answering.")), 1e4))
+      ]), Y = (ge, Le) => p.has(ge) ? m.request(ge, Le) : Promise.race([
+        m.request(ge, Le),
+        new Promise((Oe, pt) => setTimeout(() => pt(new Error("The listening wallet is not answering.")), 1e4))
       ]);
       return await Y("listening.status"), { request: Y };
     },
@@ -18888,7 +18895,7 @@ function rM(e) {
         }
       }
     },
-    changed: () => St(l.snapshot()),
+    changed: () => xt(l.snapshot()),
     // A gifted wallet returns to whoever paid for the gift (the gift record), else to its first funder.
     funder: (c) => {
       var h, m;
@@ -18950,27 +18957,27 @@ function rM(e) {
     nameOf: (c) => Mo(c) ?? void 0,
     likeConfirmed: (c, h) => window.dispatchEvent(new CustomEvent("xtrata:radio-like-confirmed", { detail: { song: c, liked: h } })),
     likeFailed: (c) => window.dispatchEvent(new CustomEvent("xtrata:radio-like-failed", { detail: { song: c } }))
-  }), g = (c, h, m, p, Y, ge) => new Promise((Ce, He) => pm({
+  }), g = (c, h, m, p, Y, ge) => new Promise((Le, Oe) => pm({
     recipient: p,
     amount: Y.toString(),
     memo: ge,
     stxAddress: m,
     network: new lu(),
     appDetails: { name: c, icon: "/favicon.svg" },
-    onFinish: (pt) => Ce(pt.txId || ""),
-    onCancel: () => He(new Error(h)),
-    onError: He
+    onFinish: (pt) => Le(pt.txId || ""),
+    onCancel: () => Oe(new Error(h)),
+    onError: Oe
   })), w = (c, h) => new Promise((m, p) => {
-    var He, pt;
-    const Y = ((He = h.shares) == null ? void 0 : He.contract) ?? ((pt = h.split) == null ? void 0 : pt.contract);
+    var Oe, pt;
+    const Y = ((Oe = h.shares) == null ? void 0 : Oe.contract) ?? ((pt = h.split) == null ? void 0 : pt.contract);
     if (!Y) {
       p(new Error("That order is paid in one go to the artist."));
       return;
     }
-    const [ge, Ce] = Y.split(".");
+    const [ge, Le] = Y.split(".");
     fL({
       contractAddress: ge,
-      contractName: Ce,
+      contractName: Le,
       functionName: "send-many",
       // Paid per song: every holder's part, then the plays; plays included: the artist, then the plays.
       functionArgs: h.shares ? WL(h.shares, h.memo) : JL({ ...h.split, memo: h.memo }),
@@ -18984,7 +18991,7 @@ function rM(e) {
       onError: p
     });
   }), k = (c) => D.incomingStarter() && c.canAnother && c.hadGift === !1 && !c.main && c.listening && !c.createdHere && !c.brandNew && ["locked", "ready", "fund", "over", "link"].includes(c.step) && !c.busy ? () => void l.create({ quick: !0, another: !0 }) : null, S = (c) => k(c) && c.canForget ? () => {
-    L.start(c), St(l.snapshot());
+    L.start(c), xt(l.snapshot());
   } : null, L = UB({
     json: f,
     unlock: () => void l.unlock(),
@@ -18992,8 +18999,8 @@ function rM(e) {
     forget: () => l.forget(),
     backup: () => void l.backup(),
     keepBoth: (c) => k(c),
-    who: (c) => $t(c),
-    changed: () => St(l.snapshot()),
+    who: (c) => St(c),
+    changed: () => xt(l.snapshot()),
     store: {
       get: (c) => {
         try {
@@ -19013,7 +19020,7 @@ function rM(e) {
       var h;
       return BigInt(((h = c.gate) == null ? void 0 : h.limits.returnFee) ?? "3000");
     }
-  }), O = () => ({ quick: !!D.incomingStarter(), ...L.claiming() ? { another: !0 } : {} }), D = nB({
+  }), U = () => ({ quick: !!D.incomingStarter(), ...L.claiming() ? { another: !0 } : {} }), D = nB({
     json: f,
     main: () => {
       const c = r.load();
@@ -19030,10 +19037,10 @@ function rM(e) {
     claimNew: (c) => k(c),
     replaceOld: (c) => S(c),
     album: { bind: (c) => l.bindAlbum(c), arrived: async (c, h, m, p) => {
-      j.invalidate(), await l.albumArriving(c, h, m, p);
+      R.invalidate(), await l.albumArriving(c, h, m, p);
     } },
-    who: (c) => $t(c),
-    changed: () => St(l.snapshot()),
+    who: (c) => St(c),
+    changed: () => xt(l.snapshot()),
     store: {
       get: (c) => {
         try {
@@ -19063,7 +19070,7 @@ function rM(e) {
   }, X = document.getElementById("mastersBox"), re = X ? m_(X, {
     json: f,
     now: Date.now,
-    changed: () => St(l.snapshot()),
+    changed: () => xt(l.snapshot()),
     signEdition: (c, h, m) => l.signEdition(c, h, m),
     signStatement: (c, h, m) => l.signEditionStatement(c, h, m),
     show: (c) => window.dispatchEvent(new CustomEvent(c === "you" ? "xtrata:radio-panel" : "xtrata:radio-masters-open")),
@@ -19077,7 +19084,7 @@ function rM(e) {
     },
     who: (c) => {
       try {
-        return $t(c);
+        return St(c);
       } catch {
         return `${c.slice(0, 6)}…${c.slice(-4)}`;
       }
@@ -19086,7 +19093,7 @@ function rM(e) {
       var h, m;
       (m = (h = window.XtrataRadio) == null ? void 0 : h.playToken) == null || m.call(h, c), window.dispatchEvent(new CustomEvent("xtrata:radio-listen"));
     }
-  }) : null, j = fB({
+  }) : null, R = fB({
     json: f,
     open: A,
     store: {
@@ -19105,7 +19112,7 @@ function rM(e) {
       }
     },
     now: Date.now,
-    changed: () => St(l.snapshot()),
+    changed: () => xt(l.snapshot()),
     archived: (c) => ye.isArchived(c)
   }), M = {
     get: (c) => {
@@ -19164,7 +19171,7 @@ function rM(e) {
       return Number((h = await f("/radio/gift/slots?root=" + encodeURIComponent(c))) == null ? void 0 : h.next);
     }, bind: (c) => l.bindAlbum(c) },
     albumArrived: () => {
-      j.invalidate(), St(l.snapshot());
+      R.invalidate(), xt(l.snapshot());
     },
     copies: (c, h) => {
       var m;
@@ -19175,10 +19182,10 @@ function rM(e) {
       return { address: h, unlocked: !!h && ["ready", "fund", "over", "link"].includes(c.step) };
     },
     open: (c) => Z(c, !0),
-    who: (c) => $t(c),
+    who: (c) => St(c),
     art: { song: (c, h) => h && vo(String(c)) || Jl(String(c)), cover: (c) => Oa(c) },
     audition: NB({
-      changed: () => St(l.snapshot()),
+      changed: () => xt(l.snapshot()),
       quiet: () => {
         var h;
         const c = window.XtrataRadio;
@@ -19188,7 +19195,7 @@ function rM(e) {
         }
       }
     }),
-    changed: () => St(l.snapshot()),
+    changed: () => xt(l.snapshot()),
     store: {
       get: (c) => {
         try {
@@ -19230,7 +19237,7 @@ function rM(e) {
     linked: () => l.snapshot().linked,
     setReturnTo: (c) => l.setReturnAddress(c),
     busy: () => !!l.snapshot().busy,
-    changed: () => St(l.snapshot()),
+    changed: () => xt(l.snapshot()),
     explorer: (c) => `https://explorer.hiro.so/txid/${c}?chain=mainnet`,
     store: {
       get: (c) => {
@@ -19263,9 +19270,9 @@ function rM(e) {
     },
     showBox: () => u(!0),
     nameOf: (c) => Mo(c) ?? void 0,
-    who: (c) => $t(c),
+    who: (c) => St(c),
     busy: () => !!l.snapshot().busy,
-    changed: () => St(l.snapshot()),
+    changed: () => xt(l.snapshot()),
     now: () => Date.now()
   }), $ = YB({
     json: f,
@@ -19277,24 +19284,24 @@ function rM(e) {
     readSongs: () => Ue.readSongs(),
     mainWallet: () => Ue.mainWallet(),
     sign: (c, h) => l.signCompilation(c, h),
-    who: (c) => $t(c),
+    who: (c) => St(c),
     showBox: () => u(!0),
     copy: (c) => Yh(c),
     link: (c) => `${location.origin}${location.pathname}?release=${c}`,
     openMasters: () => window.dispatchEvent(new CustomEvent("xtrata:radio-masters-open")),
     busy: () => !!l.snapshot().busy,
-    changed: () => St(l.snapshot())
+    changed: () => xt(l.snapshot())
   }), P = z ? HB(z) : null, ce = "xtrata.radio.award.later.v1";
-  let $e = "ready", Te = !1, Qe = (() => {
+  let Ie = "ready", Ne = !1, et = (() => {
     try {
       return Date.now() - Number(localStorage.getItem(ce) || 0) < 24 * 36e5;
     } catch {
       return !1;
     }
-  })(), Vt = !1;
-  const nt = "xtrata.radio.tier.v1";
+  })(), Xt = !1;
+  const tt = "xtrata.radio.tier.v1";
   let ke = (() => {
-    const c = M.get(nt);
+    const c = M.get(tt);
     return Wl(c) ? Vi(c) : null;
   })();
   const ne = (() => {
@@ -19304,7 +19311,7 @@ function rM(e) {
       return !1;
     }
   })();
-  function he(c) {
+  function fe(c) {
     var Y;
     if (c.listening && c.slot === 0 && ["fund", "ready", "over"].includes(c.step) && !(c.gift && c.gift.drop === void 0)) {
       let ge = null;
@@ -19313,7 +19320,7 @@ function rM(e) {
       } catch {
         ge = null;
       }
-      ((Y = c.award) == null ? void 0 : Y.state) === "claimed" && c.award.holds === !1 && (ge = null), ((ge == null ? void 0 : ge.id) ?? null) !== ((ke == null ? void 0 : ke.id) ?? null) && (ke = ge, M.set(nt, ge ? ge.id : null));
+      ((Y = c.award) == null ? void 0 : Y.state) === "claimed" && c.award.holds === !1 && (ge = null), ((ge == null ? void 0 : ge.id) ?? null) !== ((ke == null ? void 0 : ke.id) ?? null) && (ke = ge, M.set(tt, ge ? ge.id : null));
     }
     const h = document.documentElement;
     ke ? h.dataset.tier = ke.id : delete h.dataset.tier;
@@ -19324,7 +19331,7 @@ function rM(e) {
       p == null || p.remove();
       return;
     }
-    p || (p = F("span", "", "ppp-tier"), m.append(p)), p.dataset.tier = ke.id, p.textContent = `${ke.mark} ${ke.name.toUpperCase()} PLAYER`, p.title = `A ${ke.name} player from the Xtrata Music giveaway`;
+    p || (p = j("span", "", "ppp-tier"), m.append(p)), p.dataset.tier = ke.id, p.textContent = `${ke.mark} ${ke.name.toUpperCase()} PLAYER`, p.title = `A ${ke.name} player from the Xtrata Music giveaway`;
   }
   const te = (() => {
     var c;
@@ -19341,10 +19348,10 @@ function rM(e) {
     target: window,
     env: () => ({ userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints || 0, standalone: te })
   });
-  let R = b.on ? K_ : null, se = !1, xe = 0, be = "";
+  let F = b.on ? K_ : null, se = !1, xe = 0, be = "";
   b.on && f("/radio/giveaway/players/intro").then((c) => {
-    const h = c && c.song === null ? null : Y_(c == null ? void 0 : c.song) ? c.song : R;
-    h !== R && !se && (R = h, St(l.snapshot()));
+    const h = c && c.song === null ? null : Y_(c == null ? void 0 : c.song) ? c.song : F;
+    h !== F && !se && (F = h, xt(l.snapshot()));
   }).catch(() => {
   });
   const H = (() => {
@@ -19358,18 +19365,18 @@ function rM(e) {
     }
   })(), ie = (c) => {
     var p, Y, ge;
-    if (!se || R === null) return !1;
+    if (!se || F === null) return !1;
     if (Date.now() - xe > W_ || c.step === "ready")
       return c.step !== "ready" && (se = !1), !1;
     const h = (Y = (p = window.XtrataRadio) == null ? void 0 : p.getState) == null ? void 0 : Y.call(p), m = Number((ge = h == null ? void 0 : h.nowPlaying) == null ? void 0 : ge.tokenId);
-    return Date.now() - xe < 2e4 && !Number.isSafeInteger(m) ? !0 : m !== R ? (se = !1, !1) : !0;
+    return Date.now() - xe < 2e4 && !Number.isSafeInteger(m) ? !0 : m !== F ? (se = !1, !1) : !0;
   };
   function ue() {
     const c = window.XtrataRadio;
-    if (!(R === null || !(c != null && c.playToken))) {
-      se = !0, xe = Date.now(), l.holdFirstPlay(), St(l.snapshot());
+    if (!(F === null || !(c != null && c.playToken))) {
+      se = !0, xe = Date.now(), l.holdFirstPlay(), xt(l.snapshot());
       try {
-        c.playToken(R);
+        c.playToken(F);
       } catch {
         se = !1;
       }
@@ -19377,92 +19384,92 @@ function rM(e) {
   }
   const V = () => {
     var p, Y;
-    if (!se || R === null) return null;
-    const c = (Y = (p = window.XtrataRadio) == null ? void 0 : p.getState) == null ? void 0 : Y.call(p), h = c != null && c.nowPlaying && Number(c.nowPlaying.tokenId) === R ? c.nowPlaying : null, m = Nd.get(R);
-    return { title: (h == null ? void 0 : h.title) || (m == null ? void 0 : m.title) || "", artist: (h == null ? void 0 : h.artist) || (m == null ? void 0 : m.artist) || "", art: `/radio/artwork?id=${R}`, playing: !!(c != null && c.playing) };
-  }, oe = b.on && z ? xB(z) : null, fe = Date.now();
-  let rt = !1, at = null, Ae = (() => {
+    if (!se || F === null) return null;
+    const c = (Y = (p = window.XtrataRadio) == null ? void 0 : p.getState) == null ? void 0 : Y.call(p), h = c != null && c.nowPlaying && Number(c.nowPlaying.tokenId) === F ? c.nowPlaying : null, m = Nd.get(F);
+    return { title: (h == null ? void 0 : h.title) || (m == null ? void 0 : m.title) || "", artist: (h == null ? void 0 : h.artist) || (m == null ? void 0 : m.artist) || "", art: `/radio/artwork?id=${F}`, playing: !!(c != null && c.playing) };
+  }, oe = b.on && z ? xB(z) : null, he = Date.now();
+  let nt = !1, it = null, Ae = (() => {
     try {
       return sessionStorage.getItem("xtrata.radio.novice.full") === "1";
     } catch {
       return !1;
     }
   })();
-  const De = () => {
+  const Fe = () => {
     Ae = !0;
     try {
       sessionStorage.setItem("xtrata.radio.novice.full", "1");
     } catch {
     }
-    St(l.snapshot());
-  }, _e = (c, h) => {
+    xt(l.snapshot());
+  }, ht = (c, h) => {
     var ge;
     if (!oe || h || Ae) return null;
-    if (!c.gate || c.step === "loading" || (rt = !0), !rt) return Date.now() - fe < 1e4 ? "checking" : null;
+    if (!c.gate || c.step === "loading" || (nt = !0), !nt) return Date.now() - he < 1e4 ? "checking" : null;
     if (!_(c) || L.active() && c.step !== "intro") return null;
     if (c.step === "intro" || c.step === "unsupported") return D.incomingStarter() ? "gift" : "new";
     if (c.step === "locked") return "back";
-    const p = c.slot === 0 && !((ge = c.gift) != null && ge.player), Y = p && !c.entries.some((Ce) => Ce.kind === "play");
-    return c.step === "fund" && Y ? c.depositPending ? "arriving" : "empty" : c.step === "ready" && p && (at === "landed" || at === "arriving" && (Y || se)) ? "landed" : c.step === "loading" && at !== "checking" ? at : null;
+    const p = c.slot === 0 && !((ge = c.gift) != null && ge.player), Y = p && !c.entries.some((Le) => Le.kind === "play");
+    return c.step === "fund" && Y ? c.depositPending ? "arriving" : "empty" : c.step === "ready" && p && (it === "landed" || it === "arriving" && (Y || se)) ? "landed" : c.step === "loading" && it !== "checking" ? it : null;
   };
-  let Fe = !1;
-  const et = (() => {
+  let Ee = !1;
+  const Ye = (() => {
     try {
       return q_(navigator.userAgent);
     } catch {
       return !1;
     }
   })();
-  function tt(c, h, m = [], p) {
+  function He(c, h, m = [], p) {
     if (!oe) return;
-    const Y = p !== void 0 ? p : _e(c, h);
-    if (at = Y, delete document.documentElement.dataset.noviceBoot, !Y) {
+    const Y = p !== void 0 ? p : ht(c, h);
+    if (it = Y, delete document.documentElement.dataset.noviceBoot, !Y) {
       oe.render(null, h);
       return;
     }
     const ge = [...m];
-    Y === "arriving" && c.arrival && ge.push(Cd(c.arrival)), c.step === "unsupported" ? ge.push(F("p", "This browser cannot make a player. Open this page in Safari or Chrome.", "ppp-warn")) : c.error && ge.push(F("p", c.error, "ppp-warn"));
-    const Ce = Y === "gift" ? D.incomingStarter() : null;
-    Ce && (R === null || et) && !Fe && c.step === "intro" && !c.busy && !c.armed && !c.error && !ts && (Fe = !0, l.create({ quick: !0, ...L.claiming() ? { another: !0 } : {} })), oe.render({
+    Y === "arriving" && c.arrival && ge.push(Cd(c.arrival)), c.step === "unsupported" ? ge.push(j("p", "This browser cannot make a player. Open this page in Safari or Chrome.", "ppp-warn")) : c.error && ge.push(j("p", c.error, "ppp-warn"));
+    const Le = Y === "gift" ? D.incomingStarter() : null;
+    Le && (F === null || Ye) && !Ee && c.step === "intro" && !c.busy && !c.armed && !c.error && !ts && (Ee = !0, l.create({ quick: !0, ...L.claiming() ? { another: !0 } : {} })), oe.render({
       mode: Y,
       status: ge,
       asking: !!c.busy || c.armed,
       busy: !!c.busy,
       canStart: (c.step === "intro" || c.step === "locked") && !ts,
-      plays: Ce ? Ce.plays : Y === "landed" ? c.playsLeft : null,
-      from: (Ce == null ? void 0 : Ce.from) ?? null,
+      plays: Le ? Le.plays : Y === "landed" ? c.playsLeft : null,
+      from: (Le == null ? void 0 : Le.from) ?? null,
       tier: ke,
       mystery: ne,
       spot: H,
       installed: te,
-      intro: Ce && R !== null && !et && c.step === "intro" ? { ready: !0 } : null,
+      intro: Le && F !== null && !Ye && c.step === "intro" ? { ready: !0 } : null,
       now: V(),
-      albums: Y === "landed" ? It.map((He) => ({ title: He.title, by: He.subtitle, cover: Oa(He.cover), run: () => {
-        De(), Z(He, !0);
+      albums: Y === "landed" ? It.map((Oe) => ({ title: Oe.title, by: Oe.subtitle, cover: Oa(Oe.cover), run: () => {
+        Fe(), Z(Oe, !0);
       } })) : [],
       claimNew: Y === "back" ? k(c) : null,
       replaceOld: Y === "back" ? S(c) : null,
       start: () => {
-        Ce && R !== null && !et && ue(), l.create(O());
+        Le && F !== null && !Ye && ue(), l.create(U());
       },
       unlock: () => void l.unlock(),
       returning: () => void l.unlock(!0),
       restock: () => B(),
       full: () => {
-        var en, Ct, xt;
-        const He = window.XtrataRadio, pt = Y === "landed" && !((Ct = (en = He == null ? void 0 : He.getState) == null ? void 0 : en.call(He)) != null && Ct.playing);
-        se = !1, De(), pt && ((xt = He == null ? void 0 : He.playPause) == null || xt.call(He));
+        var en, Ct, kt;
+        const Oe = window.XtrataRadio, pt = Y === "landed" && !((Ct = (en = Oe == null ? void 0 : Oe.getState) == null ? void 0 : en.call(Oe)) != null && Ct.playing);
+        se = !1, Fe(), pt && ((kt = Oe == null ? void 0 : Oe.playPause) == null || kt.call(Oe));
       }
     });
   }
   oe && setTimeout(() => {
-    rt || St(l.snapshot());
+    nt || xt(l.snapshot());
   }, 10100), tl(() => {
-    (oe != null && oe.showing() || document.documentElement.dataset.asking || ye.wantsArt()) && St(l.snapshot());
+    (oe != null && oe.showing() || document.documentElement.dataset.asking || ye.wantsArt()) && xt(l.snapshot());
   });
-  const Ge = F_({
+  const We = F_({
     input: () => {
-      var Y, ge, Ce, He;
+      var Y, ge, Le, Oe;
       const c = l.snapshot();
       if (!["fund", "ready", "over"].includes(c.step)) return null;
       const h = c.slot === 0 ? { address: c.listening, balance: c.balance } : { address: c.root, balance: (Y = c.likeFunds) == null ? void 0 : Y.balance };
@@ -19474,24 +19481,24 @@ function rM(e) {
         incoming: 0n,
         fee: BigInt(((ge = c.gate) == null ? void 0 : ge.limits.playFee) ?? "300"),
         address: h.address,
-        switches: ((Ce = c.gate) == null ? void 0 : Ce.restock) ?? {},
+        switches: ((Le = c.gate) == null ? void 0 : Le.restock) ?? {},
         backedUp: c.backedUp,
         done: p.length ? { plays: p.length, artists: new Set(p.map((pt) => pt.recipient)).size, likes: m.filter((pt) => pt.kind === "like" && pt.status === "confirmed" && pt.liked).length } : null,
-        arriving: c.slot === 0 ? c.depositPending : !!((He = c.likeFunds) != null && He.pending)
+        arriving: c.slot === 0 ? c.depositPending : !!((Oe = c.likeFunds) != null && Oe.pending)
       };
     },
     copyButton: (c, h, m, p) => Yr(c, h, m, p, () => {
-      St(l.snapshot());
+      xt(l.snapshot());
     })
   }), B = () => {
     if (!l.snapshot().unproven) {
-      Ge.open();
+      We.open();
       return;
     }
     l.prove().then((c) => {
-      c && Ge.open();
+      c && We.open();
     });
-  }, U = document.getElementById("albumList"), ae = U ? rw(U, q, { list: !0 }) : null, de = "xtrata.radio.album.last.v1", Ie = () => {
+  }, O = document.getElementById("albumList"), ae = O ? rw(O, q, { list: !0 }) : null, de = "xtrata.radio.album.last.v1", Ce = () => {
     try {
       const c = JSON.parse(localStorage.getItem(de) || "null");
       return c && typeof c.root == "string" && Number.isSafeInteger(c.slot) && c.slot > 0 && c.player && Array.isArray(c.player.tracks) ? c : null;
@@ -19499,11 +19506,11 @@ function rM(e) {
       return null;
     }
   };
-  let ct = "";
-  const Be = (c) => {
+  let at = "";
+  const _e = (c) => {
     const h = JSON.stringify(c);
-    if (h !== ct) {
-      ct = h;
+    if (h !== at) {
+      at = h;
       try {
         localStorage.setItem(de, h);
       } catch {
@@ -19514,11 +19521,11 @@ function rM(e) {
   window.XtrataRadioLikeHandler = (c) => {
     var m;
     if (!c || !Number.isSafeInteger(c.song) || c.song < 0) return !1;
-    (m = l.snapshot().likeFunds) != null && m.album && (Ft = !0), po();
-    const h = fr(c.song, { title: c.title, artist: c.artist });
+    (m = l.snapshot().likeFunds) != null && m.album && (jt = !0), po();
+    const h = hr(c.song, { title: c.title, artist: c.artist });
     return l.heart({ song: c.song, title: h.title || void 0, artist: h.artist || void 0, likedBy: Array.isArray(c.likedBy) ? c.likedBy : void 0 });
   };
-  let ze;
+  let Ve;
   window.XtrataRadioListeningIdentity = () => {
     const c = l.snapshot();
     return c.solo && c.step !== "off" && c.step !== "elsewhere" ? c.listening : void 0;
@@ -19526,13 +19533,13 @@ function rM(e) {
   const je = (c) => {
     var m, p;
     const h = window.XtrataRadioListeningIdentity();
-    h !== ze && (ze = h, (p = (m = window.XtrataRadio) == null ? void 0 : m.refreshLikes) == null || p.call(m));
+    h !== Ve && (Ve = h, (p = (m = window.XtrataRadio) == null ? void 0 : m.refreshLikes) == null || p.call(m));
   };
   let It = [], on = 0, dn = !1, I = null;
   const Q = (c) => {
     var h, m;
     dn || !((m = (h = c.gate) == null ? void 0 : h.gifts) != null && m.enabled) || Date.now() - on < 6e4 || (on = Date.now(), f("/radio/gift/featured").then((p) => {
-      It = (Array.isArray(p == null ? void 0 : p.players) ? p.players : []).filter((Y) => Y && typeof Y.id == "string" && typeof Y.title == "string" && Array.isArray(Y.tracks) && Y.tracks.length > 0).slice(0, 6), dn = !0, It.length && St(l.snapshot());
+      It = (Array.isArray(p == null ? void 0 : p.players) ? p.players : []).filter((Y) => Y && typeof Y.id == "string" && typeof Y.title == "string" && Array.isArray(Y.tracks) && Y.tracks.length > 0).slice(0, 6), dn = !0, It.length && xt(l.snapshot());
     }).catch(() => {
     }));
   }, le = (c) => {
@@ -19540,49 +19547,49 @@ function rM(e) {
     return I && c.slot === 0 && !((h = c.gift) != null && h.player) && ["ready", "fund", "loading"].includes(c.step) ? I : null;
   }, Z = (c, h = !1) => {
     var p, Y;
-    I = c, St(l.snapshot());
+    I = c, xt(l.snapshot());
     const m = c && h ? Ur(c)[0] : null;
     m && ((Y = (p = window.XtrataRadio) == null ? void 0 : p.playToken) == null || Y.call(p, m.id));
   }, ee = /* @__PURE__ */ new Map(), ve = () => {
-    var pt, en, Ct, xt, Lt, st, Yt, wt, _n;
-    const c = l.snapshot(), h = [], m = /* @__PURE__ */ new Set(), p = (ut) => Ur(ut).map((Wt) => ({ id: Wt.id, title: Wt.title })), Y = (ut) => {
-      var ar, $s;
-      const Wt = (ar = ut == null ? void 0 : ut.edition) == null ? void 0 : ar.content, Mn = typeof (($s = Wt == null ? void 0 : Wt.notes) == null ? void 0 : $s.liner) == "string" && Wt.notes.liner ? Wt.notes.liner : "", ro = Array.isArray(Wt == null ? void 0 : Wt.songNotes) ? Wt.songNotes.filter((er) => Number.isSafeInteger(er == null ? void 0 : er.id) && typeof (er == null ? void 0 : er.note) == "string") : [];
-      return { ...Mn ? { liner: Mn } : {}, ...ro.length ? { songNotes: Object.fromEntries(ro.map((er) => [er.id, er.note])) } : {} };
+    var pt, en, Ct, kt, Lt, ot, Yt, wt, _n;
+    const c = l.snapshot(), h = [], m = /* @__PURE__ */ new Set(), p = (lt) => Ur(lt).map((Wt) => ({ id: Wt.id, title: Wt.title })), Y = (lt) => {
+      var Wn, ss;
+      const Wt = (Wn = lt == null ? void 0 : lt.edition) == null ? void 0 : Wn.content, Mn = typeof ((ss = Wt == null ? void 0 : Wt.notes) == null ? void 0 : ss.liner) == "string" && Wt.notes.liner ? Wt.notes.liner : "", ro = Array.isArray(Wt == null ? void 0 : Wt.songNotes) ? Wt.songNotes.filter((tr) => Number.isSafeInteger(tr == null ? void 0 : tr.id) && typeof (tr == null ? void 0 : tr.note) == "string") : [];
+      return { ...Mn ? { liner: Mn } : {}, ...ro.length ? { songNotes: Object.fromEntries(ro.map((tr) => [tr.id, tr.note])) } : {} };
     };
     ee.clear();
     const ge = c.slot === 0 && !((pt = c.gift) != null && pt.player);
-    for (const ut of It)
-      m.add(ut.id), ee.set(ut.id, ut), h.push({ key: "f:" + ut.id, id: ut.id, title: ut.title, by: ut.subtitle, format: "cd", songs: p(ut), removable: !1, archived: ye.isArchived(ut.id), playing: ge && (I == null ? void 0 : I.id) === ut.id });
-    const Ce = new Set(j.all().map((ut) => {
+    for (const lt of It)
+      m.add(lt.id), ee.set(lt.id, lt), h.push({ key: "f:" + lt.id, id: lt.id, title: lt.title, by: lt.subtitle, format: "cd", songs: p(lt), removable: !1, archived: ye.isArchived(lt.id), playing: ge && (I == null ? void 0 : I.id) === lt.id });
+    const Le = new Set(R.all().map((lt) => {
       var Wt;
-      return (Wt = ut.player) == null ? void 0 : Wt.id;
-    }).filter(Boolean)), He = new Map(ye.all().map((ut) => [ut.id, ut]));
-    for (const ut of ye.all()) {
-      if (m.has(ut.id) || Ce.has(ut.id)) continue;
-      m.add(ut.id), ee.set(ut.id, ut);
-      const Wt = (Ct = (en = ut.edition) == null ? void 0 : en.content) == null ? void 0 : Ct.size;
+      return (Wt = lt.player) == null ? void 0 : Wt.id;
+    }).filter(Boolean)), Oe = new Map(ye.all().map((lt) => [lt.id, lt]));
+    for (const lt of ye.all()) {
+      if (m.has(lt.id) || Le.has(lt.id)) continue;
+      m.add(lt.id), ee.set(lt.id, lt);
+      const Wt = (Ct = (en = lt.edition) == null ? void 0 : en.content) == null ? void 0 : Ct.size;
       h.push({
-        key: "r:" + ut.id,
-        id: ut.id,
-        title: ut.title,
-        by: ut.subtitle || $t(ut.artist),
-        format: ((Lt = (xt = ut.edition) == null ? void 0 : xt.content) == null ? void 0 : Lt.format) === "vinyl" ? "vinyl" : "cd",
-        songs: p(ut),
-        ...Y(ut),
-        ...ut.copy ? { copy: Wt ? `No. ${ut.copy} of ${Wt.toLocaleString()}` : `No. ${ut.copy}` } : {},
+        key: "r:" + lt.id,
+        id: lt.id,
+        title: lt.title,
+        by: lt.subtitle || St(lt.artist),
+        format: ((Lt = (kt = lt.edition) == null ? void 0 : kt.content) == null ? void 0 : Lt.format) === "vinyl" ? "vinyl" : "cd",
+        songs: p(lt),
+        ...Y(lt),
+        ...lt.copy ? { copy: Wt ? `No. ${lt.copy} of ${Wt.toLocaleString()}` : `No. ${lt.copy}` } : {},
         removable: !0,
-        archived: ye.isArchived(ut.id),
-        playing: ge && (I == null ? void 0 : I.id) === ut.id
+        archived: ye.isArchived(lt.id),
+        playing: ge && (I == null ? void 0 : I.id) === lt.id
       });
     }
-    for (const ut of j.all()) {
-      const Wt = ut.player;
+    for (const lt of R.all()) {
+      const Wt = lt.player;
       if (!Wt) continue;
-      ee.set("s:" + ut.slot, Wt);
-      const Mn = He.get(Wt.id), ro = (Yt = (st = Mn == null ? void 0 : Mn.edition) == null ? void 0 : st.content) == null ? void 0 : Yt.size;
+      ee.set("s:" + lt.slot, Wt);
+      const Mn = Oe.get(Wt.id), ro = (Yt = (ot = Mn == null ? void 0 : Mn.edition) == null ? void 0 : ot.content) == null ? void 0 : Yt.size;
       h.push({
-        key: "s:" + ut.slot,
+        key: "s:" + lt.slot,
         id: Wt.id,
         title: Wt.title,
         by: Wt.subtitle,
@@ -19592,11 +19599,11 @@ function rM(e) {
         ...Mn != null && Mn.copy ? { copy: ro ? `No. ${Mn.copy} of ${ro.toLocaleString()}` : `No. ${Mn.copy}` } : {},
         removable: !1,
         archived: ye.isArchived(Wt.id),
-        playing: c.slot === ut.slot
+        playing: c.slot === lt.slot
       });
     }
     return h;
-  }, We = () => window.dispatchEvent(new CustomEvent("xtrata:radio-listen")), Ve = (c) => {
+  }, Je = () => window.dispatchEvent(new CustomEvent("xtrata:radio-listen")), Xe = (c) => {
     var h, m;
     c && ((m = (h = window.XtrataRadio) == null ? void 0 : h.playToken) == null || m.call(h, c));
   }, Me = V2({
@@ -19617,16 +19624,16 @@ function rM(e) {
       if (c.key.startsWith("s:")) {
         const ge = Number(c.key.slice(2));
         if (m.slot === ge) {
-          Ve(h), We();
+          Xe(h), Je();
           return;
         }
         Promise.resolve(l.openAlbum(ge)).then(() => {
-          const Ce = l.snapshot();
-          if (Ce.slot !== ge || Ce.error) {
+          const Le = l.snapshot();
+          if (Le.slot !== ge || Le.error) {
             window.dispatchEvent(new CustomEvent("xtrata:radio-panel"));
             return;
           }
-          setTimeout(() => Ve(h), 300), We();
+          setTimeout(() => Xe(h), 300), Je();
         });
         return;
       }
@@ -19634,10 +19641,10 @@ function rM(e) {
       if (!p) return;
       const Y = () => {
         if (c.playing && !h) {
-          We();
+          Je();
           return;
         }
-        Z(p, !h), Ve(h), We();
+        Z(p, !h), Xe(h), Je();
       };
       m.slot > 0 ? Promise.resolve(l.openAlbum(0)).then(() => {
         l.snapshot().slot === 0 && Y();
@@ -19650,11 +19657,11 @@ function rM(e) {
     remove: (c) => void ye.removeAlbum(c.id),
     note: () => ye.note(),
     busy: () => ye.busy()
-  }), Tt = document.getElementById("shopBox"), lt = () => document.documentElement.getAttribute("data-tab");
-  let At = !1;
-  const Xt = Tt ? a_({
+  }), Nt = document.getElementById("shopBox"), ct = () => document.documentElement.getAttribute("data-tab");
+  let Et = !1;
+  const Gt = Nt ? a_({
     json: f,
-    who: (c) => $t(c),
+    who: (c) => St(c),
     coverArt: (c) => {
       var m;
       const h = (m = Ur(c)[0]) == null ? void 0 : m.id;
@@ -19675,10 +19682,10 @@ function rM(e) {
     play: (c, h) => {
       const m = () => {
         if (!h && (I == null ? void 0 : I.id) === c.id) {
-          We();
+          Je();
           return;
         }
-        Z(c, !h), Ve(h);
+        Z(c, !h), Xe(h);
       };
       l.snapshot().slot > 0 ? Promise.resolve(l.openAlbum(0)).then(() => {
         l.snapshot().slot === 0 && m();
@@ -19688,7 +19695,7 @@ function rM(e) {
     buyBox: (c) => ye.buyBox(c),
     buyState: () => ye.buyState(),
     owned: (c) => ye.owned(c),
-    changed: () => St(l.snapshot()),
+    changed: () => xt(l.snapshot()),
     walkUrl: "https://xtrata.xyz/music/shop",
     store: {
       get: (c) => {
@@ -19705,38 +19712,38 @@ function rM(e) {
         }
       }
     }
-  }) : null, Dt = () => {
-    if (!Xt || !Tt) return;
-    const c = Xt.render(lt() === "shop");
-    Tt.firstChild !== c && Tt.replaceChildren(c), Xt.wants() && lt() !== "shop" && !At && (At = !0, window.dispatchEvent(new CustomEvent("xtrata:radio-shop-open")));
+  }) : null, Ft = () => {
+    if (!Gt || !Nt) return;
+    const c = Gt.render(ct() === "shop");
+    Nt.firstChild !== c && Nt.replaceChildren(c), Gt.wants() && ct() !== "shop" && !Et && (Et = !0, window.dispatchEvent(new CustomEvent("xtrata:radio-shop-open")));
   };
-  window.addEventListener("xtrata:radio-tab", () => St(l.snapshot())), Xt && ((H0 = document.querySelector("#tabs [data-t=shop]")) == null || H0.removeAttribute("hidden"));
-  let Et = Zh(), mn = null;
+  window.addEventListener("xtrata:radio-tab", () => xt(l.snapshot())), Gt && ((H0 = document.querySelector("#tabs [data-t=shop]")) == null || H0.removeAttribute("hidden"));
+  let $t = Zh(), mn = null;
   const qn = (c) => {
     const h = b.preview && !ts && c.step === "intro" ? D.incomingAlbum() : null;
-    return h ? (Et = Df(Et, { kind: "offer", album: h.player.id, already: K2(M).includes(h.player.id) }), cu(Et) ? h.player : null) : (Et = Df(Et, { kind: "withdraw" }), null);
+    return h ? ($t = Df($t, { kind: "offer", album: h.player.id, already: K2(M).includes(h.player.id) }), cu($t) ? h.player : null) : ($t = Df($t, { kind: "withdraw" }), null);
   }, hn = (c) => {
-    const h = Et.phase;
-    Et = Df(Et, c), Et.phase !== h && (Et.album && (Et.phase === "playing" || Et.phase === "done") && N_(M, Et.album), St(l.snapshot()));
+    const h = $t.phase;
+    $t = Df($t, c), $t.phase !== h && ($t.album && ($t.phase === "playing" || $t.phase === "done") && N_(M, $t.album), xt(l.snapshot()));
   };
   setInterval(() => {
-    Et.phase === "playing" && hn({ kind: "tick", at: Date.now() });
+    $t.phase === "playing" && hn({ kind: "tick", at: Date.now() });
   }, 5e3);
   let To = "", Fr, ya = !1, Br = !1, ma;
   const No = (c, h) => {
-    var ut, Wt, Mn, ro, ar, $s, er, dt, nn, an;
+    var lt, Wt, Mn, ro, Wn, ss, tr, ut, nn, an;
     const m = window.XtrataRadio;
     if (!(m != null && m.setGiftPlayer) || !(m != null && m.setGiftStop)) return;
-    const p = h.depositPending && c.step === "fund" && ((ut = c.giftStop) == null ? void 0 : ut.reason) === "out" ? { reason: "arriving", text: "YOUR PLAYS ARE ARRIVING" } : c.giftStop, Y = mn, ge = ie(c), Ce = p ? _(c) ? I_(p.reason, p.text) : p.text : null, He = Y || ge ? null : Ce ?? (t && (!((Wt = c.gate) != null && Wt.here) || c.step === "off") ? "PAID RADIO IS UNAVAILABLE" : null), pt = c.slot === 0 && !((Mn = c.gift) != null && Mn.player) && !c.entries.some((Wn) => Wn.kind === "play"), en = !!oe && !Ae && _(c) && (c.step === "intro" || c.step === "unsupported" || c.step === "locked" || c.step === "fund" && pt), Ct = (p == null ? void 0 : p.reason) === "arriving" || (p == null ? void 0 : p.reason) === "tab" || en, xt = !!He && !Ct, Lt = xt ? null : He;
-    xt !== ma && ((ro = m.setSample) == null || ro.call(m, xt), ma = xt), Lt && Lt !== Fr && (m.setGiftStop(Lt), Fr = Lt);
-    const st = c.step === "off" || c.step === "elsewhere" ? null : ((ar = c.gift) == null ? void 0 : ar.player) ?? Y ?? le(c) ?? null, Yt = st ? st.id + ":" + st.cover + ":" + st.tracks.map((Wn) => Wn.id).join(",") : "";
-    Yt !== To && (m.setGiftPlayer(st ? { id: st.id, title: st.title, subtitle: st.subtitle, tracks: Ur(st).map((Wn) => Wn.id), hidden: (($s = VL(st)) == null ? void 0 : $s.id) ?? null, cover: st.cover } : null), To = Yt), Lt !== Fr && (m.setGiftStop(Lt), Fr = Lt);
+    const p = h.depositPending && c.step === "fund" && ((lt = c.giftStop) == null ? void 0 : lt.reason) === "out" ? { reason: "arriving", text: "YOUR PLAYS ARE ARRIVING" } : c.giftStop, Y = mn, ge = ie(c), Le = p ? _(c) ? I_(p.reason, p.text) : p.text : null, Oe = Y || ge ? null : Le ?? (t && (!((Wt = c.gate) != null && Wt.here) || c.step === "off") ? "PAID RADIO IS UNAVAILABLE" : null), pt = c.slot === 0 && !((Mn = c.gift) != null && Mn.player) && !c.entries.some((Jn) => Jn.kind === "play"), en = !!oe && !Ae && _(c) && (c.step === "intro" || c.step === "unsupported" || c.step === "locked" || c.step === "fund" && pt), Ct = (p == null ? void 0 : p.reason) === "arriving" || (p == null ? void 0 : p.reason) === "tab" || en, kt = !!Oe && !Ct, Lt = kt ? null : Oe;
+    kt !== ma && ((ro = m.setSample) == null || ro.call(m, kt), ma = kt), Lt && Lt !== Fr && (m.setGiftStop(Lt), Fr = Lt);
+    const ot = c.step === "off" || c.step === "elsewhere" ? null : ((Wn = c.gift) == null ? void 0 : Wn.player) ?? Y ?? le(c) ?? null, Yt = ot ? ot.id + ":" + ot.cover + ":" + ot.tracks.map((Jn) => Jn.id).join(",") : "";
+    Yt !== To && (m.setGiftPlayer(ot ? { id: ot.id, title: ot.title, subtitle: ot.subtitle, tracks: Ur(ot).map((Jn) => Jn.id), hidden: ((ss = VL(ot)) == null ? void 0 : ss.id) ?? null, cover: ot.cover } : null), To = Yt), Lt !== Fr && (m.setGiftStop(Lt), Fr = Lt);
     const wt = !ge && (p == null ? void 0 : p.reason) === "arriving";
-    wt !== Br && ((er = m.setGiftWait) == null || er.call(m, wt), Br = wt);
-    const _n = !!st && (!!Y || !!((dt = c.albumLock) != null && dt.locked));
+    wt !== Br && ((tr = m.setGiftWait) == null || tr.call(m, wt), Br = wt);
+    const _n = !!ot && (!!Y || !!((ut = c.albumLock) != null && ut.locked));
     _n !== ya && ((nn = m.setGiftLock) == null || nn.call(m, _n), ya = _n), ["locked", "intro", "wrong-wallet", "unsupported", "connect", "not-invited", "off", "elsewhere"].includes(c.step) && ((an = m.forgetWallets) == null || an.call(m));
   };
-  let Ft = !1;
+  let jt = !1;
   const Sn = /* @__PURE__ */ new Map(), wa = (c) => {
     if (!(c.step === "fund" && !c.depositPending && !!c.gift && !!c.listening && c.balance === 0n && !c.entries.some((p) => p.kind === "play") && (c.brandNew || c.createdHere))) return null;
     let m = Sn.get(c.listening);
@@ -19747,63 +19754,63 @@ function rM(e) {
   }, xn = (c) => (Number(c) / 1e6).toFixed(c < 1000n ? 6 : 4), Kn = (c) => {
     const h = Math.round((Date.now() - c) / 6e4);
     return h < 1 ? "now" : h < 60 ? `${h}m` : h < 1440 ? `${Math.round(h / 60)}h` : `${Math.round(h / 1440)}d`;
-  }, _r = (c) => `https://explorer.hiro.so/txid/${c}?chain=mainnet`, F = (c, h = "", m = "") => {
+  }, _r = (c) => `https://explorer.hiro.so/txid/${c}?chain=mainnet`, j = (c, h = "", m = "") => {
     const p = document.createElement(c);
     return h && (p.textContent = h), m && (p.className = m), p;
   }, bt = (c, h, m = "") => {
-    const p = F("button", c, m);
+    const p = j("button", c, m);
     return p.type = "button", p.onclick = h, p;
   }, Vn = (c, h) => {
-    const m = F("a", c);
+    const m = j("a", c);
     return m.href = h, m.target = "_blank", m.rel = "noopener", m;
   }, vi = 6, Sa = 20;
-  let bs = !1, Mr = !1;
+  let Ss = !1, Mr = !1;
   const _o = (c) => {
     const h = Math.round((Date.now() - c) / 6e4);
     return h < 1 ? "just now" : h < 60 ? `${h} min ago` : h < 1440 ? `${Math.round(h / 60)} h ago` : `${Math.round(h / 1440)} ${Math.round(h / 1440) === 1 ? "day" : "days"} ago`;
   };
   tl(() => {
-    Mr && St(l.snapshot());
+    Mr && xt(l.snapshot());
   });
   let es = null, Ai = location.hash === "#give";
   Ai && history.replaceState(null, "", location.pathname + location.search);
-  let Ss = !1;
-  const wc = DN((c) => pN({ address: c, network: "mainnet" }), () => St(l.snapshot())), Mo = (c) => wc.get(c), ts = b_(navigator.userAgent), Ei = (c, h) => {
-    const m = navigator.userAgent, p = x_(m), Y = `${location.origin}${location.pathname}${h ? `#gift=${h}` : ""}`, ge = [F("p", `You are in ${c}'s built-in browser, where passkeys often do not work. Open this page in ${p} to make your ${b.on ? "player" : "listening wallet"}${h ? b.on ? " and open your gift" : " and claim your gift" : ""}.`, "ppp-warn")], Ce = F("div", "", "ppp-open-row"), He = S_(Y, m);
-    if (He) {
-      const pt = F("a", `Open in ${p}`, "primary ppp-open-in");
-      pt.href = He, pt.dataset.homeAction = "radio:open-in-browser", Ce.append(pt);
+  let xs = !1;
+  const wc = DN((c) => pN({ address: c, network: "mainnet" }), () => xt(l.snapshot())), Mo = (c) => wc.get(c), ts = b_(navigator.userAgent), Ei = (c, h) => {
+    const m = navigator.userAgent, p = x_(m), Y = `${location.origin}${location.pathname}${h ? `#gift=${h}` : ""}`, ge = [j("p", `You are in ${c}'s built-in browser, where passkeys often do not work. Open this page in ${p} to make your ${b.on ? "player" : "listening wallet"}${h ? b.on ? " and open your gift" : " and claim your gift" : ""}.`, "ppp-warn")], Le = j("div", "", "ppp-open-row"), Oe = S_(Y, m);
+    if (Oe) {
+      const pt = j("a", `Open in ${p}`, "primary ppp-open-in");
+      pt.href = Oe, pt.dataset.homeAction = "radio:open-in-browser", Le.append(pt);
     }
-    return Ce.append(Yr("copy-page-link", "Copy link", () => Y, He ? "" : "primary", () => St(l.snapshot()))), ge.push(Ce, F("p", `If that does not open ${p}, use ${c}'s menu (••• or ⋮) and choose "Open in ${p === "your browser" ? "browser" : p}", or paste the copied link there.`, "ppp-mute")), ge;
-  }, $t = (c) => Mo(c) ?? Bo(c), no = (c) => c.slice(0, 2).map($t).join(" and ") + (c.length > 2 ? ` and ${c.length - 2} more` : ""), xs = /* @__PURE__ */ new Map();
+    return Le.append(Yr("copy-page-link", "Copy link", () => Y, Oe ? "" : "primary", () => xt(l.snapshot()))), ge.push(Le, j("p", `If that does not open ${p}, use ${c}'s menu (••• or ⋮) and choose "Open in ${p === "your browser" ? "browser" : p}", or paste the copied link there.`, "ppp-mute")), ge;
+  }, St = (c) => Mo(c) ?? Bo(c), no = (c) => c.slice(0, 2).map(St).join(" and ") + (c.length > 2 ? ` and ${c.length - 2} more` : ""), ks = /* @__PURE__ */ new Map();
   let ho = !1;
   const jr = (c) => !c || /^(?:Inscription )?#\d+$/.test(c.trim()), po = () => {
     ho || (ho = !0, fetch("/radio/counts?range=all&chainLikes=0", { cache: "no-store", signal: AbortSignal.timeout(2e4) }).then((c) => c.ok ? c.json() : null).then((c) => {
       for (const h of Array.isArray(c == null ? void 0 : c.tracks) ? c.tracks : []) {
         const m = Number(h == null ? void 0 : h.id);
-        Number.isSafeInteger(m) && xs.set(m, { title: typeof h.title == "string" ? h.title : void 0, artist: typeof h.artist == "string" ? h.artist : void 0 });
+        Number.isSafeInteger(m) && ks.set(m, { title: typeof h.title == "string" ? h.title : void 0, artist: typeof h.artist == "string" ? h.artist : void 0 });
       }
-      St(l.snapshot());
+      xt(l.snapshot());
     }).catch(() => {
       ho = !1;
     }));
-  }, fr = (c, h) => {
-    const m = xs.get(c), p = Xm(c, [m == null ? void 0 : m.title, h == null ? void 0 : h.title].find((ge) => !jr(ge)) || ""), Y = zm(c, (m == null ? void 0 : m.artist) || (h == null ? void 0 : h.artist) || "");
+  }, hr = (c, h) => {
+    const m = ks.get(c), p = Xm(c, [m == null ? void 0 : m.title, h == null ? void 0 : h.title].find((ge) => !jr(ge)) || ""), Y = zm(c, (m == null ? void 0 : m.artist) || (h == null ? void 0 : h.artist) || "");
     return { title: p, artist: Y };
   }, ns = (c) => {
-    const { title: h, artist: m } = fr(c.song, c);
+    const { title: h, artist: m } = hr(c.song, c);
     return h ? `“${h}”${m ? ` — ${m}` : ""}` : `Song #${c.song}${m ? ` — ${m}` : ""}`;
-  }, ks = { confirmed: "ppp-ok", pending: "ppp-warn", signed: "ppp-warn", unknown: "ppp-warn", prepared: "ppp-warn", failed: "ppp-bad", cancelled: "ppp-mute" }, bc = { confirmed: "confirmed", pending: "confirming", signed: "sending", unknown: "checking", prepared: "preparing", failed: "failed", cancelled: "cancelled" };
+  }, vs = { confirmed: "ppp-ok", pending: "ppp-warn", signed: "ppp-warn", unknown: "ppp-warn", prepared: "ppp-warn", failed: "ppp-bad", cancelled: "ppp-mute" }, bc = { confirmed: "confirmed", pending: "confirming", signed: "sending", unknown: "checking", prepared: "preparing", failed: "failed", cancelled: "cancelled" };
   function Sc(c) {
     return ["elsewhere", "connect", "not-invited", "unsupported", "loading"].includes(c.step) ? ["", ""] : c.step === "wrong-wallet" ? ["WRONG WALLET", "warn"] : c.step === "over" ? ["TOO MUCH", "bad"] : c.step === "locked" ? ["LOCKED", "mute"] : c.step === "intro" || c.step === "link" ? ["", ""] : c.step === "fund" ? c.depositPending ? ["ON ITS WAY", "warn"] : c.entries.length ? ["NO PLAYS", "bad"] : ["ADD PLAYS", "warn"] : c.payingOn && c.session && c.session.playsLeft > 0 ? ["ON", "ok"] : ["OFF", "mute"];
   }
-  function kr(c, h, m = "", p) {
-    const Y = F("dt", c), ge = F("dd", h, m);
+  function ar(c, h, m = "", p) {
+    const Y = j("dt", c), ge = j("dd", h, m);
     return p && ge.append(" ", p), [Y, ge];
   }
   const vr = document.getElementById("ppp-top"), wn = () => {
     window.dispatchEvent(new CustomEvent("xtrata:radio-panel")), (o.hidden || o.classList.contains("ppp-frame--rest") ? e : o).scrollIntoView({ behavior: "smooth", block: "center" }), e.classList.remove("ppp-flash"), e.offsetWidth, e.classList.add("ppp-flash");
-  }, hr = () => {
+  }, pr = () => {
     var h;
     const c = window.XtrataRadioConnectStacks;
     c ? c() : (h = document.getElementById("radio-wallet-connect")) == null || h.click();
@@ -19811,7 +19818,7 @@ function rM(e) {
     var h, m;
     const c = l.snapshot();
     if (c.step === "connect" || c.step === "wrong-wallet") {
-      hr();
+      pr();
       return;
     }
     if (c.step === "elsewhere" && ((h = c.gate) != null && h.radioUrl)) {
@@ -19825,39 +19832,39 @@ function rM(e) {
     wn();
   };
   vr && (vr.onclick = $i);
-  const go = (c, h, m, p = "") => c.standIn && !c.mainConnected ? bt(`Connect ${$t(c.standIn)} to add STX`, hr, p) : bt(h, m, p), Ii = (c) => {
+  const go = (c, h, m, p = "") => c.standIn && !c.mainConnected ? bt(`Connect ${St(c.standIn)} to add STX`, pr, p) : bt(h, m, p), Ii = (c) => {
     l.useLinked(c).then(() => wn());
   };
   let yo = null;
   const rs = () => {
-    const c = xw(l.snapshot(), $t);
+    const c = xw(l.snapshot(), St);
     return c.length ? yo || (yo = new Promise((h) => {
       var Ct;
-      const m = F("dialog", "", "ppp-connect");
+      const m = j("dialog", "", "ppp-connect");
       m.setAttribute("aria-labelledby", "ppp-connect-title");
       let p = null;
-      const Y = (xt) => {
-        p = xt, m.close();
+      const Y = (kt) => {
+        p = kt, m.close();
       };
       m.addEventListener("close", () => {
         m.remove(), yo = null, h(p);
-      }), m.addEventListener("click", (xt) => {
-        xt.target === m && Y(null);
+      }), m.addEventListener("click", (kt) => {
+        kt.target === m && Y(null);
       });
-      const ge = (xt, Lt, st, Yt, wt = !1) => {
-        const _n = F("button", "", "ppp-connect__opt " + st);
-        return _n.type = "button", _n.disabled = wt, _n.onclick = Yt, _n.append(F("b", xt), F("span", Lt)), _n;
-      }, Ce = F("h2", "Connect to Xtrata Music", "ppp-connect__title");
-      Ce.id = "ppp-connect-title";
-      const He = c.map((xt) => ge(xt.label, xt.detail, "is-music", () => {
-        if (Y("music"), xt.action === "linked" && xt.main) {
-          Ii(xt.main);
+      const ge = (kt, Lt, ot, Yt, wt = !1) => {
+        const _n = j("button", "", "ppp-connect__opt " + ot);
+        return _n.type = "button", _n.disabled = wt, _n.onclick = Yt, _n.append(j("b", kt), j("span", Lt)), _n;
+      }, Le = j("h2", "Connect to Xtrata Music", "ppp-connect__title");
+      Le.id = "ppp-connect-title";
+      const Oe = c.map((kt) => ge(kt.label, kt.detail, "is-music", () => {
+        if (Y("music"), kt.action === "linked" && kt.main) {
+          Ii(kt.main);
           return;
         }
-        const Lt = xw(l.snapshot(), $t).find((st) => st.action !== "linked");
+        const Lt = xw(l.snapshot(), St).find((ot) => ot.action !== "linked");
         (Lt == null ? void 0 : Lt.action) === "create" ? l.create() : (Lt == null ? void 0 : Lt.action) === "unlock" && l.unlock(), wn();
-      }, !!xt.disabled)), pt = ge("Xverse or Leather", "If you already use one.", "is-stacks", () => Y("stacks")), en = bt("Cancel", () => Y(null), "quiet ppp-connect__cancel");
-      m.append(Ce, ...He, pt, en), document.body.appendChild(m), m.showModal(), (Ct = He.find((xt) => !xt.disabled)) == null || Ct.focus();
+      }, !!kt.disabled)), pt = ge("Xverse or Leather", "If you already use one.", "is-stacks", () => Y("stacks")), en = bt("Cancel", () => Y(null), "quiet ppp-connect__cancel");
+      m.append(Le, ...Oe, pt, en), document.body.appendChild(m), m.showModal(), (Ct = Oe.find((kt) => !kt.disabled)) == null || Ct.focus();
     }), yo) : Promise.resolve("stacks");
   };
   window.XtrataRadioConnectChooser = rs;
@@ -19885,14 +19892,14 @@ function rM(e) {
     const Y = `Your player${m ? ` · ${m}` : ""} · ${h}. Tap to copy the address.`;
     Bn.title = Y, Bn.setAttribute("aria-label", Y);
   }
-  function vs(c) {
+  function As(c) {
     if (xa(c), !vr) return;
-    const h = (Y, ge, Ce) => {
-      vr.hidden = !1, vr.className = "ppp-top" + (ge ? " is-" + ge : ""), vr.replaceChildren(F("span", "", "dot"), document.createTextNode(Y)), vr.title = Ce;
+    const h = (Y, ge, Le) => {
+      vr.hidden = !1, vr.className = "ppp-top" + (ge ? " is-" + ge : ""), vr.replaceChildren(j("span", "", "dot"), document.createTextNode(Y)), vr.title = Le;
     }, m = (Y) => {
       h("", "on", "Every play counts for the song’s owner");
-      const ge = F("span");
-      ge.append(`${Y.toLocaleString()} plays`, F("span", " left", "ppp-top-left")), vr.append(ge);
+      const ge = j("span");
+      ge.append(`${Y.toLocaleString()} plays`, j("span", " left", "ppp-top-left")), vr.append(ge);
     }, p = c.session ? Math.min(c.session.playsLeft, c.playsLeft) : 0;
     switch (c.step) {
       case "off":
@@ -19908,7 +19915,7 @@ function rM(e) {
       case "intro":
         return h("Set up your player", "", "Create a passkey listening wallet");
       case "wrong-wallet":
-        return h(`Connect ${$t(c.linked)}`, "warn", `This device's listening wallet belongs to ${$t(c.linked)}. Connect that wallet to pay artists or like songs.`);
+        return h(`Connect ${St(c.linked)}`, "warn", `This device's listening wallet belongs to ${St(c.linked)}. Connect that wallet to pay artists or like songs.`);
       case "locked":
         return h("Unlock", "", "One tap with your face or fingerprint");
       case "link":
@@ -19923,8 +19930,8 @@ function rM(e) {
         return c.payingOn && p > 0 && !c.giftStop ? m(p) : h("Plays off · switch on", "off", "Plays are switched off");
     }
   }
-  const Qn = document.getElementById("pppNudge"), os = document.getElementById("onair");
-  (O0 = Qn == null ? void 0 : Qn.querySelector("button")) == null || O0.addEventListener("click", () => $i());
+  const er = document.getElementById("pppNudge"), os = document.getElementById("onair");
+  (O0 = er == null ? void 0 : er.querySelector("button")) == null || O0.addEventListener("click", () => $i());
   const x = {
     connect: "Connect your player to hear whole songs",
     intro: "Set up your player to hear whole songs",
@@ -19946,39 +19953,39 @@ function rM(e) {
     ready: "Switch on"
   }, y = document.getElementById("claimCard");
   let C = !1, G = 0, K = 0;
-  function Ne(c) {
+  function Be(c) {
     if (!y) return;
     const h = (c.step === "intro" || c.step === "connect" || c.step === "elsewhere") && !c.gift;
     h && !C && (C = !0, f("/radio/giveaway/players").then((p) => {
-      (p == null ? void 0 : p.state) !== "open" || typeof p.free != "number" || typeof p.total != "number" || p.free <= 0 || (G = p.free, K = p.total, Ne(l.snapshot()));
+      (p == null ? void 0 : p.state) !== "open" || typeof p.free != "number" || typeof p.total != "number" || p.free <= 0 || (G = p.free, K = p.total, Be(l.snapshot()));
     }).catch(() => {
     })), y.hidden = !(h && G > 0);
     const m = y.querySelector(".claim-n");
     m && G > 0 && (m.textContent = `${G.toLocaleString()} of ${K.toLocaleString()} left`);
   }
   const me = document.getElementById("youStatus");
-  function Ze(c) {
+  function Qe(c) {
     if (!me || c.step === "loading") return;
     const h = c.session ? Math.min(c.session.playsLeft, c.playsLeft) : 0, m = c.step === "ready" && c.payingOn && h > 0 && !c.giftStop, p = c.step === "intro" || c.step === "connect" || c.step === "elsewhere";
     me.dataset.on = m ? "1" : "0";
     const Y = me.querySelector("b"), ge = me.querySelector(".you-status__t > span");
     !Y || !ge || (Y.textContent = m ? "Connected to Xtrata Music" : p ? "No player connected" : "Your player is not connected", ge.textContent = m ? "Every play goes to the artist, and your likes are saved." : p ? "Connect a player to play songs and pay the artists you listen to." : c.step === "locked" ? "Unlock it below to carry on listening." : "See below for what it needs.");
   }
-  function ot(c) {
+  function rt(c) {
     if (c.step === "loading") return;
-    const h = c.session ? Math.min(c.session.playsLeft, c.playsLeft) : 0, m = c.step === "ready" && c.payingOn && h > 0 && !c.giftStop, p = c.step === "fund" && c.depositPending, Y = c.step === "elsewhere" && !t, ge = m || p || Y ? "" : x[c.step] ?? "", Ce = m ? "on" : Y ? "free" : ge ? "off" : "";
-    Ce ? document.documentElement.dataset.ppp = Ce : delete document.documentElement.dataset.ppp, os && (os.hidden = !Ce || Ce === "free", os.querySelector(".onair-sub").textContent = m ? `${h.toLocaleString()} plays left` : "Plays off"), Qn && (Qn.hidden = Ce !== "off" && Ce !== "free", Qn.classList.toggle("is-free", Ce === "free"), Ce === "free" ? (Qn.querySelector(".nudge-t").textContent = "You’re on the free player", Qn.querySelector(".nudge-s").textContent = "This one doesn’t pay anyone. To join the new music economy, where every play pays the artist on-chain, get yourself an album player.", Qn.querySelector("button").textContent = "Get a player") : Ce === "off" && (Qn.querySelector(".nudge-t").textContent = ge, Qn.querySelector(".nudge-s").textContent = _(c) && c.step === "intro" ? L_ : "Until then you hear the first 30 seconds of each song.", Qn.querySelector("button").textContent = T[c.step] ?? "Start"));
+    const h = c.session ? Math.min(c.session.playsLeft, c.playsLeft) : 0, m = c.step === "ready" && c.payingOn && h > 0 && !c.giftStop, p = c.step === "fund" && c.depositPending, Y = c.step === "elsewhere" && !t, ge = m || p || Y ? "" : x[c.step] ?? "", Le = m ? "on" : Y ? "free" : ge ? "off" : "";
+    Le ? document.documentElement.dataset.ppp = Le : delete document.documentElement.dataset.ppp, os && (os.hidden = !Le || Le === "free", os.querySelector(".onair-sub").textContent = m ? `${h.toLocaleString()} plays left` : "Plays off"), er && (er.hidden = Le !== "off" && Le !== "free", er.classList.toggle("is-free", Le === "free"), Le === "free" ? (er.querySelector(".nudge-t").textContent = "You’re on the free player", er.querySelector(".nudge-s").textContent = "This one doesn’t pay anyone. To join the new music economy, where every play pays the artist on-chain, get yourself an album player.", er.querySelector("button").textContent = "Get a player") : Le === "off" && (er.querySelector(".nudge-t").textContent = ge, er.querySelector(".nudge-s").textContent = _(c) && c.step === "intro" ? L_ : "Until then you hear the first 30 seconds of each song.", er.querySelector("button").textContent = T[c.step] ?? "Start"));
   }
   let yt = "";
   function mt(c) {
     var ge;
     let h = e.querySelector(".ppp-move");
     if (!h) {
-      const Ce = e.querySelector(".ppp-wallets");
-      if (!Ce) return;
-      h = document.createElement("details"), h.className = "ppp-fold ppp-move", h.append(F("summary", "⇄ Move to another player"), F("div", "", "ppp-move-body")), (e.querySelector(".ppp-compile") ?? e.querySelector(".ppp-umbrella:not(.ppp-compile)") ?? Ce).after(h);
+      const Le = e.querySelector(".ppp-wallets");
+      if (!Le) return;
+      h = document.createElement("details"), h.className = "ppp-fold ppp-move", h.append(j("summary", "⇄ Move to another player"), j("div", "", "ppp-move-body")), (e.querySelector(".ppp-compile") ?? e.querySelector(".ppp-umbrella:not(.ppp-compile)") ?? Le).after(h);
     }
-    h.ontoggle ?? (h.ontoggle = () => St(l.snapshot()));
+    h.ontoggle ?? (h.ontoggle = () => xt(l.snapshot()));
     const m = c.slot === 0 && !!c.listening && ["ready", "fund", "over", "link"].includes(c.step);
     if (h.hidden = !m, !m) return;
     const p = h.querySelector(".ppp-move-body"), Y = Pe.body(h.open);
@@ -19987,35 +19994,35 @@ function rM(e) {
   function $n(c) {
     let h = e.querySelector(".ppp-umbrella:not(.ppp-compile)");
     if (!h) {
-      const He = e.querySelector(".ppp-wallets");
-      if (!He) return;
-      h = document.createElement("details"), h.className = "ppp-fold ppp-umbrella", h.append(F("summary", "👥 Your wallets"), F("div", "", "ppp-umbrella-body")), He.after(h);
+      const Oe = e.querySelector(".ppp-wallets");
+      if (!Oe) return;
+      h = document.createElement("details"), h.className = "ppp-fold ppp-umbrella", h.append(j("summary", "👥 Your wallets"), j("div", "", "ppp-umbrella-body")), Oe.after(h);
     }
-    Ue.walking() && (h.open = !0), h.ontoggle ?? (h.ontoggle = () => St(l.snapshot()));
+    Ue.walking() && (h.open = !0), h.ontoggle ?? (h.ontoggle = () => xt(l.snapshot()));
     const m = c.slot === 0 && !!c.listening && ["ready", "fund", "over", "link"].includes(c.step);
     if (h.hidden = !m, !m) return;
     const p = h.querySelector(".ppp-umbrella-body"), Y = Ue.body(h.open), ge = Ue.summary();
     h.querySelector("summary").textContent = "👥 Your wallets" + (ge ? " · " + ge : "");
-    const Ce = document.activeElement;
-    Ce && p.contains(Ce) && Ce.tagName === "INPUT" && Ce.type === "text" || p.replaceChildren(...Y ?? []);
+    const Le = document.activeElement;
+    Le && p.contains(Le) && Le.tagName === "INPUT" && Le.type === "text" || p.replaceChildren(...Y ?? []);
   }
   function Yn(c) {
     let h = e.querySelector(".ppp-compile");
     if (!h) {
-      const Ce = e.querySelector(".ppp-umbrella:not(.ppp-compile)");
-      if (!Ce) return;
-      h = document.createElement("details"), h.className = "ppp-fold ppp-umbrella ppp-compile", h.append(F("summary", "♫ Make an album from your wallets"), F("div", "", "ppp-umbrella-body")), Ce.after(h);
+      const Le = e.querySelector(".ppp-umbrella:not(.ppp-compile)");
+      if (!Le) return;
+      h = document.createElement("details"), h.className = "ppp-fold ppp-umbrella ppp-compile", h.append(j("summary", "♫ Make an album from your wallets"), j("div", "", "ppp-umbrella-body")), Le.after(h);
     }
-    h.ontoggle ?? (h.ontoggle = () => St(l.snapshot())), $.walking() && (h.open = !0);
+    h.ontoggle ?? (h.ontoggle = () => xt(l.snapshot())), $.walking() && (h.open = !0);
     const m = c.slot === 0 && !!c.listening && ["ready", "fund", "over", "link"].includes(c.step);
     if (h.hidden = !m, !m) return;
     const p = h.querySelector(".ppp-umbrella-body"), Y = $.body(h.open), ge = document.activeElement;
     ge && p.contains(ge) && ge.tagName === "INPUT" && ge.type === "text" || p.replaceChildren(...Y ?? []);
   }
   function wo(c) {
-    const h = F("div", "", "ppp-pick");
-    c.funderMultiple && c.returnToKind === "funder" && h.append(F("p", "More than one address has sent funds. Returns go to the first. Choose another below if that is not right.", "ppp-warn")), c.returnToKind === "funder" && h.append(F("p", "If the funds came from an exchange, choose your own address instead: exchanges often cannot take a refund.", "ppp-mute"));
-    const m = F("input");
+    const h = j("div", "", "ppp-pick");
+    c.funderMultiple && c.returnToKind === "funder" && h.append(j("p", "More than one address has sent funds. Returns go to the first. Choose another below if that is not right.", "ppp-warn")), c.returnToKind === "funder" && h.append(j("p", "If the funds came from an exchange, choose your own address instead: exchanges often cannot take a refund.", "ppp-mute"));
+    const m = j("input");
     m.type = "text", m.placeholder = "SP… address to send returns to", m.autocomplete = "off", m.spellcheck = !1, m.setAttribute("aria-label", "Address to return funds to"), m.value = yt, m.oninput = () => {
       yt = m.value;
     };
@@ -20025,26 +20032,26 @@ function rM(e) {
     return h.append(m, " ", p), c.returnToKind === "chosen" && h.append(" ", bt("Back to the funder", () => l.clearReturnAddress(), "tiny")), h;
   }
   const Li = "Your plays and likes are listed under this listening address. To keep them under a wallet of your own, get Xverse or Leather (both free), connect it here, and link this listening wallet to it.";
-  function ir() {
-    const c = F("p", Li + " ", "ppp-mute");
+  function cr() {
+    const c = j("p", Li + " ", "ppp-mute");
     return c.append(Vn("Xverse", "https://www.xverse.app/download"), " · ", Vn("Leather", "https://leather.io/install-extension")), c;
   }
   let Po = "";
   const ka = (c) => {
-    const h = document.documentElement, m = c.solo && !c.main ? c.listening ? Bo(c.listening) : "new" : "", p = Cm() ? "1" : "", Y = c.standIn && !c.mainConnected ? $t(c.standIn) : "";
+    const h = document.documentElement, m = c.solo && !c.main ? c.listening ? Bo(c.listening) : "new" : "", p = Cm() ? "1" : "", Y = c.standIn && !c.mainConnected ? St(c.standIn) : "";
     `${m}|${p}|${Y}` !== Po && (Po = `${m}|${p}|${Y}`, m ? h.dataset.pppSolo = m : delete h.dataset.pppSolo, Y ? h.dataset.pppAs = Y : delete h.dataset.pppAs, p ? h.dataset.pppWalletInstalled = p : delete h.dataset.pppWalletInstalled, window.dispatchEvent(new Event("xtrata:ppp-header")));
   };
-  for (const c of [1500, 4e3, 9e3]) setTimeout(() => St(l.snapshot()), c);
+  for (const c of [1500, 4e3, 9e3]) setTimeout(() => xt(l.snapshot()), c);
   function bo(c, h = "") {
-    const m = F("div", "", "ppp-topup"), p = As(c);
-    m.append(F("span", "Add plays from My player: ", "ppp-mute"));
+    const m = j("div", "", "ppp-topup"), p = Es(c);
+    m.append(j("span", "Add plays from My player: ", "ppp-mute"));
     for (const Y of wu) {
       const ge = bt(`+${Y.toLocaleString()}`, () => void l.topUpAlbum(Y), h);
       ge.disabled = p === void 0 || p < Y || c.depositPending || !!c.busy, m.append(ge);
     }
-    return p !== void 0 && p < wu[0] && m.append(F("p", "My player needs plays first (switch to My player above).", "ppp-mute")), m;
+    return p !== void 0 && p < wu[0] && m.append(j("p", "My player needs plays first (switch to My player above).", "ppp-mute")), m;
   }
-  const As = (c) => {
+  const Es = (c) => {
     var p;
     const h = (p = c.likeFunds) == null ? void 0 : p.balance;
     if (h === void 0 || !c.playCost) return;
@@ -20054,32 +20061,32 @@ function rM(e) {
   function W2(c) {
     const h = c.likeFunds;
     if (!h || !h.album || !h.low && !h.pending) return [];
-    if (h.low || (Ft = !1), h.low && !Ft) return [];
-    const m = F("div", "", "ppp-pick ppp-lowbox");
+    if (h.low || (jt = !1), h.low && !jt) return [];
+    const m = j("div", "", "ppp-pick ppp-lowbox");
     if (!h.low) {
       if (!h.txid) return [];
-      const Y = F("p", "Top-up for liking songs is on its way. ", "ppp-warn");
+      const Y = j("p", "Top-up for liking songs is on its way. ", "ppp-warn");
       return h.txid && Y.append(Vn("View", _r(h.txid))), m.append(Y), [m];
     }
-    m.append(F("p", "♥ Liking songs needs a little STX", "ppp-warn ppp-lowtitle")), m.append(F("p", "Your album keeps playing as normal. Likes are signed by your main listener wallet, which is empty right now. 0.1 STX there is hundreds of likes, for all your albums.")), m.append(F("p", h.address, "ppp-addr-full"));
-    const p = F("div", "", "ppp-open-row");
-    if (p.append(Yr("copy-likes-address", "Copy address", () => h.address, "primary", () => St(l.snapshot()))), h.main && !c.solo) {
-      const Y = ds - (h.balance ?? 0n);
+    m.append(j("p", "♥ Liking songs needs a little STX", "ppp-warn ppp-lowtitle")), m.append(j("p", "Your album keeps playing as normal. Likes are signed by your main listener wallet, which is empty right now. 0.1 STX there is hundreds of likes, for all your albums.")), m.append(j("p", h.address, "ppp-addr-full"));
+    const p = j("div", "", "ppp-open-row");
+    if (p.append(Yr("copy-likes-address", "Copy address", () => h.address, "primary", () => xt(l.snapshot()))), h.main && !c.solo) {
+      const Y = fs - (h.balance ?? 0n);
       Y > 0n && p.append(go(c, `Pay ${ao(Y)} STX from my wallet`, () => void l.topUpLikes(), "primary"));
     }
-    return m.append(p), m.append(F("p", "Send STX to that address from any Stacks wallet or an exchange. Likes carry on by themselves once it arrives.", "ppp-mute")), [m];
+    return m.append(p), m.append(j("p", "Send STX to that address from any Stacks wallet or an exchange. Likes carry on by themselves once it arrives.", "ppp-mute")), [m];
   }
   const Cd = (c) => {
-    const h = F("div", "", "ppp-wait");
+    const h = j("div", "", "ppp-wait");
     h.dataset.since = String(c.since), h.dataset.grace = String(c.graceMs), h.setAttribute("role", "progressbar"), h.setAttribute("aria-label", "Your plays are arriving");
-    const m = F("p", "", "ppp-wait-t"), p = F("div", "", "ppp-wait-track");
-    return p.append(F("div", "", "ppp-wait-fill")), h.append(m, p), $0(h), h;
+    const m = j("p", "", "ppp-wait-t"), p = j("div", "", "ppp-wait-track");
+    return p.append(j("div", "", "ppp-wait-fill")), h.append(m, p), $0(h), h;
   };
   function $0(c) {
     const h = Number(c.dataset.since), m = Number(c.dataset.grace) || 6e4, p = Math.max(0, Date.now() - h), Y = c.querySelector(".ppp-wait-fill"), ge = c.querySelector(".ppp-wait-t");
     if (p < m) {
-      const Ce = Math.ceil((m - p) / 1e3);
-      Y.style.width = Math.max(4, Math.min(95, p / m * 100)).toFixed(0) + "%", ge.textContent = `Loading your plays · ${Ce}s`, c.classList.remove("is-long"), c.setAttribute("aria-valuenow", String(Math.round(p / m * 100)));
+      const Le = Math.ceil((m - p) / 1e3);
+      Y.style.width = Math.max(4, Math.min(95, p / m * 100)).toFixed(0) + "%", ge.textContent = `Loading your plays · ${Le}s`, c.classList.remove("is-long"), c.setAttribute("aria-valuenow", String(Math.round(p / m * 100)));
     } else
       Y.style.width = "", ge.textContent = "Your plays are taking longer than usual to arrive. Still watching for them: keep this page open and it starts by itself.", c.classList.add("is-long"), c.removeAttribute("aria-valuenow");
   }
@@ -20090,7 +20097,7 @@ function rM(e) {
       I0 = 0;
       return;
     }
-    c.forEach($0), ++I0 % 10 === 0 && St(l.snapshot());
+    c.forEach($0), ++I0 % 10 === 0 && xt(l.snapshot());
   }, 1e3);
   let Ld = null;
   function J2(c) {
@@ -20098,190 +20105,200 @@ function rM(e) {
     const m = ["intro", "locked", "link", "connect", "wrong-wallet", "unsupported"].includes(c.step) || !!c.busy || c.armed || !!D.pendingCode() && !["ready", "fund", "over"].includes(c.step);
     m !== Ld && (Ld = m, m ? document.documentElement.dataset.pppFirst = "1" : delete document.documentElement.dataset.pppFirst);
   }
-  function St(c) {
+  function xt(c) {
     var X0, G0, q0, K0, Y0, W0, J0, Z0, Q0, eg, tg, ng, rg, og, sg, ig, ag;
     if (ye.sync(), pe && ["ready", "fund", "over"].includes(c.step) && !c.busy) {
       const Se = pe;
       pe = null, c.root === Se.root && c.slot !== Se.slot && l.openAlbum(Se.slot);
     }
     const h = D.inProgress(c), m = wa(c), p = h && c.step === "fund" ? { ...c, depositPending: !0 } : m !== null ? { ...c, depositPending: !0, arrival: { since: m, graceMs: Gu } } : c, Y = p.error === qu;
-    if (je(), Q(c), he(c), mn = qn(c), No(c, p), J2(p), ka(p), !h && D.inProgress(c)) return;
-    if (vs(p), re == null || re.render(mw(p)), Dt(), ot(p), Ne(p), Ze(p), t && n && (n.hidden = !["off", "elsewhere", "loading"].includes(p.step), n.textContent = p.step === "loading" || !p.gate ? b.on ? T_ : "Checking your listening wallet…" : b.on ? "Xtrata Music is unavailable here. Reload to check again." : "Paid radio is unavailable. Reload to check again."), e.hidden = p.step === "off", e.hidden) {
-      tt(p, !1);
+    if (je(), Q(c), fe(c), mn = qn(c), No(c, p), J2(p), ka(p), !h && D.inProgress(c)) return;
+    if (As(p), re == null || re.render(mw(p)), Ft(), rt(p), Be(p), Qe(p), t && n && (n.hidden = !["off", "elsewhere", "loading"].includes(p.step), n.textContent = p.step === "loading" || !p.gate ? b.on ? T_ : "Checking your listening wallet…" : b.on ? "Xtrata Music is unavailable here. Reload to check again." : "Paid radio is unavailable. Reload to check again."), e.hidden = p.step === "off", e.hidden) {
+      He(p, !1);
       return;
     }
-    const [ge, Ce] = Sc(p), He = s(".ppp-state");
-    He.textContent = ge, He.className = "ppp-state" + (Ce ? " ppp-state--" + Ce : ""), He.hidden = !ge;
+    const [ge, Le] = Sc(p), Oe = s(".ppp-state");
+    Oe.textContent = ge, Oe.className = "ppp-state" + (Le ? " ppp-state--" + Le : ""), Oe.hidden = !ge;
     const pt = !!p.busy || p.armed, en = !["elsewhere", "connect", "wrong-wallet", "not-invited", "unsupported", "off"].includes(p.step) && (pt || !["intro", "loading"].includes(p.step));
-    o.hidden = !en, o.classList.toggle("ppp-frame--rest", !pt && !Ss);
+    o.hidden = !en, o.classList.toggle("ppp-frame--rest", !pt && !xs);
     const Ct = p.busy && i.test(p.busy) ? p.busy : "";
     o.classList.toggle("ppp-frame--ask", !!Ct), Ct && Ct !== a && requestAnimationFrame(() => u(!1)), a = Ct;
-    const xt = s(".ppp-frame-label");
-    xt.hidden = !0;
+    const kt = s(".ppp-frame-label");
+    kt.hidden = !0;
     const Lt = ET(p) ?? es;
     es = Lt;
-    const st = "xtrata.radio.ppp.heard.v1", Yt = (() => {
+    const ot = "xtrata.radio.ppp.heard.v1", Yt = (() => {
       try {
-        return localStorage.getItem(st) === "1";
+        return localStorage.getItem(ot) === "1";
       } catch {
         return !1;
       }
     })();
     if (!Yt && p.entries.some((Se) => Se.kind === "play"))
       try {
-        localStorage.setItem(st, "1");
+        localStorage.setItem(ot, "1");
       } catch {
       }
-    const wt = Yt || p.slot > 0 && ((((X0 = p.likeFunds) == null ? void 0 : X0.balance) ?? 0n) > 0n || j.count() > 1), _n = _(p), ut = !_n && IT({ ...p, heard: wt }, Lt);
-    s(".ppp-badge").hidden = !ut;
+    const wt = Yt || p.slot > 0 && ((((X0 = p.likeFunds) == null ? void 0 : X0.balance) ?? 0n) > 0n || R.count() > 1), _n = _(p), lt = !_n && IT({ ...p, heard: wt }, Lt);
+    s(".ppp-badge").hidden = !lt;
     const Wt = s(".ppp-steps"), Mn = s(".ppp-stage");
-    Wt.hidden = Mn.hidden = !ut, Lt && ut && (Wt.replaceChildren(...Gh(p.solo).map((Se, Ye) => {
-      const kt = F("li", "", Ye < Lt.at ? "done" : Ye === Lt.at ? Lt.blocked ? "now blocked" : "now" : "");
-      return kt.append(F("span", Ye < Lt.at ? "✓" : String(Ye + 1), "n"), Se), Ye === Lt.at && kt.setAttribute("aria-current", "step"), kt;
+    Wt.hidden = Mn.hidden = !lt, Lt && lt && (Wt.replaceChildren(...Gh(p.solo).map((Se, ze) => {
+      const vt = j("li", "", ze < Lt.at ? "done" : ze === Lt.at ? Lt.blocked ? "now blocked" : "now" : "");
+      return vt.append(j("span", ze < Lt.at ? "✓" : String(ze + 1), "n"), Se), ze === Lt.at && vt.setAttribute("aria-current", "step"), vt;
     })), Mn.textContent = Lt.caption, Mn.className = "ppp-stage " + (Lt.at >= Gh(p.solo).length ? "ppp-ok" : Lt.blocked ? "ppp-bad" : "ppp-cyan"));
-    const ro = s(".ppp-facts"), ar = [];
-    p.main && ((G0 = p.gate) != null && G0.here) && !p.solo && ar.push(...kr("Your wallet", $t(p.main), "ppp-addr-short"));
-    const $s = () => {
+    const ro = s(".ppp-facts"), Wn = [];
+    p.main && ((G0 = p.gate) != null && G0.here) && !p.solo && Wn.push(...ar("Your wallet", St(p.main), "ppp-addr-short"));
+    const ss = () => {
       if (!p.listening) return;
-      const Se = Yr("copy-listening", "Copy", () => p.listening || "", "tiny", () => St(l.snapshot()));
-      ar.push(...kr(p.slot > 0 ? "Album wallet" : p.linked ? "My player (technical)" : "My player wallet", Bo(p.listening), "ppp-addr-short", Se));
+      const Se = Yr("copy-listening", "Copy", () => p.listening || "", "tiny", () => xt(l.snapshot()));
+      Wn.push(...ar(p.slot > 0 ? "Album wallet" : p.linked ? "My player (technical)" : "My player wallet", Bo(p.listening), "ppp-addr-short", Se));
     };
-    if (p.linked || $s(), p.listening && p.step !== "intro")
-      if (p.linked)
-        ar.push(...kr("Credited to", `${$t(p.linked)} · plays, likes and returns`, p.linked === p.main || p.solo ? "ppp-ok" : "ppp-warn")), $s();
+    if (p.linked || ss(), p.listening && p.step !== "intro") {
+      const Se = (() => {
+        try {
+          return Ue.chosenMain();
+        } catch {
+          return;
+        }
+      })();
+      if (p.linked && Se && Se !== p.linked)
+        Wn.push(...ar("Credited to", `${St(Se)} · plays, likes and awards (your main name)`, "ppp-ok")), Wn.push(...ar("Returns go to", `${St(p.linked)} · your linked wallet`, p.linked === p.main || p.solo ? "ppp-ok" : "ppp-warn")), ss();
+      else if (p.linked)
+        Wn.push(...ar("Credited to", `${St(p.linked)} · plays, likes and returns`, p.linked === p.main || p.solo ? "ppp-ok" : "ppp-warn")), ss();
       else if (p.solo) {
-        p.creditedTo && ar.push(...kr("Credited to", `${$t(p.creditedTo)} · plays and likes`, "ppp-ok"));
-        const Se = p.gift ? "to whoever it came from: the unused gift to the sender, your own top-ups to you" : p.returnTo ? `${$t(p.returnTo)} · ${p.returnToKind === "chosen" ? "chosen by you" : "sent the first funds"}` : p.funderState === "failed" ? "could not check who funded it right now" : "set when it is funded";
-        ar.push(...kr("Returns go to", p.gift ? Se : p.returnTo && !Mo(p.returnTo) ? Se.replace(Bo(p.returnTo), p.returnTo) : Se, p.returnTo && !p.gift ? "ppp-addr-full" : "ppp-mute"));
-      } else ar.push(...kr("Linked to", "not linked yet", "ppp-warn"));
+        p.creditedTo && Wn.push(...ar("Credited to", `${St(p.creditedTo)} · plays and likes`, "ppp-ok"));
+        const ze = p.gift ? "to whoever it came from: the unused gift to the sender, your own top-ups to you" : p.returnTo ? `${St(p.returnTo)} · ${p.returnToKind === "chosen" ? "chosen by you" : "sent the first funds"}` : p.funderState === "failed" ? "could not check who funded it right now" : "set when it is funded";
+        Wn.push(...ar("Returns go to", p.gift ? ze : p.returnTo && !Mo(p.returnTo) ? ze.replace(Bo(p.returnTo), p.returnTo) : ze, p.returnTo && !p.gift ? "ppp-addr-full" : "ppp-mute"));
+      } else Wn.push(...ar("Linked to", "not linked yet", "ppp-warn"));
+    }
     if (p.linkedListening.length && ((q0 = p.gate) != null && q0.here)) {
-      const Se = p.linkedListening.map((Ye) => Bo(Ye) + (Ye === p.listening ? " (this one)" : "")).join(", ");
-      ar.push(...kr(p.linkedListening.length === 1 ? "Listening wallet linked to you" : "Listening wallets linked to you", Se, "ppp-addr-short"));
+      const Se = p.linkedListening.map((ze) => Bo(ze) + (ze === p.listening ? " (this one)" : "")).join(", ");
+      Wn.push(...ar(p.linkedListening.length === 1 ? "Listening wallet linked to you" : "Listening wallets linked to you", Se, "ppp-addr-short"));
     }
     if (p.balance !== void 0 && ["fund", "ready", "over"].includes(p.step)) {
       const Se = p.step === "fund" && p.depositPending ? "ppp-mute" : p.balanceState === "ok" ? "ppp-ok" : p.balanceState === "low" ? "ppp-warn" : "ppp-bad";
-      ar.push(...kr("Balance", `${ao(p.balance)} STX · about ${p.playsLeft.toLocaleString()} plays`, Se));
+      Wn.push(...ar("Balance", `${ao(p.balance)} STX · about ${p.playsLeft.toLocaleString()} plays`, Se));
     }
-    const er = p.entries.find((Se) => Se.kind === "play");
-    er && po(), er && ar.push(...kr("Last paid song", `${ns(er)} → ${$t(er.recipient)}`, ks[er.status] || "")), ro.replaceChildren(...ar), ro.hidden = !ar.length;
-    const dt = [], nn = [], an = [], Wn = [], U0 = Gn(BigInt(((K0 = p.gate) == null ? void 0 : K0.limits.playFee) ?? "300")), D0 = `After 30 seconds of audible listening (half the length for songs under a minute), an eligible play sends ${ao(zu)} STX to the song holder, plus a ${ao(U0 - zu)} STX network fee.`, F0 = !!p.busy;
+    const tr = p.entries.find((Se) => Se.kind === "play");
+    tr && po(), tr && Wn.push(...ar("Last paid song", `${ns(tr)} → ${St(tr.recipient)}`, vs[tr.status] || "")), ro.replaceChildren(...Wn), ro.hidden = !Wn.length;
+    const ut = [], nn = [], an = [], Jn = [], U0 = Gn(BigInt(((K0 = p.gate) == null ? void 0 : K0.limits.playFee) ?? "300")), D0 = `After 30 seconds of audible listening (half the length for songs under a minute), an eligible play sends ${ao(zu)} STX to the song holder, plus a ${ao(U0 - zu)} STX network fee.`, F0 = !!p.busy;
     switch (p.step) {
       case "elsewhere": {
-        if (dt.push(F("p", "Pay artists as you listen.")), (Y0 = p.gate) != null && Y0.radioUrl) {
-          const Ye = F("p");
-          Ye.append(Vn("Open the pay-per-play radio →", p.gate.radioUrl)), dt.push(Ye);
+        if (ut.push(j("p", "Pay artists as you listen.")), (Y0 = p.gate) != null && Y0.radioUrl) {
+          const ze = j("p");
+          ze.append(Vn("Open the pay-per-play radio →", p.gate.radioUrl)), ut.push(ze);
         }
-        nn.push(F("p", "Pay-per-play has its own address, where nothing else on Xtrata can reach your listening wallet."));
+        nn.push(j("p", "Pay-per-play has its own address, where nothing else on Xtrata can reach your listening wallet."));
         break;
       }
       case "connect":
         if (p.linked) {
-          const Ye = [p.linked, ...p.others];
-          dt.push(F("p", Ye.length > 1 ? `This device has listening wallets for ${no(Ye)}.` : `This device has a listening wallet for ${$t(p.linked)}.`)), nn.push(F("p", "Open it with your passkey, or connect a different Stacks wallet to set up a separate player.")), Ye.slice(0, 3).forEach((kt, pn) => an.push(bt(`Open ${$t(kt)}`, () => Ii(kt), pn === 0 ? "primary" : "")));
+          const ze = [p.linked, ...p.others];
+          ut.push(j("p", ze.length > 1 ? `This device has listening wallets for ${no(ze)}.` : `This device has a listening wallet for ${St(p.linked)}.`)), nn.push(j("p", "Open it with your passkey, or connect a different Stacks wallet to set up a separate player.")), ze.slice(0, 3).forEach((vt, pn) => an.push(bt(`Open ${St(vt)}`, () => Ii(vt), pn === 0 ? "primary" : "")));
         } else
-          dt.push(F("p", "Connect your wallet to pay artists as you listen.")), nn.push(F("p", "Every payment is recorded on-chain."));
+          ut.push(j("p", "Connect your wallet to pay artists as you listen.")), nn.push(j("p", "Every payment is recorded on-chain."));
         break;
       case "wrong-wallet":
-        dt.push(F("p", `This device's listening wallet belongs to ${$t(p.linked)}. Connect that wallet to pay artists or like songs.`, "ppp-warn")), nn.push(F("p", `You are connected as ${$t(p.main)}. Switch to the linked wallet to continue listening.`)), nn.push(F("p", "The listening wallet box is updating. Once it has, each wallet address gets its own listening wallet on this device.", "ppp-mute")), an.push(bt("Switch wallet", hr, "primary"));
+        ut.push(j("p", `This device's listening wallet belongs to ${St(p.linked)}. Connect that wallet to pay artists or like songs.`, "ppp-warn")), nn.push(j("p", `You are connected as ${St(p.main)}. Switch to the linked wallet to continue listening.`)), nn.push(j("p", "The listening wallet box is updating. Once it has, each wallet address gets its own listening wallet on this device.", "ppp-mute")), an.push(bt("Switch wallet", pr, "primary"));
         break;
       case "not-invited":
-        dt.push(F("p", "Paid radio access is unavailable for this wallet.", "ppp-mute"));
+        ut.push(j("p", "Paid radio access is unavailable for this wallet.", "ppp-mute"));
         break;
       case "unsupported":
-        dt.push(F("p", "Needs a passkey this browser cannot make. Try Chrome or Safari.", "ppp-warn"));
+        ut.push(j("p", "Needs a passkey this browser cannot make. Try Chrome or Safari.", "ppp-warn"));
         break;
       case "intro":
-        dt.push(F("p", "Every play counts for the song’s owner, on-chain.")), nn.push(F("p", D0)), nn.push(F("p", "Once your wallet is funded and music support is on, eligible plays pay automatically.", "ppp-ok")), nn.push(F("p", p.solo ? "You get a small listening wallet made from a passkey on this device: no app or Stacks wallet needed, and no key stored anywhere. Keep no more than 1 STX in it. Anything left can be sent back to whoever funded it." : "You get a small listening wallet made from a passkey on this device: nothing to install, and no key stored anywhere. Keep no more than 1 STX in it. You can return everything to your main wallet at any time.", "ppp-warn")), !p.solo && p.main && p.others.length ? (dt.push(F("p", `This device already has a listening wallet for ${no(p.others)}. If you meant to use that one, switch to that wallet.`, "ppp-warn")), nn.push(F("p", `Otherwise, set up a new listening wallet for ${$t(p.main)} below. Each address keeps its own plays, likes and funds, like a playlist per profile.`))) : !p.solo && p.main && nn.push(F("p", `This is the listening wallet for ${$t(p.main)}. Each wallet address you connect gets its own on this device, so plays and likes stay separate, like a playlist per profile.`, "ppp-mute")), p.solo && nn.push(F("p", "Already have a Stacks wallet? Connect it first (the Connect button at the bottom of this page) so your plays and likes count for it. No wallet? Carry on: you do not need one.", "ppp-mute"));
+        ut.push(j("p", "Every play counts for the song’s owner, on-chain.")), nn.push(j("p", D0)), nn.push(j("p", "Once your wallet is funded and music support is on, eligible plays pay automatically.", "ppp-ok")), nn.push(j("p", p.solo ? "You get a small listening wallet made from a passkey on this device: no app or Stacks wallet needed, and no key stored anywhere. Keep no more than 1 STX in it. Anything left can be sent back to whoever funded it." : "You get a small listening wallet made from a passkey on this device: nothing to install, and no key stored anywhere. Keep no more than 1 STX in it. You can return everything to your main wallet at any time.", "ppp-warn")), !p.solo && p.main && p.others.length ? (ut.push(j("p", `This device already has a listening wallet for ${no(p.others)}. If you meant to use that one, switch to that wallet.`, "ppp-warn")), nn.push(j("p", `Otherwise, set up a new listening wallet for ${St(p.main)} below. Each address keeps its own plays, likes and funds, like a playlist per profile.`))) : !p.solo && p.main && nn.push(j("p", `This is the listening wallet for ${St(p.main)}. Each wallet address you connect gets its own on this device, so plays and likes stay separate, like a playlist per profile.`, "ppp-mute")), p.solo && nn.push(j("p", "Already have a Stacks wallet? Connect it first (the Connect button at the bottom of this page) so your plays and likes count for it. No wallet? Carry on: you do not need one.", "ppp-mute"));
         const Se = D.liveGift();
-        an.push(bt(Se ? "Claim my gift · no wallet needed" : p.solo ? "Start listening · no wallet needed" : p.others.length && p.main ? `Set up for ${$t(p.main)}` : "Start listening", () => void l.create(L.claiming() ? { another: !0 } : void 0), "primary")), !Se && !p.solo && p.main && p.others.length && an.push(bt("Switch wallet", hr)), !Se && p.solo && an.push(bt("I have a Stacks wallet", hr)), an.push(bt("I already have a listening wallet", () => void l.unlock(!0))), Se && an.push(bt("Not now", () => D.setAside(), "quiet"));
+        an.push(bt(Se ? "Claim my gift · no wallet needed" : p.solo ? "Start listening · no wallet needed" : p.others.length && p.main ? `Set up for ${St(p.main)}` : "Start listening", () => void l.create(L.claiming() ? { another: !0 } : void 0), "primary")), !Se && !p.solo && p.main && p.others.length && an.push(bt("Switch wallet", pr)), !Se && p.solo && an.push(bt("I have a Stacks wallet", pr)), an.push(bt("I already have a listening wallet", () => void l.unlock(!0))), Se && an.push(bt("Not now", () => D.setAside(), "quiet"));
         break;
       case "locked":
-        p.armed || (dt.push(F("p", "Locked.", "ppp-mute")), an.push(bt("Unlock", () => void l.unlock(), "primary"))), p.standIn ? Wn.push(bt("Use a different listening wallet", () => void rs().then((Ye) => {
-          Ye === "stacks" && hr();
-        }), "quiet")) : Wn.push(bt("Use a different listening wallet", () => void l.unlock(!0), "quiet"));
+        p.armed || (ut.push(j("p", "Locked.", "ppp-mute")), an.push(bt("Unlock", () => void l.unlock(), "primary"))), p.standIn ? Jn.push(bt("Use a different listening wallet", () => void rs().then((ze) => {
+          ze === "stacks" && pr();
+        }), "quiet")) : Jn.push(bt("Use a different listening wallet", () => void l.unlock(!0), "quiet"));
         break;
       case "link":
-        dt.push(F("p", `Link to ${$t(p.main)} · free`)), nn.push(F("p", "Linking is a signature, not a transaction: no fee and no spending permission. Afterwards, funds can only be returned to this main wallet, and your likes and paid plays count for it.")), nn.push(F("p", "The listening wallet will show the full address. Check it is yours before confirming.", "ppp-warn")), an.push(bt(p.serverLinked ? "Confirm my wallet" : "Link to my wallet", () => void l.link(), "primary"));
+        ut.push(j("p", `Link to ${St(p.main)} · free`)), nn.push(j("p", "Linking is a signature, not a transaction: no fee and no spending permission. Afterwards, funds can only be returned to this main wallet, and your likes and paid plays count for it.")), nn.push(j("p", "The listening wallet will show the full address. Check it is yours before confirming.", "ppp-warn")), an.push(bt(p.serverLinked ? "Confirm my wallet" : "Link to my wallet", () => void l.link(), "primary"));
         break;
       case "loading":
-        dt.push(F("p", "Checking the listening wallet balance…", "ppp-mute"));
+        ut.push(j("p", "Checking the listening wallet balance…", "ppp-mute"));
         break;
       case "fund": {
-        if (p.depositPending ? p.arrival && dt.push(Cd(p.arrival)) : ba(p) ? dt.push(F("p", "Your plays have not arrived yet. Keep this page open: they start by themselves when they land. If nothing happens in a few minutes, open your album link again.", "ppp-bad")) : (W0 = p.gift) != null && W0.player ? dt.push(F("p", "Out of plays · add more to keep listening", "ppp-bad")) : p.entries.length ? dt.push(F("p", "No plays left · add plays to keep counting", "ppp-bad")) : dt.push(F("p", `Add plays · 1 STX ≈ ${Math.floor(Number(1000000n / U0)).toLocaleString()} plays`)), p.entries.length && nn.push(F("p", "Playback is paused until your top-up confirms.")), p.payingOn && !p.entries.length && nn.push(F("p", "Paying is switched on. Once funds arrive it starts with the next song you listen to for 30 seconds.", "ppp-ok")), h ? nn.push(F("p", "Your gift is on its way, so there is nothing to add. STX is only needed once these plays are used up.", "ppp-mute")) : p.depositPending ? nn.push(F("p", "Nothing to add: your plays are on their way. Add STX only once they are used up.", "ppp-mute")) : p.solo ? (nn.push(F("p", "Ask a friend, or send from an exchange or any Stacks wallet, to this address. About 1 STX is plenty. Whatever is left can be returned to whoever sent it.")), nn.push(F("p", p.listening || "", "ppp-addr-full")), p.listening && !p.depositPending && an.push(Yr("copy-address", "Copy my address", () => p.listening || "", "primary", () => St(l.snapshot())))) : nn.push(F("p", "Or send STX from an exchange to the listening wallet address (Copy above).", "ppp-mute")), p.depositPending && p.depositTxid) {
-          const Ye = F("p", "Funds on their way · paying starts by itself when they land. ", "ppp-warn");
-          Ye.append(Vn("View", _r(p.depositTxid))), dt.push(Ye);
+        if (p.depositPending ? p.arrival && ut.push(Cd(p.arrival)) : ba(p) ? ut.push(j("p", "Your plays have not arrived yet. Keep this page open: they start by themselves when they land. If nothing happens in a few minutes, open your album link again.", "ppp-bad")) : (W0 = p.gift) != null && W0.player ? ut.push(j("p", "Out of plays · add more to keep listening", "ppp-bad")) : p.entries.length ? ut.push(j("p", "No plays left · add plays to keep counting", "ppp-bad")) : ut.push(j("p", `Add plays · 1 STX ≈ ${Math.floor(Number(1000000n / U0)).toLocaleString()} plays`)), p.entries.length && nn.push(j("p", "Playback is paused until your top-up confirms.")), p.payingOn && !p.entries.length && nn.push(j("p", "Paying is switched on. Once funds arrive it starts with the next song you listen to for 30 seconds.", "ppp-ok")), h ? nn.push(j("p", "Your gift is on its way, so there is nothing to add. STX is only needed once these plays are used up.", "ppp-mute")) : p.depositPending ? nn.push(j("p", "Nothing to add: your plays are on their way. Add STX only once they are used up.", "ppp-mute")) : p.solo ? (nn.push(j("p", "Ask a friend, or send from an exchange or any Stacks wallet, to this address. About 1 STX is plenty. Whatever is left can be returned to whoever sent it.")), nn.push(j("p", p.listening || "", "ppp-addr-full")), p.listening && !p.depositPending && an.push(Yr("copy-address", "Copy my address", () => p.listening || "", "primary", () => xt(l.snapshot())))) : nn.push(j("p", "Or send STX from an exchange to the listening wallet address (Copy above).", "ppp-mute")), p.depositPending && p.depositTxid) {
+          const ze = j("p", "Funds on their way · paying starts by itself when they land. ", "ppp-warn");
+          ze.append(Vn("View", _r(p.depositTxid))), ut.push(ze);
         } else p.allowance > 0n && !p.solo && !p.depositPending && an.push(go(p, `Deposit ${ao(p.allowance)} STX from my wallet`, () => void l.deposit(), "primary"));
         break;
       }
       case "over":
-        p.phrase ? (dt.push(F("p", "Over 1 STX · back up your player to keep playing", "ppp-bad")), dt.push(F("p", "Write down your 24 backup words and this player can hold more than 1 STX from then on. Or return the extra instead.", "ppp-mute")), an.push(bt("Back up my player · 24 words", () => void l.backup(), "primary"))) : (dt.push(F("p", "Over 1 STX · return the excess to keep paying", "ppp-bad")), dt.push(F("p", "This player was made before backup words existed, so it cannot hold more than 1 STX: a lost passkey would be lost money. Return the extra to your wallet.", "ppp-mute"))), p.solo && !p.returnTo && (dt.push(F("p", p.funderState === "failed" ? "Could not check who funded this wallet. Enter an address to send the excess to." : "Enter an address to send the excess to.")), dt.push(wo(p))), (!p.solo || p.returnTo) && an.push(bt("Return excess", () => void l.returnFunds("excess"), p.phrase ? "" : "primary"), bt("Return all", () => void l.returnFunds("all")));
+        p.phrase ? (ut.push(j("p", "Over 1 STX · back up your player to keep playing", "ppp-bad")), ut.push(j("p", "Write down your 24 backup words and this player can hold more than 1 STX from then on. Or return the extra instead.", "ppp-mute")), an.push(bt("Back up my player · 24 words", () => void l.backup(), "primary"))) : (ut.push(j("p", "Over 1 STX · return the excess to keep paying", "ppp-bad")), ut.push(j("p", "This player was made before backup words existed, so it cannot hold more than 1 STX: a lost passkey would be lost money. Return the extra to your wallet.", "ppp-mute"))), p.solo && !p.returnTo && (ut.push(j("p", p.funderState === "failed" ? "Could not check who funded this wallet. Enter an address to send the excess to." : "Enter an address to send the excess to.")), ut.push(wo(p))), (!p.solo || p.returnTo) && an.push(bt("Return excess", () => void l.returnFunds("excess"), p.phrase ? "" : "primary"), bt("Return all", () => void l.returnFunds("all")));
         break;
       case "ready":
         if (p.payingOn && p.session && p.session.playsLeft > 0 && ((J0 = p.giftStop) == null ? void 0 : J0.reason) !== "off") {
-          const Ye = Math.min(p.session.playsLeft, p.playsLeft);
-          dt.push(F("p", `${Ye.toLocaleString()} plays left`, "ppp-ok")), nn.push(F("p", D0 + " The heart likes or unlikes from this wallet for 0.0003 STX.")), an.push(bt("Switch off", () => void l.switchOff()));
+          const ze = Math.min(p.session.playsLeft, p.playsLeft);
+          ut.push(j("p", `${ze.toLocaleString()} plays left`, "ppp-ok")), nn.push(j("p", D0 + " The heart likes or unlikes from this wallet for 0.0003 STX.")), an.push(bt("Switch off", () => void l.switchOff()));
         } else
-          dt.push(F("p", "Switch on music support to listen.", "ppp-mute")), an.push(bt("Switch plays on", () => void l.switchOn(), "primary"));
-        p.queued && dt.push(F("p", p.queued === 1 ? "1 song waiting to be paid · sends as soon as the last transaction confirms" : `${p.queued} songs waiting to be paid · sent one at a time as each transaction confirms`, "ppp-warn")), p.balanceState === "low" && dt.push(F("p", "Running low on plays", "ppp-warn")), p.aboveTarget && dt.push(F("p", "More than 1 STX here · backed up ✓ This player pays from this page as you listen, so keep larger amounts in your main wallet.", "ppp-mute")), p.depositPending ? dt.push(F("p", "Plays on their way…", "ppp-warn")) : p.allowance > 0n && p.balanceState !== "ok" && !p.solo && an.push(go(p, `Top up ${ao(p.allowance)} STX`, () => void l.deposit()));
+          ut.push(j("p", "Switch on music support to listen.", "ppp-mute")), an.push(bt("Switch plays on", () => void l.switchOn(), "primary"));
+        p.queued && ut.push(j("p", p.queued === 1 ? "1 song waiting to be paid · sends as soon as the last transaction confirms" : `${p.queued} songs waiting to be paid · sent one at a time as each transaction confirms`, "ppp-warn")), p.balanceState === "low" && ut.push(j("p", "Running low on plays", "ppp-warn")), p.aboveTarget && ut.push(j("p", "More than 1 STX here · backed up ✓ This player pays from this page as you listen, so keep larger amounts in your main wallet.", "ppp-mute")), p.depositPending ? ut.push(j("p", "Plays on their way…", "ppp-warn")) : p.allowance > 0n && p.balanceState !== "ok" && !p.solo && an.push(go(p, `Top up ${ao(p.allowance)} STX`, () => void l.deposit()));
         break;
     }
     if (p.solo && p.listening && !p.depositPending) {
-      const Se = p.step === "fund", Ye = p.step === "ready" && (p.balanceState === "low" || !!p.gift && p.giftPlays <= 20);
-      Se ? an.unshift(bt("Add plays", () => B(), "primary")) : Ye ? an.push(bt("Add plays", () => B(), "primary")) : p.step === "ready" && Wn.push(bt("Add plays", () => B(), "quiet"));
+      const Se = p.step === "fund", ze = p.step === "ready" && (p.balanceState === "low" || !!p.gift && p.giftPlays <= 20);
+      Se ? an.unshift(bt("Add plays", () => B(), "primary")) : ze ? an.push(bt("Add plays", () => B(), "primary")) : p.step === "ready" && Jn.push(bt("Add plays", () => B(), "quiet"));
     }
-    if (p.solo && p.walletCannotSolo && nn.push(F("p", "The listening wallet box is still updating. Paid plays work; returning to another address and likes start working once it has.", "ppp-warn")), p.solo && ["fund", "ready"].includes(p.step) && ((p.balance ?? 0n) > 0n && p.slot === 0 && nn.push(wo(p)), nn.push(ir()), p.slot === 0 && p.step === "ready" && p.entries.some((Se) => Se.kind === "play" && Se.status === "confirmed"))) {
-      const Se = F("p", "New to Stacks? ", "ppp-mute");
-      Se.append(Vn("Get Xverse or Leather", "https://www.xverse.app/download"), " (free) to keep your plays and likes under a wallet of your own."), dt.push(Se);
+    if (p.solo && p.walletCannotSolo && nn.push(j("p", "The listening wallet box is still updating. Paid plays work; returning to another address and likes start working once it has.", "ppp-warn")), p.solo && ["fund", "ready"].includes(p.step) && ((p.balance ?? 0n) > 0n && p.slot === 0 && nn.push(wo(p)), nn.push(cr()), p.slot === 0 && p.step === "ready" && p.entries.some((Se) => Se.kind === "play" && Se.status === "confirmed"))) {
+      const Se = j("p", "New to Stacks? ", "ppp-mute");
+      Se.append(Vn("Get Xverse or Leather", "https://www.xverse.app/download"), " (free) to keep your plays and likes under a wallet of your own."), ut.push(Se);
     }
-    if (p.walletOutdated && nn.push(F("p", "The listening wallet box is an older version, so likes go through your main wallet for now. Paid plays work as normal.", "ppp-warn")), p.stuck && (dt.push(F("p", p.stuck === 1 ? "1 payment has not appeared on-chain after 30 minutes." : `${p.stuck} payments have not appeared on-chain after 30 minutes.`, "ppp-warn")), an.push(bt("Clear stuck payments", () => void l.clearStuck()))), ["ready", "fund"].includes(p.step) && (p.returnTo || p.gift) && (p.balance ?? 0n) > 0n && Wn.push(bt(p.linked ? "Return all to my wallet" : p.gift ? "Return what is left…" : `Return all to ${$t(p.returnTo)}`, () => void l.returnFunds("all"), "quiet")), p.slot > 0 && ((Z0 = p.gift) != null && Z0.player) && ["ready", "fund"].includes(p.step) && p.giftPlays > 20 && Wn.push(bo(p, "quiet")), p.phrase && ["ready", "fund", "over"].includes(p.step) && Wn.push(bt(p.backedUp ? "Show my 24 backup words again" : "Back up my player · 24 words", () => void l.backup(), "quiet")), ["ready", "fund", "link", "over"].includes(p.step) && Wn.push(bt("Lock", () => void l.lock(), "quiet")), en && !pt && Wn.push(bt(Ss ? "Hide listening wallet box" : "Show listening wallet box", () => {
-      Ss = !Ss, St(l.snapshot());
-    }, "quiet")), [...an, ...Wn].forEach((Se) => Se.disabled = F0), F0 && (an.length = 0), !_n && p.balance !== void 0 && ["fund", "ready", "over"].includes(p.step) && !(p.step === "fund" && p.depositPending && p.balance === 0n) && !((Q0 = p.gift) != null && Q0.player)) {
-      const Se = p.balanceState === "ok" ? "ppp-ok" : p.balanceState === "low" ? "ppp-warn" : "ppp-bad", Ye = dt.at(0);
-      p.step === "ready" && Ye ? Ye.append(F("span", ` · ${xn(p.balance)} STX`, Se)) : dt.push(F("p", `Balance ${xn(p.balance)} STX`, Se));
+    if (p.walletOutdated && nn.push(j("p", "The listening wallet box is an older version, so likes go through your main wallet for now. Paid plays work as normal.", "ppp-warn")), p.stuck && (ut.push(j("p", p.stuck === 1 ? "1 payment has not appeared on-chain after 30 minutes." : `${p.stuck} payments have not appeared on-chain after 30 minutes.`, "ppp-warn")), an.push(bt("Clear stuck payments", () => void l.clearStuck()))), ["ready", "fund"].includes(p.step) && (p.returnTo || p.gift) && (p.balance ?? 0n) > 0n && Jn.push(bt(p.linked ? "Return all to my wallet" : p.gift ? "Return what is left…" : `Return all to ${St(p.returnTo)}`, () => void l.returnFunds("all"), "quiet")), p.slot > 0 && ((Z0 = p.gift) != null && Z0.player) && ["ready", "fund"].includes(p.step) && p.giftPlays > 20 && Jn.push(bo(p, "quiet")), p.phrase && ["ready", "fund", "over"].includes(p.step) && Jn.push(bt(p.backedUp ? "Show my 24 backup words again" : "Back up my player · 24 words", () => void l.backup(), "quiet")), ["ready", "fund", "link", "over"].includes(p.step) && Jn.push(bt("Lock", () => void l.lock(), "quiet")), en && !pt && Jn.push(bt(xs ? "Hide listening wallet box" : "Show listening wallet box", () => {
+      xs = !xs, xt(l.snapshot());
+    }, "quiet")), [...an, ...Jn].forEach((Se) => Se.disabled = F0), F0 && (an.length = 0), !_n && p.balance !== void 0 && ["fund", "ready", "over"].includes(p.step) && !(p.step === "fund" && p.depositPending && p.balance === 0n) && !((Q0 = p.gift) != null && Q0.player)) {
+      const Se = p.balanceState === "ok" ? "ppp-ok" : p.balanceState === "low" ? "ppp-warn" : "ppp-bad", ze = ut.at(0);
+      p.step === "ready" && ze ? ze.append(j("span", ` · ${xn(p.balance)} STX`, Se)) : ut.push(j("p", `Balance ${xn(p.balance)} STX`, Se));
     }
     if (_n) {
-      for (const kt of [...an, ...Wn]) {
-        const pn = E_[kt.textContent ?? ""];
-        pn && (kt.textContent = pn);
+      for (const vt of [...an, ...Jn]) {
+        const pn = E_[vt.textContent ?? ""];
+        pn && (vt.textContent = pn);
       }
-      for (let kt = dt.length - 1; kt >= 0; kt--) vw(dt[kt].textContent) && nn.unshift(...dt.splice(kt, 1));
-      for (let kt = an.length - 1; kt >= 0; kt--) vw(an[kt].textContent) && Wn.unshift(...an.splice(kt, 1));
-      const Se = p.entries.some((kt) => kt.kind === "play"), Ye = C_(p.step, { played: Se, arriving: p.depositPending });
-      Ye.length && dt.length && Ye.shift(), dt.push(...Ye.map((kt) => F("p", kt, "ppp-mute")));
+      for (let vt = ut.length - 1; vt >= 0; vt--) vw(ut[vt].textContent) && nn.unshift(...ut.splice(vt, 1));
+      for (let vt = an.length - 1; vt >= 0; vt--) vw(an[vt].textContent) && Jn.unshift(...an.splice(vt, 1));
+      const Se = p.entries.some((vt) => vt.kind === "play"), ze = C_(p.step, { played: Se, arriving: p.depositPending });
+      ze.length && ut.length && ze.shift(), ut.push(...ze.map((vt) => j("p", vt, "ppp-mute")));
     }
     if ((eg = p.gift) != null && eg.player && ["fund", "ready", "over", "locked", "link", "loading"].includes(p.step)) {
-      const Se = F("p", "", "ppp-gift");
+      const Se = j("p", "", "ppp-gift");
       Se.append(`💿 Album · ${p.gift.player.title}`), p.gift.player.subtitle && Se.append(" · ", p.gift.player.subtitle);
-      const Ye = ["ready", "fund", "over"].includes(p.step) && p.balance !== void 0 ? p.giftPlays === 0 && p.depositPending ? F("span", " · plays on their way", "ppp-warn") : F("span", p.giftPlays === 0 ? " · no plays left" : ` · ${p.giftPlays.toLocaleString()} ${p.giftPlays === 1 ? "play" : "plays"} left`, p.giftPlays === 0 ? "ppp-bad" : p.giftPlays <= 20 ? "ppp-warn" : "ppp-ok") : null;
-      Ye && Se.append(Ye);
-      const kt = (tg = dt.at(0)) == null ? void 0 : tg.querySelector(":scope > span.ppp-ok, :scope > span.ppp-warn, :scope > span.ppp-bad");
-      if (p.step === "ready" && kt && /STX/.test(kt.textContent ?? "") && kt.remove(), dt.unshift(Se), p.giftPlays <= 20 && ["ready", "fund"].includes(p.step) && !p.depositPending)
+      const ze = ["ready", "fund", "over"].includes(p.step) && p.balance !== void 0 ? p.giftPlays === 0 && p.depositPending ? j("span", " · plays on their way", "ppp-warn") : j("span", p.giftPlays === 0 ? " · no plays left" : ` · ${p.giftPlays.toLocaleString()} ${p.giftPlays === 1 ? "play" : "plays"} left`, p.giftPlays === 0 ? "ppp-bad" : p.giftPlays <= 20 ? "ppp-warn" : "ppp-ok") : null;
+      ze && Se.append(ze);
+      const vt = (tg = ut.at(0)) == null ? void 0 : tg.querySelector(":scope > span.ppp-ok, :scope > span.ppp-warn, :scope > span.ppp-bad");
+      if (p.step === "ready" && vt && /STX/.test(vt.textContent ?? "") && vt.remove(), ut.unshift(Se), p.giftPlays <= 20 && ["ready", "fund"].includes(p.step) && !p.depositPending)
         if (p.slot > 0)
-          dt.splice(1, 0, F("p", p.giftPlays === 0 ? "This album is out of plays." : "Running low on plays for this album.", "ppp-mute"), bo(p, "primary"));
+          ut.splice(1, 0, j("p", p.giftPlays === 0 ? "This album is out of plays." : "Running low on plays for this album.", "ppp-mute"), bo(p, "primary"));
         else {
-          const pn = F("p", p.giftPlays === 0 ? "Your gift plays are all used. " : "Running low. ", "ppp-mute");
-          pn.append("To keep going, send STX to your listening address (shown below) from any Stacks wallet or an exchange. "), pn.append(Vn("Xverse", "https://www.xverse.app/download"), " and ", Vn("Leather", "https://leather.io/install-extension"), " are free and make it one tap."), dt.splice(1, 0, pn);
+          const pn = j("p", p.giftPlays === 0 ? "Your gift plays are all used. " : "Running low. ", "ppp-mute");
+          pn.append("To keep going, send STX to your listening address (shown below) from any Stacks wallet or an exchange. "), pn.append(Vn("Xverse", "https://www.xverse.app/download"), " and ", Vn("Leather", "https://leather.io/install-extension"), " are free and make it one tap."), ut.splice(1, 0, pn);
         }
     }
     if (p.gift && !p.linked && ["fund", "ready", "over"].includes(p.step) && p.returnPlan.state === "ready") {
-      const Se = p.returnPlan, Ye = F("div", "", "ppp-pick");
-      Ye.append(F("p", Se.steps.length > 1 ? "This goes back in parts, each to whoever it came from:" : "This goes back to whoever it came from:", "ppp-cyan"));
-      const kt = F("ul", "", "ppp-gift-list");
+      const Se = p.returnPlan, ze = j("div", "", "ppp-pick");
+      ze.append(j("p", Se.steps.length > 1 ? "This goes back in parts, each to whoever it came from:" : "This goes back to whoever it came from:", "ppp-cyan"));
+      const vt = j("ul", "", "ppp-gift-list");
       Se.steps.forEach((pn, vc) => {
-        const Ts = pn.kind === "gift" ? "the unused gift" : pn.kind === "deposit" ? "what was added to it" : "the rest", Pr = F("li");
-        Pr.append(F("span", `${vc + 1}. ${ao(BigInt(pn.send))} STX · ${Ts}`, "t"), F("span", pn.to ? ` → ${$t(pn.to)}` : " → choose an address below", pn.to ? "ppp-mute" : "ppp-warn")), kt.append(Pr);
-      }), Ye.append(kt), Se.kept && Ye.append(F("p", "A very small part is not worth its network fee, so it stays in the wallet or travels with the last part.", "ppp-mute")), Se.steps.some((pn) => !pn.to) && Ye.append(wo(p)), Ye.append(bt(Se.steps.length > 1 ? `Confirm part 1 of ${Se.steps.length}` : "Confirm and return", () => void l.returnFunds("all"), "primary")), dt.push(Ye);
+        const Ts = pn.kind === "gift" ? "the unused gift" : pn.kind === "deposit" ? "what was added to it" : "the rest", Pr = j("li");
+        Pr.append(j("span", `${vc + 1}. ${ao(BigInt(pn.send))} STX · ${Ts}`, "t"), j("span", pn.to ? ` → ${St(pn.to)}` : " → choose an address below", pn.to ? "ppp-mute" : "ppp-warn")), vt.append(Pr);
+      }), ze.append(vt), Se.kept && ze.append(j("p", "A very small part is not worth its network fee, so it stays in the wallet or travels with the last part.", "ppp-mute")), Se.steps.some((pn) => !pn.to) && ze.append(wo(p)), ze.append(bt(Se.steps.length > 1 ? `Confirm part 1 of ${Se.steps.length}` : "Confirm and return", () => void l.returnFunds("all"), "primary")), ut.push(ze);
     }
-    const Is = Z2(p), ss = W ? Is : null, va = _e(p, !!ss), sx = va === "gift" || va === "arriving" || va === "new", Bd = ss ? null : L.lines(c), _d = Bd && !L.claiming() ? Bd : [...Bd ?? [], ...D.banner(c, { bare: !!ss || va === "gift" || va === "arriving" })], pl = ts && (D.pendingCode() || ["intro", "locked", "unsupported"].includes(p.step)) ? Ei(ts, D.pendingCode()) : [];
-    ss || (dt.unshift(..._d), dt.push(...W2(p)), dt.unshift(...pl)), p.solo && p.creditedTo && p.listening && !["intro", "off", "elsewhere", "loading"].includes(p.step) && dt.unshift(F("p", `This is ${$t(p.creditedTo)}'s listening wallet. Plays and likes count for ${$t(p.creditedTo)}. Connect its Stacks wallet (the button at the bottom of this page) to see its likes here too.`, "ppp-ok")), s(".ppp-key").replaceChildren(...dt);
+    const Is = Z2(p), is = W ? Is : null, va = ht(p, !!is), sx = va === "gift" || va === "arriving" || va === "new", Bd = is ? null : L.lines(c), _d = Bd && !L.claiming() ? Bd : [...Bd ?? [], ...D.banner(c, { bare: !!is || va === "gift" || va === "arriving" })], pl = ts && (D.pendingCode() || ["intro", "locked", "unsupported"].includes(p.step)) ? Ei(ts, D.pendingCode()) : [];
+    is || (ut.unshift(..._d), ut.push(...W2(p)), ut.unshift(...pl)), p.solo && p.creditedTo && p.listening && !["intro", "off", "elsewhere", "loading"].includes(p.step) && ut.unshift(j("p", `This is ${St(p.creditedTo)}'s listening wallet. Plays and likes count for ${St(p.creditedTo)}. Connect its Stacks wallet (the button at the bottom of this page) to see its likes here too.`, "ppp-ok")), s(".ppp-key").replaceChildren(...ut);
     const Md = document.querySelector(".ppp-switch");
     if (Md) {
-      const Se = j.latest(), Ye = p.slot > 0, kt = ["fund", "ready", "over"].includes(p.step) && (Ye || !!Se);
-      if (Md.hidden = !kt, kt) {
+      const Se = R.latest(), ze = p.slot > 0, vt = ["fund", "ready", "over"].includes(p.step) && (ze || !!Se);
+      if (Md.hidden = !vt, vt) {
         const pn = (Pr, yl, ml, Dd) => {
           const Ia = bt("", Dd, "ppp-tab");
-          return Ia.setAttribute("aria-pressed", String(ml)), Ia.append(F("span", Pr, "tt"), F("span", yl === void 0 ? "…" : `${to(yl).toLocaleString()} plays`, "ts")), Ia.disabled = !!p.busy, Ia;
-        }, vc = Ye ? ((rg = (ng = p.gift) == null ? void 0 : ng.player) == null ? void 0 : rg.title) ?? "Album" : Se.title, Ts = bt("View all albums" + (j.count() > 1 ? ` (${j.count()})` : ""), () => {
+          return Ia.setAttribute("aria-pressed", String(ml)), Ia.append(j("span", Pr, "tt"), j("span", yl === void 0 ? "…" : `${to(yl).toLocaleString()} plays`, "ts")), Ia.disabled = !!p.busy, Ia;
+        }, vc = ze ? ((rg = (ng = p.gift) == null ? void 0 : ng.player) == null ? void 0 : rg.title) ?? "Album" : Se.title, Ts = bt("View all albums" + (R.count() > 1 ? ` (${R.count()})` : ""), () => {
           if (hl()) {
             window.dispatchEvent(new CustomEvent("xtrata:radio-browse", { detail: { tab: "albums" } }));
             return;
@@ -20290,25 +20307,25 @@ function rM(e) {
           Pr && (Pr.hidden = !1, Pr.open = !Pr.open, Ts.setAttribute("aria-expanded", String(Pr.open)), Pr.open && requestAnimationFrame(() => Pr.scrollIntoView({ block: "nearest", behavior: "smooth" })));
         }, "ppp-all-albums");
         Ts.setAttribute("aria-expanded", String(!!((og = document.querySelector(".ppp-shelf")) != null && og.open))), Md.replaceChildren(
-          pn("🎧 My player", Ye ? (sg = p.likeFunds) == null ? void 0 : sg.balance : p.balance, !Ye, () => {
-            Ye && l.openAlbum(0);
+          pn("🎧 My player", ze ? (sg = p.likeFunds) == null ? void 0 : sg.balance : p.balance, !ze, () => {
+            ze && l.openAlbum(0);
           }),
-          pn("💿 " + vc, Ye ? p.balance : void 0, Ye, () => {
-            !Ye && Se && l.openAlbum(Se.slot);
+          pn("💿 " + vc, ze ? p.balance : void 0, ze, () => {
+            !ze && Se && l.openAlbum(Se.slot);
           }),
           Ts
         );
       }
     }
-    const Cs = j.render(p), Aa = document.querySelector(".ppp-shelf"), Ea = hl() ? document.getElementById("shelfBox") : null;
+    const Cs = R.render(p), Aa = document.querySelector(".ppp-shelf"), Ea = hl() ? document.getElementById("shelfBox") : null;
     if (Ea)
-      j.count() > 6 ? Ea.dataset.many = "1" : delete Ea.dataset.many, Cs ? Ea.firstChild !== Cs && Ea.replaceChildren(Cs) : Ea.replaceChildren(), Aa && (Aa.hidden = !0), N(!!Cs);
+      R.count() > 6 ? Ea.dataset.many = "1" : delete Ea.dataset.many, Cs ? Ea.firstChild !== Cs && Ea.replaceChildren(Cs) : Ea.replaceChildren(), Aa && (Aa.hidden = !0), N(!!Cs);
     else if (Aa) {
       Aa.hidden = !Cs;
       const Se = Aa.querySelector("summary");
-      Se && (Se.textContent = j.count() > 0 ? `♪ My albums (${j.count()})` : "♪ My albums");
-      const Ye = Aa.querySelector(".ppp-shelf-body");
-      Cs && Ye && !Ye.contains(Cs) && Ye.replaceChildren(Cs);
+      Se && (Se.textContent = R.count() > 0 ? `♪ My albums (${R.count()})` : "♪ My albums");
+      const ze = Aa.querySelector(".ppp-shelf-body");
+      Cs && ze && !ze.contains(Cs) && ze.replaceChildren(Cs);
     }
     const kc = D.renderFold(c);
     if (s(".ppp-gifts").hidden = !kc, kc && !s(".ppp-gift-body").contains(kc) && s(".ppp-gift-body").replaceChildren(kc), kc && Ai) {
@@ -20327,10 +20344,10 @@ function rM(e) {
     if ($a) {
       const Se = ["off", "elsewhere", "unsupported"].includes(p.step) ? null : ye.fold();
       if ($a.hidden = !Se, Se) {
-        const Ye = document.activeElement instanceof HTMLElement && $a.contains(document.activeElement) ? document.activeElement : null, kt = ((ig = $a.querySelector(".ppp-release-songs")) == null ? void 0 : ig.scrollTop) ?? 0;
+        const ze = document.activeElement instanceof HTMLElement && $a.contains(document.activeElement) ? document.activeElement : null, vt = ((ig = $a.querySelector(".ppp-release-songs")) == null ? void 0 : ig.scrollTop) ?? 0;
         (ag = $a.querySelector(".ppp-release-body")) == null || ag.replaceChildren(...Se);
         const pn = $a.querySelector(".ppp-release-songs");
-        pn && kt && (pn.scrollTop = kt), Ye && Ye.isConnected && document.activeElement !== Ye && Ye.focus({ preventScroll: !0 });
+        pn && vt && (pn.scrollTop = vt), ze && ze.isConnected && document.activeElement !== ze && ze.focus({ preventScroll: !0 });
       }
     }
     rx(p);
@@ -20338,41 +20355,41 @@ function rM(e) {
     if (Hd) {
       const Se = p.solo && !!p.listening && p.slot === 0 && ["fund", "ready"].includes(p.step);
       Hd.hidden = !Se;
-      const Ye = Hd.querySelector(".ppp-yours-body");
-      if (Se && Ye && Ye.getAttribute("data-for") !== p.listening) {
-        Ye.setAttribute("data-for", p.listening);
-        const kt = (Dd, ...Ia) => {
-          const cg = F("details", "", "ppp-yours-item");
-          return cg.append(F("summary", Dd), ...Ia), cg;
-        }, pn = F("p", "Your player is a real account on Stacks, the network built on Bitcoin that Xtrata runs on. Right now it is known by a long code. A ");
-        pn.append(F("b", ".btc name"), " (for example yourname.btc) is a name you own on that network. Give your player one and your plays, likes and station show under that name everywhere on Xtrata.");
-        const vc = F("p", "Names are registered at BNS One. You need a little STX and a Stacks wallet to buy one; then send the name to your player using the code below.", "ppp-mute"), Ts = F("p");
+      const ze = Hd.querySelector(".ppp-yours-body");
+      if (Se && ze && ze.getAttribute("data-for") !== p.listening) {
+        ze.setAttribute("data-for", p.listening);
+        const vt = (Dd, ...Ia) => {
+          const cg = j("details", "", "ppp-yours-item");
+          return cg.append(j("summary", Dd), ...Ia), cg;
+        }, pn = j("p", "Your player is a real account on Stacks, the network built on Bitcoin that Xtrata runs on. Right now it is known by a long code. A ");
+        pn.append(j("b", ".btc name"), " (for example yourname.btc) is a name you own on that network. Give your player one and your plays, likes and station show under that name everywhere on Xtrata.");
+        const vc = j("p", "Names are registered at BNS One. You need a little STX and a Stacks wallet to buy one; then send the name to your player using the code below.", "ppp-mute"), Ts = j("p");
         Ts.append(Vn("Find a name at BNS One →", "https://bns.one"));
-        const Pr = F("p", "Already have a Stacks wallet with a name (Xverse or Leather)? Connect it (the button at the bottom of this page) and link this player to it. The player stays on this device and keeps its plays; everything it does is then credited to your name, like a second device on one account."), yl = F("p", "Know someone who loves music? When there is a giveaway on, send them the page and they can claim a free player of their own."), ml = F("p");
-        ml.append(Vn("See the giveaway →", "https://xtrata.xyz/giveaway")), Ye.replaceChildren(
-          kt("Give your player a name", pn, vc, F("p", p.listening, "ppp-addr-full"), Yr("copy-yours-address", "Copy my player’s code", () => l.snapshot().listening || "", "tiny", () => St(l.snapshot())), Ts),
-          kt("Link it to a wallet you already have", Pr),
-          kt("Bring a friend in", yl, ml)
+        const Pr = j("p", "Already have a Stacks wallet with a name (Xverse or Leather)? Connect it (the button at the bottom of this page) and link this player to it. The player stays on this device and keeps its plays; everything it does is then credited to your name, like a second device on one account."), yl = j("p", "Know someone who loves music? When there is a giveaway on, send them the page and they can claim a free player of their own."), ml = j("p");
+        ml.append(Vn("See the giveaway →", "https://xtrata.xyz/giveaway")), ze.replaceChildren(
+          vt("Give your player a name", pn, vc, j("p", p.listening, "ppp-addr-full"), Yr("copy-yours-address", "Copy my player’s code", () => l.snapshot().listening || "", "tiny", () => xt(l.snapshot())), Ts),
+          vt("Link it to a wallet you already have", Pr),
+          vt("Bring a friend in", yl, ml)
         );
       }
     }
-    s(".ppp-body").replaceChildren(...nn), s(".ppp-actions").replaceChildren(...an), s(".ppp-actions2").replaceChildren(...Wn);
-    const Od = p.busy || p.message || "", j0 = s(".ppp-msg"), Ud = Od && dt.some((Se) => (Se.textContent ?? "").startsWith(Od.replace(/[.✓\s]+$/, ""))) ? "" : Od, R0 = !Ud && !p.error ? p.notice : Y && !Ud ? p.error : "";
+    s(".ppp-body").replaceChildren(...nn), s(".ppp-actions").replaceChildren(...an), s(".ppp-actions2").replaceChildren(...Jn);
+    const Od = p.busy || p.message || "", j0 = s(".ppp-msg"), Ud = Od && ut.some((Se) => (Se.textContent ?? "").startsWith(Od.replace(/[.✓\s]+$/, ""))) ? "" : Od, R0 = !Ud && !p.error ? p.notice : Y && !Ud ? p.error : "";
     j0.textContent = Ud || R0, j0.classList.toggle("is-warn", !!R0), s(".ppp-err").textContent = Y ? "" : p.error;
     const ix = p.entries.filter((Se) => Se.kind === "play");
     s(".ppp-recent").hidden = !p.entries.length, s(".ppp-recent-list").replaceChildren(...ix.slice(0, 5).map((Se) => {
-      const Ye = F("li"), kt = Se.status === "confirmed" ? "ok" : Se.status === "failed" ? "bad" : "warn";
-      return Ye.append(F("span", "", "d " + kt), F("span", ns(Se), "t"), F("span", Kn(Se.created), "ppp-mute")), Se.txid && Ye.append(Vn("tx", _r(Se.txid))), Ye;
-    })), nx(p), s(".ppp-wallets").hidden = !(ro.childElementCount || Wn.length), $n(p), Yn(p), mt(p), s(".ppp-more").hidden = !nn.length;
+      const ze = j("li"), vt = Se.status === "confirmed" ? "ok" : Se.status === "failed" ? "bad" : "warn";
+      return ze.append(j("span", "", "d " + vt), j("span", ns(Se), "t"), j("span", Kn(Se.created), "ppp-mute")), Se.txid && ze.append(Vn("tx", _r(Se.txid))), ze;
+    })), nx(p), s(".ppp-wallets").hidden = !(ro.childElementCount || Jn.length), $n(p), Yn(p), mt(p), s(".ppp-more").hidden = !nn.length;
     const z0 = s(".ppp-history");
-    z0.hidden = !p.entries.length, p.entries.length && po(), z0.replaceChildren(F("summary", `All activity (${p.entries.length})`), ...p.entries.slice(0, 20).map((Se) => {
-      const Ye = F("div", "", "ppp-row"), kt = Se.kind === "play" ? [F("span", ns(Se), "ppp-song"), F("span", ` · ${ao(BigInt(Se.amount))} STX to ${$t(Se.recipient)}`, "ppp-mute")] : Se.kind === "like" ? [F("span", `${Se.liked ? "♥ Liked" : "Unliked"} ${ns(Se)}`, "ppp-song"), F("span", ` · for ${p.linked ? $t(p.linked) : "this listening wallet"}`, "ppp-mute")] : [F("span", `Returned ${ao(BigInt(Se.amount))} STX`, "ppp-song"), F("span", ` to ${$t(Se.recipient)}`, "ppp-mute")];
-      return Ye.append(
-        F("span", bc[Se.status] || Se.status, "ppp-status " + (ks[Se.status] || "")),
-        ...kt,
-        F("span", ` · ${new Date(Se.created).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} `, "ppp-mute")
-      ), Se.txid && Ye.append(Vn("tx ↗", _r(Se.txid))), Ye;
-    })), J == null || J.render(ss ? Td(p, ss, [...pl, ..._d]) : null), tt(p, !!ss, sx ? [...pl, ..._d] : pl, va), tx(p, !!ss || !!(oe != null && oe.showing())), ox(p, ss), Ge.isOpen() && Ge.refresh(), B0();
+    z0.hidden = !p.entries.length, p.entries.length && po(), z0.replaceChildren(j("summary", `All activity (${p.entries.length})`), ...p.entries.slice(0, 20).map((Se) => {
+      const ze = j("div", "", "ppp-row"), vt = Se.kind === "play" ? [j("span", ns(Se), "ppp-song"), j("span", ` · ${ao(BigInt(Se.amount))} STX to ${St(Se.recipient)}`, "ppp-mute")] : Se.kind === "like" ? [j("span", `${Se.liked ? "♥ Liked" : "Unliked"} ${ns(Se)}`, "ppp-song"), j("span", ` · for ${p.linked ? St(p.linked) : "this listening wallet"}`, "ppp-mute")] : [j("span", `Returned ${ao(BigInt(Se.amount))} STX`, "ppp-song"), j("span", ` to ${St(Se.recipient)}`, "ppp-mute")];
+      return ze.append(
+        j("span", bc[Se.status] || Se.status, "ppp-status " + (vs[Se.status] || "")),
+        ...vt,
+        j("span", ` · ${new Date(Se.created).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} `, "ppp-mute")
+      ), Se.txid && ze.append(Vn("tx ↗", _r(Se.txid))), ze;
+    })), J == null || J.render(is ? Td(p, is, [...pl, ..._d]) : null), He(p, !!is, sx ? [...pl, ..._d] : pl, va), tx(p, !!is || !!(oe != null && oe.showing())), ox(p, is), We.isOpen() && We.refresh(), B0();
     const V0 = (Is == null ? void 0 : Is.mode) === "open" ? null : le(p);
     ae == null || ae.render((Is == null ? void 0 : Is.mode) === "open" ? Td(p, Is, []) : V0 ? { ...Td(p, { mode: "open", player: V0 }, []), plays: p.balance === void 0 ? null : p.playsLeft } : null);
   }
@@ -20384,16 +20401,16 @@ function rM(e) {
     var p;
     if (["off", "elsewhere", "not-invited"].includes(c.step)) return null;
     if (c.slot > 0 && ((p = c.gift) != null && p.player) && ["fund", "ready", "over", "link", "loading"].includes(c.step))
-      return c.root && Be({ root: c.root, slot: c.slot, player: c.gift.player }), { mode: "open", player: c.gift.player };
+      return c.root && _e({ root: c.root, slot: c.slot, player: c.gift.player }), { mode: "open", player: c.gift.player };
     const h = D.incomingAlbum();
     if (h) return { mode: "arrive", player: h.player, from: h.from, offered: h.plays };
-    const m = Ie();
+    const m = Ce();
     return m && (c.step === "locked" || pe && c.step === "loading") ? { mode: "locked", player: m.player } : null;
   }
   const Q2 = (c, h, m, p, Y) => `/awards/${c.id}#${new URLSearchParams({ n: String(h), a: m, ...Y ? { b: Y } : {}, p: String(p), s: $w(vm, h, m) })}`;
   function ex(c) {
     const h = c.award;
-    return !h || !["ready", "fund", "over", "link"].includes(c.step) ? null : h.claimTx ? Te ? "making" : null : h.state === "claimed" ? Te && h.inscription !== void 0 ? "yours" : null : h.state !== "ready" || Qe || c.step === "link" && $e !== "have" ? null : $e === "making" || $e === "yours" ? "ready" : $e;
+    return !h || !["ready", "fund", "over", "link"].includes(c.step) ? null : h.claimTx ? Ne ? "making" : null : h.state === "claimed" ? Ne && h.inscription !== void 0 ? "yours" : null : h.state !== "ready" || et || c.step === "link" && Ie !== "have" ? null : Ie === "making" || Ie === "yours" ? "ready" : Ie;
   }
   function tx(c, h) {
     if (!P) return;
@@ -20402,11 +20419,11 @@ function rM(e) {
       P.render(null, h);
       return;
     }
-    ge === "have" && c.linked && !Vt && (Vt = !0, l.awardRefresh());
-    const Ce = typeof m.name == "string" && m.name ? m.name : null, He = [];
-    c.error && He.push(F("p", c.error, "ppp-warn"));
+    ge === "have" && c.linked && !Xt && (Xt = !0, l.awardRefresh());
+    const Le = typeof m.name == "string" && m.name ? m.name : null, Oe = [];
+    c.error && Oe.push(j("p", c.error, "ppp-warn"));
     const pt = (en) => {
-      $e = en, en === "name" && (Te = !0), St(l.snapshot());
+      Ie = en, en === "name" && (Ne = !0), xt(l.snapshot());
     };
     P.render({
       screen: ge,
@@ -20416,18 +20433,18 @@ function rM(e) {
       player: Y,
       name: m.name,
       inscription: m.inscription,
-      art: ge === "yours" && m.inscription !== void 0 ? `/i/${m.inscription}` : Q2(p, m.number, Y, m.need ?? 0, Ce),
+      art: ge === "yours" && m.inscription !== void 0 ? `/i/${m.inscription}` : Q2(p, m.number, Y, m.need ?? 0, Le),
       claimLink: m.claimTx ? _r(m.claimTx) : void 0,
-      status: He,
+      status: Oe,
       asking: !!c.busy || c.armed,
       busy: !!c.busy,
-      main: c.main ? $t(c.main) : null,
+      main: c.main ? St(c.main) : null,
       canLink: c.step === "link",
       linked: !!c.linked,
-      copyAddress: () => Yr("award-player-address", "Copy my player’s address", () => Y, "tiny", () => St(l.snapshot())),
+      copyAddress: () => Yr("award-player-address", "Copy my player’s address", () => Y, "tiny", () => xt(l.snapshot())),
       go: pt,
       claim: (en) => {
-        Te = !0, l.claimAward(en);
+        Ne = !0, l.claimAward(en);
       },
       refresh: () => void l.awardRefresh(),
       connect: () => {
@@ -20436,50 +20453,50 @@ function rM(e) {
       },
       link: () => void l.link(),
       later: () => {
-        Qe = !0;
+        et = !0;
         try {
           localStorage.setItem(ce, String(Date.now()));
         } catch {
         }
-        St(l.snapshot());
+        xt(l.snapshot());
       },
       done: () => {
-        Te = !1, $e = "ready", St(l.snapshot());
+        Ne = !1, Ie = "ready", xt(l.snapshot());
       }
     }, h);
   }
   function nx(c) {
     const h = document.querySelector("#ppp .ppp-paid");
     if (!h) return;
-    const m = document.documentElement, p = c.entries.filter((He) => He.kind === "play" && !["failed", "cancelled"].includes(He.status)), Y = m.hasAttribute("data-skin") && !m.hasAttribute("data-view") && p.length > 0;
+    const m = document.documentElement, p = c.entries.filter((Oe) => Oe.kind === "play" && !["failed", "cancelled"].includes(Oe.status)), Y = m.hasAttribute("data-skin") && !m.hasAttribute("data-view") && p.length > 0;
     if (Mr = Y, h.hidden = !Y, !Y) {
       h.replaceChildren();
       return;
     }
     po();
-    const ge = F("ol");
-    for (const He of p.slice(0, bs ? Sa : vi)) {
-      const { title: pt, artist: en } = fr(He.song, He), Ct = pt || `Song #${He.song}`, xt = F("li", "", "ppp-paid__row"), Lt = F("span", "", "ppp-paid__art"), st = vo(String(He.song));
-      if (st) {
+    const ge = j("ol");
+    for (const Oe of p.slice(0, Ss ? Sa : vi)) {
+      const { title: pt, artist: en } = hr(Oe.song, Oe), Ct = pt || `Song #${Oe.song}`, kt = j("li", "", "ppp-paid__row"), Lt = j("span", "", "ppp-paid__art"), ot = vo(String(Oe.song));
+      if (ot) {
         const wt = document.createElement("img");
-        wt.src = st, wt.alt = "", wt.decoding = "async", Lt.append(wt);
+        wt.src = ot, wt.alt = "", wt.decoding = "async", Lt.append(wt);
       } else
         Lt.textContent = "♪", Lt.setAttribute("aria-hidden", "true");
-      const Yt = F("span", "", "ppp-paid__t");
-      if (Yt.append(F("b", Ct), F("span", [en, _o(He.created)].filter(Boolean).join(" · "))), xt.append(Lt, Yt), He.status === "confirmed" && He.txid) {
-        const wt = Vn("Receipt", _r(He.txid));
-        wt.className = "ppp-paid__r", wt.setAttribute("aria-label", `Receipt for ${Ct}`), xt.append(wt);
-      } else xt.append(F("span", He.status === "unknown" ? "Checking…" : "Paying…", "ppp-paid__r ppp-mute"));
-      ge.append(xt);
+      const Yt = j("span", "", "ppp-paid__t");
+      if (Yt.append(j("b", Ct), j("span", [en, _o(Oe.created)].filter(Boolean).join(" · "))), kt.append(Lt, Yt), Oe.status === "confirmed" && Oe.txid) {
+        const wt = Vn("Receipt", _r(Oe.txid));
+        wt.className = "ppp-paid__r", wt.setAttribute("aria-label", `Receipt for ${Ct}`), kt.append(wt);
+      } else kt.append(j("span", Oe.status === "unknown" ? "Checking…" : "Paying…", "ppp-paid__r ppp-mute"));
+      ge.append(kt);
     }
-    const Ce = [F("h4", "Who you have paid"), ge];
+    const Le = [j("h4", "Who you have paid"), ge];
     if (p.length > vi) {
-      const He = bt(bs ? "Show fewer" : `Show more (${Math.min(p.length, Sa) - vi})`, () => {
-        bs = !bs, St(l.snapshot());
+      const Oe = bt(Ss ? "Show fewer" : `Show more (${Math.min(p.length, Sa) - vi})`, () => {
+        Ss = !Ss, xt(l.snapshot());
       }, "ppp-paid__more");
-      Ce.push(He);
+      Le.push(Oe);
     }
-    Ce.push(F("p", "Every play pays the artist, and anyone can check it.", "ppp-paid__note")), h.replaceChildren(...Ce);
+    Le.push(j("p", "Every play pays the artist, and anyone can check it.", "ppp-paid__note")), h.replaceChildren(...Le);
   }
   let C0 = !1;
   function rx(c) {
@@ -20491,75 +20508,75 @@ function rM(e) {
       h.replaceChildren();
       return;
     }
-    const Ce = JSON.stringify([m, p, !!c.busy]);
-    if (h.getAttribute("data-sig") === Ce) return;
-    h.setAttribute("data-sig", Ce);
-    const He = (st) => {
-      const Yt = F("p", "", "ppp-award__h");
-      return Yt.append(F("b", `${Y.mark} Music Hero award`), F("span", st)), Yt;
-    }, pt = `No. ${String(m.number ?? 0).padStart(4, "0")}`, en = (st) => {
-      const Yt = F("div", "", "ppp-award__art"), wt = document.createElement("iframe");
-      return wt.src = st, wt.title = `${Y.name} record`, wt.setAttribute("sandbox", "allow-scripts"), wt.setAttribute("loading", "lazy"), Yt.append(wt), Yt;
+    const Le = JSON.stringify([m, p, !!c.busy]);
+    if (h.getAttribute("data-sig") === Le) return;
+    h.setAttribute("data-sig", Le);
+    const Oe = (ot) => {
+      const Yt = j("p", "", "ppp-award__h");
+      return Yt.append(j("b", `${Y.mark} Music Hero award`), j("span", ot)), Yt;
+    }, pt = `No. ${String(m.number ?? 0).padStart(4, "0")}`, en = (ot) => {
+      const Yt = j("div", "", "ppp-award__art"), wt = document.createElement("iframe");
+      return wt.src = ot, wt.title = `${Y.name} record`, wt.setAttribute("sandbox", "allow-scripts"), wt.setAttribute("loading", "lazy"), Yt.append(wt), Yt;
     }, Ct = [];
-    let xt = null;
+    let kt = null;
     if (m.state === "claimed") {
-      xt = F("details", "", "ppp-award__fold"), xt.open = C0, xt.ontoggle = () => {
-        C0 = xt.open;
+      kt = j("details", "", "ppp-award__fold"), kt.open = C0, kt.ontoggle = () => {
+        C0 = kt.open;
       };
-      const st = F("summary");
-      if (st.append(He(`${Y.name} record · ${pt}`)), xt.append(st), m.inscription !== void 0 && Ct.push(en(`/i/${m.inscription}`)), Ct.push(F("p", m.holds === !1 ? "You sent this record to another wallet, so your player has gone back to plain. Whoever holds it keeps a record that still names you." : m.holds === null || m.holds === void 0 ? `Yours: Xtrata inscription #${m.inscription}.` : `Yours for good: Xtrata inscription #${m.inscription}. It gives your player its ${Y.name} colours.`, m.holds === !1 ? "ppp-mute" : "ppp-ok")), m.inscription !== void 0) {
-        const Yt = F("p");
+      const ot = j("summary");
+      if (ot.append(Oe(`${Y.name} record · ${pt}`)), kt.append(ot), m.inscription !== void 0 && Ct.push(en(`/i/${m.inscription}`)), Ct.push(j("p", m.holds === !1 ? "You sent this record to another wallet, so your player has gone back to plain. Whoever holds it keeps a record that still names you." : m.holds === null || m.holds === void 0 ? `Yours: Xtrata inscription #${m.inscription}.` : `Yours for good: Xtrata inscription #${m.inscription}. It gives your player its ${Y.name} colours.`, m.holds === !1 ? "ppp-mute" : "ppp-ok")), m.inscription !== void 0) {
+        const Yt = j("p");
         Yt.append(Vn("Open it full screen ↗", `/i/${m.inscription}`)), Ct.push(Yt);
       }
       if (m.sendTx) {
-        const Yt = F("p", "Your record is on its way to its new address. About a minute. ", "ppp-cyan");
+        const Yt = j("p", "Your record is on its way to its new address. About a minute. ", "ppp-cyan");
         Yt.append(Vn("View", _r(m.sendTx))), Ct.push(Yt);
       } else if (m.holds === !0 && m.inscription !== void 0) {
-        const Yt = F("details", "", "ppp-award__send"), wt = document.createElement("input");
+        const Yt = j("details", "", "ppp-award__send"), wt = document.createElement("input");
         wt.type = "text", wt.placeholder = "SP… address to send it to", wt.autocomplete = "off", wt.spellcheck = !1, wt.setAttribute("aria-label", "Address to send your record to");
         const _n = bt("Send my record…", () => void l.sendAward(wt.value), "");
         _n.disabled = !!c.busy, Yt.append(
-          F("summary", "Send this record to someone"),
-          F("p", "It is yours to give or sell. Whoever holds it keeps a record that still names you, and your player goes back to plain without it. This cannot be undone.", "ppp-mute"),
+          j("summary", "Send this record to someone"),
+          j("p", "It is yours to give or sell. Whoever holds it keeps a record that still names you, and your player goes back to plain without it. This cannot be undone.", "ppp-mute"),
           wt,
           _n
         ), Ct.push(Yt);
       }
     } else if (m.claimTx) {
-      Ct.push(He(`${Y.name} record · ${pt}`));
-      const st = F("p", "Your record is being made: written to Xtrata with your plaque on it. About a minute. ", "ppp-cyan");
-      st.append(Vn("View", _r(m.claimTx))), Ct.push(st);
+      Ct.push(Oe(`${Y.name} record · ${pt}`));
+      const ot = j("p", "Your record is being made: written to Xtrata with your plaque on it. About a minute. ", "ppp-cyan");
+      ot.append(Vn("View", _r(m.claimTx))), Ct.push(ot);
     } else if (m.state === "ready") {
-      Ct.push(He(`${Y.name} record · ${pt}`));
-      const st = typeof m.name == "string" && m.name ? m.name : null, Yt = new URLSearchParams({ n: String(m.number), a: p, ...st ? { b: st } : {}, p: String(m.need), s: $w(vm, m.number, p) });
-      Ct.push(en(`/awards/${Y.id}#${Yt}`)), Ct.push(F("p", `Your ${Y.name} record is ready. You have paid artists for ${(Lt = m.need) == null ? void 0 : Lt.toLocaleString()} plays: that makes you an Xtrata Music Hero.`));
-      const wt = F("div", "", "ppp-award__row");
-      st ? (Ct.push(F("p", `Its plaque will carry ${st} beside your player’s address. What is on it cannot be changed afterwards.`, "ppp-mute")), wt.append(bt("Claim my record", () => {
-        Te = !0, l.claimAward("auto");
+      Ct.push(Oe(`${Y.name} record · ${pt}`));
+      const ot = typeof m.name == "string" && m.name ? m.name : null, Yt = new URLSearchParams({ n: String(m.number), a: p, ...ot ? { b: ot } : {}, p: String(m.need), s: $w(vm, m.number, p) });
+      Ct.push(en(`/awards/${Y.id}#${Yt}`)), Ct.push(j("p", `Your ${Y.name} record is ready. You have paid artists for ${(Lt = m.need) == null ? void 0 : Lt.toLocaleString()} plays: that makes you an Xtrata Music Hero.`));
+      const wt = j("div", "", "ppp-award__row");
+      ot ? (Ct.push(j("p", `Its plaque will carry ${ot} beside your player’s address. What is on it cannot be changed afterwards.`, "ppp-mute")), wt.append(bt("Claim my record", () => {
+        Ne = !0, l.claimAward("auto");
       }, "primary"), bt("Use my address only", () => {
-        Te = !0, l.claimAward("none");
-      }, "quiet"))) : m.name === null ? (Ct.push(F("p", "Its plaque will carry your player’s address. Want a .btc name on it? Link a wallet that has one (see “Make it yours” below), then check again. What is on it cannot be changed afterwards.", "ppp-mute")), wt.append(bt("Claim my record", () => {
-        Te = !0, l.claimAward("none");
-      }, "primary"), bt("Check for a name again", () => void l.awardRefresh(), "quiet"))) : (Ct.push(F("p", "Could not check for a .btc name just now. Check again, or claim with your player’s address alone.", "ppp-warn")), wt.append(bt("Check for a name again", () => void l.awardRefresh(), "primary"), bt("Claim with my address only", () => void l.claimAward("none"), "quiet"))), wt.querySelectorAll("button").forEach((_n) => {
+        Ne = !0, l.claimAward("none");
+      }, "quiet"))) : m.name === null ? (Ct.push(j("p", "Its plaque will carry your player’s address. Want a .btc name on it? Link a wallet that has one (see “Make it yours” below), then check again. What is on it cannot be changed afterwards.", "ppp-mute")), wt.append(bt("Claim my record", () => {
+        Ne = !0, l.claimAward("none");
+      }, "primary"), bt("Check for a name again", () => void l.awardRefresh(), "quiet"))) : (Ct.push(j("p", "Could not check for a .btc name just now. Check again, or claim with your player’s address alone.", "ppp-warn")), wt.append(bt("Check for a name again", () => void l.awardRefresh(), "primary"), bt("Claim with my address only", () => void l.claimAward("none"), "quiet"))), wt.querySelectorAll("button").forEach((_n) => {
         _n.disabled = !!c.busy;
-      }), Ct.push(wt, F("p", "Free to claim: your player pays only a tiny network fee.", "ppp-mute"));
+      }), Ct.push(wt, j("p", "Free to claim: your player pays only a tiny network fee.", "ppp-mute"));
     } else if (m.state === "earning" && m.have !== void 0 && m.need) {
-      Ct.push(He(`${m.have.toLocaleString()} of ${m.need.toLocaleString()} paid plays`));
-      const st = F("div", "", "ppp-award__bar"), Yt = document.createElement("i");
-      Yt.style.width = `${Math.min(100, Math.round(m.have / m.need * 100))}%`, st.append(Yt);
+      Ct.push(Oe(`${m.have.toLocaleString()} of ${m.need.toLocaleString()} paid plays`));
+      const ot = j("div", "", "ppp-award__bar"), Yt = document.createElement("i");
+      Yt.style.width = `${Math.min(100, Math.round(m.have / m.need * 100))}%`, ot.append(Yt);
       const wt = m.need - m.have;
-      Ct.push(st, F("p", `${wt.toLocaleString()} more ${wt === 1 ? "play" : "plays"} and your ${Y.name} record is yours to claim.`, "ppp-mute"));
+      Ct.push(ot, j("p", `${wt.toLocaleString()} more ${wt === 1 ? "play" : "plays"} and your ${Y.name} record is yours to claim.`, "ppp-mute"));
     } else
-      Ct.push(He(`${Y.name} record · ${pt}`)), Ct.push(F("p", m.state === "paused" ? "Claiming is paused for a moment. Your record is safe: try again later." : m.state === "class-full" || m.state === "not-open" ? "Claiming is not open for this record right now." : "Can’t check your award right now. Your plays still count: this updates by itself.", "ppp-mute"));
-    xt ? (xt.append(...Ct), h.replaceChildren(xt)) : h.replaceChildren(...Ct);
+      Ct.push(Oe(`${Y.name} record · ${pt}`)), Ct.push(j("p", m.state === "paused" ? "Claiming is paused for a moment. Your record is safe: try again later." : m.state === "class-full" || m.state === "not-open" ? "Claiming is not open for this record right now." : "Can’t check your award right now. Your plays still count: this updates by itself.", "ppp-mute"));
+    kt ? (kt.append(...Ct), h.replaceChildren(kt)) : h.replaceChildren(...Ct);
   }
   function ox(c, h) {
-    var He;
+    var Oe;
     const m = document.querySelector(".ppp-skin");
     if (!m) return;
-    if (!h && (P != null && P.showing()) && ((He = c.award) != null && He.cls) && Wl(c.award.cls) && (c.busy || c.armed)) {
-      const pt = Vi(c.award.cls), en = F("span", "", "ppp-skin__t");
-      en.append(F("b", `${pt.name} record · No. ${String(c.award.number ?? 0).padStart(4, "0")}`), F("span", "Xtrata Music Hero")), m.hidden = !1, m.replaceChildren(F("span", pt.mark, "ppp-skin__art ppp-skin__art--none"), en);
+    if (!h && (P != null && P.showing()) && ((Oe = c.award) != null && Oe.cls) && Wl(c.award.cls) && (c.busy || c.armed)) {
+      const pt = Vi(c.award.cls), en = j("span", "", "ppp-skin__t");
+      en.append(j("b", `${pt.name} record · No. ${String(c.award.number ?? 0).padStart(4, "0")}`), j("span", "Xtrata Music Hero")), m.hidden = !1, m.replaceChildren(j("span", pt.mark, "ppp-skin__art ppp-skin__art--none"), en);
       return;
     }
     const p = !!h && (!!c.busy || c.armed);
@@ -20567,33 +20584,33 @@ function rM(e) {
       m.replaceChildren();
       return;
     }
-    const Y = Oa(h.player.cover), ge = Y ? F("img", "", "ppp-skin__art") : F("span", "♪", "ppp-skin__art ppp-skin__art--none");
+    const Y = Oa(h.player.cover), ge = Y ? j("img", "", "ppp-skin__art") : j("span", "♪", "ppp-skin__art ppp-skin__art--none");
     Y && (ge.src = Y, ge.alt = "");
-    const Ce = F("span", "", "ppp-skin__t");
-    Ce.append(F("b", h.player.title), F("span", h.mode === "arrive" && h.from ? `A gift from ${h.from}` : h.player.subtitle || "Your album")), m.replaceChildren(ge, Ce);
+    const Le = j("span", "", "ppp-skin__t");
+    Le.append(j("b", h.player.title), j("span", h.mode === "arrive" && h.from ? `A gift from ${h.from}` : h.player.subtitle || "Your album")), m.replaceChildren(ge, Le);
   }
   function Td(c, h, m) {
-    var pt, en, Ct, xt, Lt;
+    var pt, en, Ct, kt, Lt;
     const p = !!c.busy || c.armed, Y = [...m];
-    c.depositPending && c.arrival && Y.push(Cd(c.arrival)), c.error ? Y.push(F("p", c.error, c.error === qu ? "ppp-warn" : "ppp-bad")) : c.message && !p ? Y.push(F("p", c.message, "ppp-cyan")) : c.notice && Y.push(F("p", c.notice, "ppp-warn")), h.mode === "open" && Ft && ((pt = c.likeFunds) != null && pt.album) && c.likeFunds.low && !c.likeFunds.pending && Y.push(F("p", "Likes are paused: My player needs a few plays to sign them.", "ppp-warn"));
-    let ge = "Kept on this device with Face ID or your passkey. No app or account needed.", Ce = null, He = null;
+    c.depositPending && c.arrival && Y.push(Cd(c.arrival)), c.error ? Y.push(j("p", c.error, c.error === qu ? "ppp-warn" : "ppp-bad")) : c.message && !p ? Y.push(j("p", c.message, "ppp-cyan")) : c.notice && Y.push(j("p", c.notice, "ppp-warn")), h.mode === "open" && jt && ((pt = c.likeFunds) != null && pt.album) && c.likeFunds.low && !c.likeFunds.pending && Y.push(j("p", "Likes are paused: My player needs a few plays to sign them.", "ppp-warn"));
+    let ge = "Kept on this device with Face ID or your passkey. No app or account needed.", Le = null, Oe = null;
     if (h.mode === "locked")
-      Ce = { label: "Continue listening", run: () => {
-        pe = Ie(), l.unlock();
-      } }, He = { label: "Use a different passkey", run: () => {
+      Le = { label: "Continue listening", run: () => {
+        pe = Ce(), l.unlock();
+      } }, Oe = { label: "Use a different passkey", run: () => {
         pe = null, l.unlock(!0);
       } };
     else if (h.mode === "arrive")
-      if (c.step === "intro" && cu(Et) && Et.album === h.player.id) {
-        const st = window.XtrataRadio, Yt = Ur(h.player)[0], wt = Et.phase === "playing";
-        Ce = { label: wt && !!((Ct = (en = st == null ? void 0 : st.getState) == null ? void 0 : en.call(st)) != null && Ct.playing) ? "Pause" : wt ? "Carry on" : "Play the first song", run: () => {
-          var ut, Wt;
-          wt ? (ut = st == null ? void 0 : st.playPause) == null || ut.call(st) : Yt && ((Wt = st == null ? void 0 : st.playToken) == null || Wt.call(st, Yt.id));
-        } }, He = { label: "Make my player and hear it all", run: () => void l.create() }, ge = "The first song is free. Nothing to set up yet.";
+      if (c.step === "intro" && cu($t) && $t.album === h.player.id) {
+        const ot = window.XtrataRadio, Yt = Ur(h.player)[0], wt = $t.phase === "playing";
+        Le = { label: wt && !!((Ct = (en = ot == null ? void 0 : ot.getState) == null ? void 0 : en.call(ot)) != null && Ct.playing) ? "Pause" : wt ? "Carry on" : "Play the first song", run: () => {
+          var lt, Wt;
+          wt ? (lt = ot == null ? void 0 : ot.playPause) == null || lt.call(ot) : Yt && ((Wt = ot == null ? void 0 : ot.playToken) == null || Wt.call(ot, Yt.id));
+        } }, Oe = { label: "Make my player and hear it all", run: () => void l.create() }, ge = "The first song is free. Nothing to set up yet.";
       } else if (c.step === "intro") {
-        const st = Et.phase === "done" && Et.album === h.player.id;
-        st && !Y.length && Y.push(F("p", "That was the first song. Make your player to hear the rest: one tap with Face ID or your fingerprint.", "ppp-cyan")), Ce = { label: st ? "Keep listening" : "Open album", run: () => void l.create() }, He = { label: "I've used Xtrata Music here before", run: () => void l.unlock(!0) };
-      } else c.step === "locked" ? (Ce = { label: "Open album", run: () => void l.unlock() }, He = { label: "Use a different passkey", run: () => void l.unlock(!0) }) : c.step === "unsupported" ? Y.push(F("p", "This browser cannot keep albums. Open the link in Safari or Chrome.", "ppp-warn")) : Y.length || Y.push(F("p", "Opening your album…", "ppp-cyan"));
+        const ot = $t.phase === "done" && $t.album === h.player.id;
+        ot && !Y.length && Y.push(j("p", "That was the first song. Make your player to hear the rest: one tap with Face ID or your fingerprint.", "ppp-cyan")), Le = { label: ot ? "Keep listening" : "Open album", run: () => void l.create() }, Oe = { label: "I've used Xtrata Music here before", run: () => void l.unlock(!0) };
+      } else c.step === "locked" ? (Le = { label: "Open album", run: () => void l.unlock() }, Oe = { label: "Use a different passkey", run: () => void l.unlock(!0) }) : c.step === "unsupported" ? Y.push(j("p", "This browser cannot keep albums. Open the link in Safari or Chrome.", "ppp-warn")) : Y.length || Y.push(j("p", "Opening your album…", "ppp-cyan"));
     return {
       mode: h.mode,
       player: h.player,
@@ -20604,17 +20621,17 @@ function rM(e) {
       plays: h.mode === "open" ? c.balance === void 0 ? null : c.giftPlays : void 0,
       playsComing: c.depositPending,
       status: Y,
-      primary: Ce,
-      secondary: He,
-      hint: Ce ? ge : void 0,
+      primary: Le,
+      secondary: Oe,
+      hint: Le ? ge : void 0,
       asking: p,
       busy: !!c.busy,
-      myPlays: As(c),
+      myPlays: Es(c),
       topUps: wu,
-      canMake: !!((Lt = (xt = c.gate) == null ? void 0 : xt.gifts) != null && Lt.admin)
+      canMake: !!((Lt = (kt = c.gate) == null ? void 0 : kt.gifts) != null && Lt.admin)
     };
   }
-  const Es = document.getElementById("findBox"), L0 = document.getElementById("findBody"), xc = Es && L0 ? G_(L0, {
+  const $s = document.getElementById("findBox"), L0 = document.getElementById("findBody"), xc = $s && L0 ? G_(L0, {
     load: () => fetch("/radio/counts?range=all&chainLikes=0", { cache: "no-store", signal: AbortSignal.timeout(2e4) }).then((c) => c.ok ? c.json() : Promise.reject(new Error("catalogue unavailable"))).then((c) => R_(c == null ? void 0 : c.tracks, (h, m) => ({ title: Xm(h, jr(m.title) ? "" : m.title), artist: zm(h, m.artist || "") }))),
     play: (c) => {
       var h, m;
@@ -20640,8 +20657,8 @@ function rM(e) {
     artistsMount: document.documentElement.hasAttribute("data-skin") && document.getElementById("artistBox") || void 0,
     leaveAlbum: () => A(0)
   }) : null;
-  Es == null || Es.addEventListener("toggle", () => {
-    Es.open && (xc == null || xc.load());
+  $s == null || $s.addEventListener("toggle", () => {
+    $s.open && (xc == null || xc.load());
   });
   let T0 = "";
   const N0 = () => {
@@ -20650,8 +20667,8 @@ function rM(e) {
     return new Set(Array.isArray(c) ? c.map((Y) => Number(Y == null ? void 0 : Y.tokenId)).filter(Number.isSafeInteger) : []);
   }, B0 = () => {
     var h, m, p, Y, ge;
-    if (!xc || !(Es != null && Es.open)) return;
-    const c = `${!!((h = l.snapshot().albumLock) != null && h.locked)}|${((ge = (Y = (p = (m = window.XtrataRadio) == null ? void 0 : m.getState) == null ? void 0 : p.call(m)) == null ? void 0 : Y.nowPlaying) == null ? void 0 : ge.tokenId) ?? ""}|${[...N0()].sort((Ce, He) => Ce - He).join(",")}`;
+    if (!xc || !($s != null && $s.open)) return;
+    const c = `${!!((h = l.snapshot().albumLock) != null && h.locked)}|${((ge = (Y = (p = (m = window.XtrataRadio) == null ? void 0 : m.getState) == null ? void 0 : p.call(m)) == null ? void 0 : Y.nowPlaying) == null ? void 0 : ge.tokenId) ?? ""}|${[...N0()].sort((Le, Oe) => Le - Oe).join(",")}`;
     c !== T0 && (T0 = c, xc.refresh());
   }, Nd = /* @__PURE__ */ new Map();
   let _0 = !1, M0 = "";
@@ -20661,13 +20678,13 @@ function rM(e) {
       const m = h == null ? void 0 : h.nowPlaying;
       m && Number.isSafeInteger(Number(m.tokenId)) && Nd.set(Number(m.tokenId), { title: m.title || void 0, artist: m.artist || void 0 });
       const p = `${(m == null ? void 0 : m.tokenId) ?? ""}|${!!(h != null && h.playing)}`;
-      if (p !== M0 && (M0 = p, Me.render(), Dt()), B0(), se) {
+      if (p !== M0 && (M0 = p, Me.render(), Ft()), B0(), se) {
         const Y = `${(m == null ? void 0 : m.tokenId) ?? ""}|${!!(h != null && h.playing)}`;
-        Y !== be && (be = Y, St(l.snapshot()));
+        Y !== be && (be = Y, xt(l.snapshot()));
       }
-      if (cu(Et)) {
+      if (cu($t)) {
         const Y = !!(h != null && h.playing);
-        hn({ kind: "now", track: m && m.tokenId != null ? String(m.tokenId) : null, playing: Y, at: Date.now() }), Y !== _0 && (_0 = Y, St(l.snapshot()));
+        hn({ kind: "now", track: m && m.tokenId != null ? String(m.tokenId) : null, playing: Y, at: Date.now() }), Y !== _0 && (_0 = Y, xt(l.snapshot()));
       }
     }), !0) : !1;
   };
@@ -20679,9 +20696,9 @@ function rM(e) {
   }
   window.addEventListener("xtrata:radio-listened", (c) => {
     const h = c.detail;
-    if (cu(Et) && hn({ kind: "listened", at: Date.now() }), h && Number.isSafeInteger(h.song) && typeof h.id == "string" && /^[0-9a-f]{32}$/.test(h.id)) {
+    if (cu($t) && hn({ kind: "listened", at: Date.now() }), h && Number.isSafeInteger(h.song) && typeof h.id == "string" && /^[0-9a-f]{32}$/.test(h.id)) {
       po();
-      const m = fr(h.song, Nd.get(h.song));
+      const m = hr(h.song, Nd.get(h.song));
       l.onListened({ song: h.song, id: h.id, title: m.title || void 0, artist: m.artist || void 0 });
     }
   }), window.addEventListener("xtrata:wallet-changed", () => void l.refresh()), document.addEventListener("visibilitychange", () => {
@@ -20730,7 +20747,7 @@ const oM = "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjQiIGhlaWdodD0iMjQiIGZpbG
       (o) => this.installedProviders.findIndex((i) => i.id === o.id) === -1
       // keep providers NOT already in installed list
     ), r = this.installedProviders.length > 0, s = n.length > 0;
-    return Nt("div", { class: "modal-container animate-in fade-in fixed inset-0 z-[8999] box-border flex h-full w-full items-end bg-[#00000040] md:items-center md:justify-center" }, Nt("div", { class: "fixed inset-0 z-[8999]", onClick: () => this.handleCloseModal() }), Nt("div", { class: "modal-body animate-in md:zoom-in-50 slide-in-from-bottom md:slide-in-from-bottom-0 z-[9000] box-border flex max-h-[calc(100%-24px)] w-full max-w-full cursor-default flex-col overflow-y-scroll rounded-2xl rounded-b-none bg-white p-6 text-sm leading-snug shadow-[0_4px_5px_0_#00000005,0_16px_40px_0_#00000014] md:max-h-[calc(100%-48px)] md:w-[400px] md:rounded-b-2xl" }, Nt("div", { class: "flex flex-col space-y-[10px]" }, Nt("div", { class: "flex items-center" }, Nt("div", { class: "flex-1 text-xl font-medium text-[#242629]" }, "Connect a wallet"), Nt("button", { class: "rounded-full bg-transparent p-1 transition-colors hover:bg-gray-100 active:scale-95", onClick: () => this.handleCloseModal() }, Nt("span", { class: "sr-only" }, "Close popup"), Nt("img", { src: oM }))), r ? Nt("p", null, "Select the wallet you want to connect to.") : Nt("p", null, "You don't have any wallets in your browser that support this app. You need to install a wallet to proceed.")), !t && !e && Nt("div", { class: "mx-auto mt-4 rounded-xl bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-500" }, "Unfortunately, your browser isn't supported"), r && Nt("div", { class: "mt-6" }, Nt("p", { class: "mb-4 text-sm font-medium" }, "Installed wallets"), Nt("ul", { class: "space-y-3" }, this.installedProviders.map((o) => Nt("li", { class: "flex items-center gap-3 rounded-[10px] border border-[#EFEFF2] p-[14px]" }, Nt("div", { class: "aspect-square basis-9 overflow-hidden" }, Nt("img", { src: o.icon, class: "h-full w-full rounded-[10px] bg-gray-700" })), Nt("div", { class: "flex-1" }, Nt("div", { class: "text-sm font-medium text-[#242629]" }, o.name), o.webUrl && Nt("a", { href: o.webUrl, class: "text-sm", rel: "noopener noreferrer" }, new URL(o.webUrl).hostname)), Nt("button", { class: "rounded-[10px] border border-[#333] bg-[#323232] px-4 py-2 text-sm font-medium text-[#EFEFEF] shadow-[0_1px_2px_0_#0000000A] outline-[#FFBD7A] transition-all hover:bg-[#0C0C0D] hover:text-white hover:shadow-[0_8px_16px_0_#00000020] focus:outline focus:outline-[3px] active:scale-95", onClick: () => this.handleSelectProvider(o.id) }, "Connect"))))), s && Nt("div", { class: "mt-6" }, r ? Nt("p", { class: "mb-4 text-sm font-medium" }, "Other wallets") : Nt("div", { class: "mb-5 flex justify-between" }, Nt("p", { class: "text-sm font-medium" }, "Recommended wallets"), Nt("a", { class: "flex cursor-pointer items-center space-x-[5px] text-xs transition-colors hover:text-[#242629] hover:underline focus:underline", href: "https://docs.hiro.so/what-is-a-wallet", rel: "noopener noreferrer", target: "_blank" }, Nt("svg", { xmlns: "http://www.w3.org/2000/svg", width: "14", height: "14", viewBox: "0 0 16 16", fill: "none" }, Nt("path", { stroke: "#74777D", "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-width": "1.2", d: "M8.006 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z" }), Nt("path", { stroke: "#74777D", "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-width": "1.2", d: "M5.97 5.9a2.1 2.1 0 0 1 4.08.7c0 1.4-2.1 2.1-2.1 2.1M8.006 11.5h.01" })), Nt("p", null, "What is a wallet? ", Nt("span", { class: "align-text-bottom text-[9px]" }, "↗")))), Nt("ul", { class: "space-y-3" }, n.map((o) => Nt("li", { class: "flex items-center gap-3 rounded-[10px] border border-[#EFEFF2] p-[14px]" }, Nt("div", { class: "aspect-square basis-9 overflow-hidden" }, Nt("img", { src: o.icon, class: "h-full w-full rounded-[10px] bg-gray-700" })), Nt("div", { class: "flex-1" }, Nt("div", { class: "text-sm font-medium text-[#242629]" }, o.name), o.webUrl && Nt("a", { href: o.webUrl, class: "text-sm", rel: "noopener noreferrer" }, new URL(o.webUrl).hostname)), this.getInstallUrl(o, e, t) && Nt("a", { class: "rounded-[10px] border border-[#EFEFF2] px-4 py-2 text-sm font-medium shadow-[0_1px_2px_0_#0000000A] outline-[#FFBD7A] transition-colors hover:text-[#242629] hover:shadow-[0_1px_2px_0_#00000010] focus:outline focus:outline-[3px] active:scale-95", href: this.getInstallUrl(o, e, t), rel: "noopener noreferrer", target: "_blank" }, o.id === "AsignaProvider" ? "Open" : "Install", " →")))))));
+    return Bt("div", { class: "modal-container animate-in fade-in fixed inset-0 z-[8999] box-border flex h-full w-full items-end bg-[#00000040] md:items-center md:justify-center" }, Bt("div", { class: "fixed inset-0 z-[8999]", onClick: () => this.handleCloseModal() }), Bt("div", { class: "modal-body animate-in md:zoom-in-50 slide-in-from-bottom md:slide-in-from-bottom-0 z-[9000] box-border flex max-h-[calc(100%-24px)] w-full max-w-full cursor-default flex-col overflow-y-scroll rounded-2xl rounded-b-none bg-white p-6 text-sm leading-snug shadow-[0_4px_5px_0_#00000005,0_16px_40px_0_#00000014] md:max-h-[calc(100%-48px)] md:w-[400px] md:rounded-b-2xl" }, Bt("div", { class: "flex flex-col space-y-[10px]" }, Bt("div", { class: "flex items-center" }, Bt("div", { class: "flex-1 text-xl font-medium text-[#242629]" }, "Connect a wallet"), Bt("button", { class: "rounded-full bg-transparent p-1 transition-colors hover:bg-gray-100 active:scale-95", onClick: () => this.handleCloseModal() }, Bt("span", { class: "sr-only" }, "Close popup"), Bt("img", { src: oM }))), r ? Bt("p", null, "Select the wallet you want to connect to.") : Bt("p", null, "You don't have any wallets in your browser that support this app. You need to install a wallet to proceed.")), !t && !e && Bt("div", { class: "mx-auto mt-4 rounded-xl bg-gray-200 px-3 py-1.5 text-sm font-medium text-gray-500" }, "Unfortunately, your browser isn't supported"), r && Bt("div", { class: "mt-6" }, Bt("p", { class: "mb-4 text-sm font-medium" }, "Installed wallets"), Bt("ul", { class: "space-y-3" }, this.installedProviders.map((o) => Bt("li", { class: "flex items-center gap-3 rounded-[10px] border border-[#EFEFF2] p-[14px]" }, Bt("div", { class: "aspect-square basis-9 overflow-hidden" }, Bt("img", { src: o.icon, class: "h-full w-full rounded-[10px] bg-gray-700" })), Bt("div", { class: "flex-1" }, Bt("div", { class: "text-sm font-medium text-[#242629]" }, o.name), o.webUrl && Bt("a", { href: o.webUrl, class: "text-sm", rel: "noopener noreferrer" }, new URL(o.webUrl).hostname)), Bt("button", { class: "rounded-[10px] border border-[#333] bg-[#323232] px-4 py-2 text-sm font-medium text-[#EFEFEF] shadow-[0_1px_2px_0_#0000000A] outline-[#FFBD7A] transition-all hover:bg-[#0C0C0D] hover:text-white hover:shadow-[0_8px_16px_0_#00000020] focus:outline focus:outline-[3px] active:scale-95", onClick: () => this.handleSelectProvider(o.id) }, "Connect"))))), s && Bt("div", { class: "mt-6" }, r ? Bt("p", { class: "mb-4 text-sm font-medium" }, "Other wallets") : Bt("div", { class: "mb-5 flex justify-between" }, Bt("p", { class: "text-sm font-medium" }, "Recommended wallets"), Bt("a", { class: "flex cursor-pointer items-center space-x-[5px] text-xs transition-colors hover:text-[#242629] hover:underline focus:underline", href: "https://docs.hiro.so/what-is-a-wallet", rel: "noopener noreferrer", target: "_blank" }, Bt("svg", { xmlns: "http://www.w3.org/2000/svg", width: "14", height: "14", viewBox: "0 0 16 16", fill: "none" }, Bt("path", { stroke: "#74777D", "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-width": "1.2", d: "M8.006 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z" }), Bt("path", { stroke: "#74777D", "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-width": "1.2", d: "M5.97 5.9a2.1 2.1 0 0 1 4.08.7c0 1.4-2.1 2.1-2.1 2.1M8.006 11.5h.01" })), Bt("p", null, "What is a wallet? ", Bt("span", { class: "align-text-bottom text-[9px]" }, "↗")))), Bt("ul", { class: "space-y-3" }, n.map((o) => Bt("li", { class: "flex items-center gap-3 rounded-[10px] border border-[#EFEFF2] p-[14px]" }, Bt("div", { class: "aspect-square basis-9 overflow-hidden" }, Bt("img", { src: o.icon, class: "h-full w-full rounded-[10px] bg-gray-700" })), Bt("div", { class: "flex-1" }, Bt("div", { class: "text-sm font-medium text-[#242629]" }, o.name), o.webUrl && Bt("a", { href: o.webUrl, class: "text-sm", rel: "noopener noreferrer" }, new URL(o.webUrl).hostname)), this.getInstallUrl(o, e, t) && Bt("a", { class: "rounded-[10px] border border-[#EFEFF2] px-4 py-2 text-sm font-medium shadow-[0_1px_2px_0_#0000000A] outline-[#FFBD7A] transition-colors hover:text-[#242629] hover:shadow-[0_1px_2px_0_#00000010] focus:outline focus:outline-[3px] active:scale-95", href: this.getInstallUrl(o, e, t), rel: "noopener noreferrer", target: "_blank" }, o.id === "AsignaProvider" ? "Open" : "Install", " →")))))));
   }
   static get assetsDirs() {
     return ["assets"];

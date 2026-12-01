@@ -18,6 +18,7 @@ import { isMainnetStandardAddress, validateLinkRequest, verifyLinkSignature, typ
 import { DEFAULT_PLAY_FEE, DEFAULT_RETURN_FEE, MAX_SESSION_PLAYS } from '../../src/lib/listening-wallet/policy';
 import { validateSlotBinding, verifySlotSignature, type SlotBinding } from '../../src/lib/listening-wallet/slots';
 import { asSignedBackup, validateBackupProof, verifyBackupProof, type SignedBackup } from '../../src/lib/listening-wallet/backup';
+import { chosenMains } from './radio-listener';
 
 export type PppEnv = RadioHostEnv & { RADIO_PPP_ENABLED?: string; RADIO_PPP_ALLOWLIST?: string; RADIO_PPP_PASSKEY_ONLY?: string; RADIO_LISTENING_WALLET_ORIGIN?: string };
 
@@ -112,9 +113,10 @@ export function checkSlotBinding(body: SlotSubmission, now = Date.now()): SlotBi
 }
 
 /**
- * The main wallet each listening wallet is linked to (dual-signed, verified when saved), so its
- * likes and paid plays can be credited to the listener's main wallet. Up to 100 per call. A derived wallet
- * has no link of its own: it takes its passkey wallet's.
+ * The wallet each listening wallet's likes and paid plays are credited to. Up to 100 per call. A derived wallet has
+ * no link of its own: it takes its passkey wallet's (its root's). Stage 2 (claude/listener-umbrella-plan.md): a player
+ * that chose a main name under "Your wallets" is credited to that wallet; otherwise to the wallet it is linked to
+ * (dual-signed, verified when saved), as before. Returns never follow this: they go only to the linked wallet.
  */
 export async function mainsFor(env: PppEnv, listening: string[]) {
   const list = [...new Set(listening)].filter(isMainnetStandardAddress).slice(0, 100);
@@ -122,10 +124,13 @@ export async function mainsFor(env: PppEnv, listening: string[]) {
   const marks = (xs: string[]) => xs.map(() => '?').join(',');
   const rows = (await queryAll(env, `SELECT listening, main FROM radio_listening_wallets WHERE listening IN (${marks(list)})`, list)).results as { listening: string; main: string }[];
   const direct = new Map(rows.map((r) => [r.listening, r.main]));
+  // Each address's player: itself, or the passkey wallet a numbered album wallet belongs to.
+  const rootOf = new Map(list.map((a) => [a, a]));
   const rest = list.filter((a) => !direct.has(a));
   if (rest.length) {
     await ensureSlotTable(env);
     const slots = (await queryAll(env, `SELECT address, root FROM radio_listening_slots WHERE address IN (${marks(rest)})`, rest)).results as { address: string; root: string }[];
+    for (const s of slots) rootOf.set(s.address, s.root);
     const roots = [...new Set(slots.map((s) => s.root))];
     if (roots.length) {
       const viaRoot = (await queryAll(env, `SELECT listening, main FROM radio_listening_wallets WHERE listening IN (${marks(roots)})`, roots)).results as { listening: string; main: string }[];
@@ -133,6 +138,9 @@ export async function mainsFor(env: PppEnv, listening: string[]) {
       for (const s of slots) { const m = mainOf.get(s.root); if (m) direct.set(s.address, m); }
     }
   }
+  // A chosen main name wins. A failed read of the choices fails the lookup (credit is never guessed).
+  const chosen = await chosenMains(env, [...new Set(rootOf.values())]);
+  for (const a of list) { const c = chosen.get(rootOf.get(a)!); if (c) direct.set(a, c); }
   return list.filter((a) => direct.has(a)).map((a) => ({ listening: a, main: direct.get(a)! }));
 }
 

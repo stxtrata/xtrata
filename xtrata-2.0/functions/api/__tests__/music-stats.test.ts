@@ -123,6 +123,29 @@ describe('Music supporter statistics', () => {
     expect(stats.latest.every(p => ![5, 8, 12].some(n => p.payer === wallet(n)))).toBe(true);
   });
 
+  it('counts a player under its chosen main name (stage 2), only while that choice stands', async () => {
+    const log = Array.from({length: 137}, (_, i) => event(i + 1, 1 + (i * 7) % 23));
+    const db = database(), {transport} = hiro(log);
+    db.sql.exec(readFileSync('functions/migrations/026_radio_listening_wallets.sql', 'utf8'));
+    db.sql.exec(readFileSync('functions/migrations/029_radio_derived_wallets.sql', 'utf8').match(/CREATE TABLE IF NOT EXISTS radio_listening_slots[\s\S]*?\);/)![0]);
+    await refreshMusicStats({DB: db as any}, transport, T0);
+    const {ensureListenerTables} = await import('../../lib/radio-listener');
+    const env = {DB: {prepare: (q: string) => ({bind: (...a: any[]) => ({all: async () => ({results: db.sql.prepare(q).all(...a)}), run: async () => db.sql.prepare(q).run(...a)}), all: async () => ({results: db.sql.prepare(q).all()}), run: async () => db.sql.prepare(q).run()})}};
+    await ensureListenerTables(env as any);
+    // player 5 linked to 6; it chose wallet 30 (joined under it, never paid itself) as its main name
+    db.sql.prepare('INSERT INTO radio_listening_wallets(listening, main, issued, main_signature, listening_signature, created_at, updated_at) VALUES(?,?,?,?,?,?,?)').run(wallet(5), wallet(6), 1, 'a', 'b', 1, 1);
+    db.sql.prepare('INSERT INTO radio_listener_members(listener, wallet, joined_at, join_issued, wallet_sig, listener_sig) VALUES(?,?,?,?,?,?)').run(wallet(5), wallet(30), 1, 1, 'a', 'b');
+    db.sql.prepare('INSERT INTO radio_listener_primary(listener, wallet, set_at, issued, wallet_sig, listener_sig) VALUES(?,?,?,?,?,?)').run(wallet(5), wallet(30), 1, 1, 'a', 'b');
+    let stats = await readMusicStats({DB: db as any});
+    expect(stats.latest.every(p => p.payer !== wallet(5))).toBe(true);
+    expect(stats.supporters).toBe(23); // 5 counts as 30, not as its linked wallet 6
+    // wallet 30 leaves: the choice no longer stands, and 5 counts as its linked wallet 6 again
+    db.sql.prepare('UPDATE radio_listener_members SET left_at=2').run();
+    stats = await readMusicStats({DB: db as any});
+    expect(stats.supporters).toBe(22); // 5 and 6 are one supporter again
+    expect(stats.plays).toBe(137);
+  });
+
   it('resumes a large first sync across refreshes without gaps', async () => {
     const size = MAX_PAGES_PER_REFRESH * PAGE_SIZE + 300;
     const log = Array.from({length: size}, (_, i) => event(i + 1, 1 + (i % 311)));
