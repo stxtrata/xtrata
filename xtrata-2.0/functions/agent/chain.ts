@@ -12,7 +12,9 @@
  */
 import {
   callReadOnlyFunction,
+  cvToJSON,
   cvToValue,
+  hexToCV,
   uintCV,
   type ClarityValue
 } from '@stacks/transactions';
@@ -231,6 +233,41 @@ export const fetchAccount = async (
   }
 };
 
+/**
+ * Pull the minted id out of a settled transaction result.
+ *
+ * mint-single-tx-with-relationships answers (ok { token-id: uint, existed: bool }).
+ * Decode the result's hex into a ClarityValue and read the field by name: the
+ * first version of this matched /token-id:\s*u(\d+)/ against the repr string and
+ * always returned null, because Clarity renders a tuple as "(token-id u2793)"
+ * with a space, not with a colon. A mint that had genuinely succeeded therefore
+ * showed no token id, which reads as "it did not work".
+ *
+ * The regex survives only as a fallback for a result that carries repr but no
+ * hex, and it now accepts either separator.
+ */
+export const extractTokenId = (result: Record<string, unknown>): string | null => {
+  const hex = typeof result.hex === 'string' ? result.hex : '';
+  if (hex) {
+    try {
+      const json = cvToJSON(hexToCV(hex)) as {
+        success?: boolean;
+        value?: { value?: Record<string, { value?: unknown }> };
+      };
+      const field = json?.value?.value?.['token-id'];
+      const raw = field && typeof field === 'object' ? field.value : undefined;
+      if (raw !== undefined && raw !== null && /^\d+$/.test(String(raw))) {
+        return String(raw);
+      }
+    } catch {
+      /* fall through to the repr fallback below */
+    }
+  }
+  const repr = typeof result.repr === 'string' ? result.repr : '';
+  const match = /token-id[:\s]+u(\d+)/.exec(repr) ?? /\(ok\s+u(\d+)\)/.exec(repr);
+  return match?.[1] ?? null;
+};
+
 /** Resolve the minted token id from a settled transaction, for the memory index. */
 export const fetchMintedTokenId = async (
   env: Env,
@@ -245,12 +282,11 @@ export const fetchMintedTokenId = async (
     }
     const body = (await response.json()) as Record<string, unknown>;
     const status = String(body.tx_status ?? 'unknown');
-    const repr = String(
-      ((body.tx_result ?? {}) as Record<string, unknown>).repr ?? ''
-    );
-    // mint-single-tx-with-relationships answers (ok {token-id: uN, ...}).
-    const match = /token-id:\s*u(\d+)/.exec(repr) ?? /\(ok\s+u(\d+)\)/.exec(repr);
-    return { ok: true, value: { status, tokenId: match?.[1] ?? null } };
+    const result = (body.tx_result ?? {}) as Record<string, unknown>;
+    return {
+      ok: true,
+      value: { status, tokenId: extractTokenId(result) }
+    };
   } catch (error) {
     return {
       ok: false,
