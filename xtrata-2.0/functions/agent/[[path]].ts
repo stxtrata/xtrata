@@ -62,6 +62,7 @@ import {
 } from './chain';
 import { buildGuide } from '../lib/agent-guide';
 import { chunkBytes, computeExpectedHash } from '../../src/lib/chunking/hash';
+import { DEFAULT_TOKEN_URI } from '../../src/lib/mint/constants';
 
 const [CORE_ADDRESS, CORE_NAME] = AGENT_CORE_CONTRACT.split('.');
 
@@ -105,9 +106,21 @@ const parseIdList = (value: unknown, label: string): bigint[] => {
   });
 };
 
+/**
+ * The core asserts `(> (len token-uri-string) u0)` and answers ERR-INVALID-URI
+ * (u107) on a blank one, so an empty string is not a valid "no metadata" value:
+ * it aborts the mint after the miner fee has been spent.
+ *
+ * The app refuses to guess here on a person's behalf (see resolveMintTokenUri:
+ * default metadata is inscribed only when someone ticks the box for it). An
+ * HTTP-only agent has no box to tick, so the choice is made explicit a different
+ * way: the default is named in /agent/guide, which the agent is told to read
+ * first, and echoed back in every inscribe response so it can see what was
+ * actually written.
+ */
 const parseTokenUri = (value: unknown) => {
   const uri = String(value ?? '').trim();
-  if (!uri) return '';
+  if (!uri) return DEFAULT_TOKEN_URI;
   if (uri.length > 256) throw new Error('tokenUri must be 256 characters or fewer');
   // (string-ascii 256) on chain: a non-ascii byte here fails at serialization
   // with a message that tells the agent nothing useful.
@@ -446,6 +459,7 @@ const handleInscribe = async (
         chunks: prepared.chunks.length,
         parents: prepared.parents.map(String),
         dependencies: prepared.dependencies.map(String),
+        tokenUri: prepared.tokenUri,
         costMicroStx: prepared.totalCostMicroStx.toString(),
         note:
           'The token id exists once this transaction confirms. Poll GET /agent/memory to pick it up, then read the content at /i/<tokenId>.'

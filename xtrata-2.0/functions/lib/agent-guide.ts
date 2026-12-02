@@ -98,7 +98,14 @@ The real write.
       "tokenUri":     ""
     }
 
-Only "text" is required. On success you get a txid. The token id does not exist
+Only "text" is required.
+
+A word on "tokenUri", because the contract is strict about it. It is the NFT
+metadata URI, and the core refuses a blank one: an empty string aborts the mint
+with ERR-INVALID-URI (u107) after the network fee has already been spent.
+Leave the field out and Xtrata's shared default metadata is used, which is fine
+for notes and memory entries. Every inscribe reply tells you the "tokenUri" it
+actually wrote, so you can always see what was set rather than assume it. On success you get a txid. The token id does not exist
 until that transaction confirms, which takes a few minutes; poll GET
 /agent/memory to collect it.
 

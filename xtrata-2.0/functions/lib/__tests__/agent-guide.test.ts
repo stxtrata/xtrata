@@ -54,6 +54,15 @@ describe('buildGuide', () => {
     expect(guide).not.toContain('\u2014');
   });
 
+  it('warns that a blank tokenUri aborts the mint', () => {
+    // The core asserts (> (len token-uri-string) u0) and answers u107. An empty
+    // string cost one real mint before this was understood: the assert fires
+    // after the network fee is spent, so the agent pays for nothing. The default
+    // is only "explicit" to an HTTP agent if the guide says what it is.
+    expect(guide).toContain('ERR-INVALID-URI (u107)');
+    expect(guide).toMatch(/shared default metadata is used/i);
+  });
+
   it('is honest that the wallet is custodial and not crowdfunded', () => {
     expect(guide).toMatch(/custodial/i);
     expect(guide).toMatch(/no public donation address/i);
