@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildReplyRaw, refusalBody, replySubject, successBody } from '../reply';
+import { buildMessageId, buildReplyRaw, refusalBody, replySubject, successBody } from '../reply';
 
 describe('buildReplyRaw', () => {
   const raw = buildReplyRaw({
@@ -36,9 +36,9 @@ describe('buildReplyRaw', () => {
     });
     // The newline is flattened to a space, so "Bcc: ..." survives as harmless
     // text inside the Subject value. What matters is that it is not a header
-    // LINE of its own, and that the header block still has exactly six lines.
+    // LINE of its own, and that the header block still has its eight lines.
     const headerLines = injected.split('\r\n\r\n')[0].split('\r\n');
-    expect(headerLines).toHaveLength(6);
+    expect(headerLines).toHaveLength(8);
     expect(headerLines.some((line) => /^Bcc:/i.test(line))).toBe(false);
     expect(headerLines[2]).toBe('Subject: hello Bcc: someone@else.com');
   });
@@ -65,8 +65,29 @@ describe('bodies', () => {
       explorer: 'https://explorer.hiro.so/txid/abc?chain=mainnet'
     });
     expect(body).toContain('abc');
-    expect(body).toContain('/i/<tokenId>');
     expect(body).toContain('16000');
+    // The token id is reachable with a plain GET and no headers, which is the
+    // only kind of request the agent this was built for can make.
+    expect(body).toContain('https://api.mainnet.hiro.so/extended/v1/tx/abc');
+    expect(body).toContain('https://xtrata.xyz/i/N');
+    // And it shows how to use that id as a parent, which is how a structure
+    // gets built by email at all.
+    expect(body).toContain('parents: N');
+  });
+
+  it('promises nothing that is not implemented', () => {
+    // An earlier version told the sender to "reply with the word STATUS", which
+    // was never built. A reply that instructs the reader to use a command that
+    // does not exist is worse than one that says nothing.
+    const body = successBody({
+      txid: 'abc',
+      codec: 'raw',
+      inputBytes: 1,
+      storedBytes: 1,
+      costMicroStx: '1',
+      explorer: 'x'
+    });
+    expect(body).not.toMatch(/STATUS/);
   });
 
   it('a refusal body says nothing was spent and shows the format', () => {
@@ -74,5 +95,41 @@ describe('bodies', () => {
     expect(body).toContain('Nothing was spent');
     expect(body).toContain('XTRATA-INSCRIBE');
     expect(body).toContain('no XTRATA-INSCRIBE line found');
+  });
+});
+
+describe('Message-ID and Date', () => {
+  it('always sets a Message-ID, without which reply() fails E_FIELD_MISSING', () => {
+    const raw = buildReplyRaw({
+      from: 'inscribe@xtrata.xyz',
+      to: 'a@b.com',
+      subject: 's',
+      body: 'b'
+    });
+    expect(raw).toMatch(/^Message-ID: <[^>]+@xtrata\.xyz>$/m);
+  });
+
+  it('builds the id against the sending domain', () => {
+    expect(buildMessageId('inscribe@xtrata.xyz', 'abc')).toBe('<abc@xtrata.xyz>');
+  });
+
+  it('falls back to a usable domain if the from address is malformed', () => {
+    expect(buildMessageId('not-an-address', 'abc')).toBe('<abc@xtrata.xyz>');
+  });
+
+  it('sets a Date header', () => {
+    const raw = buildReplyRaw({
+      from: 'inscribe@xtrata.xyz',
+      to: 'a@b.com',
+      subject: 's',
+      body: 'b',
+      date: new Date(Date.UTC(2026, 11, 2, 17, 14, 0))
+    });
+    expect(raw).toContain('Date: Wed, 02 Dec 2026 17:14:00 GMT');
+  });
+
+  it('still has exactly one blank line between headers and body', () => {
+    const raw = buildReplyRaw({ from: 'i@x.xyz', to: 'a@b.com', subject: 's', body: 'b' });
+    expect(raw.split('\r\n\r\n')).toHaveLength(2);
   });
 });

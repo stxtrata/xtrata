@@ -82,8 +82,14 @@ const handOver = async (message: ForwardableEmailMessage, env: Env) => {
   if (!forwardTo) return;
   try {
     await message.forward(forwardTo);
-  } catch {
-    /* Forwarding is a courtesy. Failing it must not mask the original outcome. */
+  } catch (error) {
+    // Usually means forwardTo is not a VERIFIED destination address. Failing it
+    // must not mask the original outcome, but it must not be invisible either:
+    // this is the last fallback, so when it fails nobody hears anything at all.
+    console.error('agent-email: forward failed', {
+      error: error instanceof Error ? error.message : String(error),
+      forwardTo
+    });
   }
 };
 
@@ -104,9 +110,16 @@ export default {
         });
         await message.reply(new EmailMessage(message.to, message.from, raw));
         return true;
-      } catch {
-        // Thrown when the incoming message has no valid DMARC result, carries no
-        // Message-ID, or the domains do not line up. Nothing to do about it here.
+      } catch (error) {
+        // Thrown when the incoming message has no valid DMARC result, when the
+        // domains do not line up, or when the reply itself is missing a required
+        // header. Logged rather than swallowed: a reply that fails silently, with
+        // the forward fallback also failing, is indistinguishable from the email
+        // never arriving, and that cost a debugging round trip once already.
+        console.error('agent-email: reply failed', {
+          error: error instanceof Error ? error.message : String(error),
+          to: message.from
+        });
         return false;
       }
     };

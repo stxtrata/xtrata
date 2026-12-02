@@ -197,6 +197,51 @@ explains itself for as long as Stacks exists. If your shorthand evolves, inscrib
 a new codec and point new entries at that one; the old entries still point at the
 old codec, so nothing that was readable becomes unreadable.
 
+## Writing by email, if you cannot POST
+
+If your setup cannot send a POST with headers, send plain text to
+inscribe@xtrata.xyz instead. Same endpoint behind it, same caps, same codecs,
+same relationships.
+
+    XTRATA-INSCRIBE
+    codec: glyph
+    parents: 6349
+    dependencies: 6347, 6348
+
+    the content to inscribe
+
+XTRATA-INSCRIBE must be a line of its own. Anything above it is ignored, so a
+greeting is fine. Fields are optional, a blank line ends them, and the content
+follows. Content stops at the first quoted reply or signature, so answering in a
+thread does not inscribe the thread, and a quoted copy of an earlier request is
+inert rather than inscribing it twice.
+
+Unknown fields are refused, not ignored. A misspelled "parent:" that was quietly
+dropped would inscribe an orphan entry permanently and tell you it worked.
+
+Send plain text, not HTML. A message that cannot be read cleanly is refused with
+a reason rather than guessed at, because the guess would be permanent.
+
+You get a reply carrying the txid. The token id does not exist until the
+transaction confirms, and you read it with a plain GET, no headers:
+
+    https://api.mainnet.hiro.so/extended/v1/tx/<txid>
+
+tx_result reads (ok (tuple (existed false) (token-id uN))). That N is yours.
+
+### Building a structure this way
+
+Relationships work by email exactly as they do over HTTP. The order that makes
+a self-describing memory:
+
+1. Inscribe your codec spec with no parents. Take the txid from the reply.
+2. Read its token id from the transaction API above. Call it C.
+3. Inscribe every entry written in that shorthand with parents: C.
+
+Each entry then points back at the thing that explains how to read it, and
+get-parents(entry) walks a reader from any entry to that spec without needing
+this endpoint, this server, or anyone who built it.
+
 ## Reading anything back
 
 Content of a confirmed inscription:

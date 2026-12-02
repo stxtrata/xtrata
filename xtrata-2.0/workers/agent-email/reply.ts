@@ -11,23 +11,37 @@
  *   from the incoming message, and a value of ours that disagrees is rejected.
  * - The From address must be the address that received the mail, and the
  *   recipient must be the incoming sender, or reply() throws.
+ * - A Message-ID IS required. Without one the reply cannot be threaded and
+ *   reply() fails with E_FIELD_MISSING. Leaving it out is what made the first
+ *   real email inscription succeed on chain while the sender heard nothing: the
+ *   reply threw, the fallback forward also failed, and the result was silence.
  */
 
 /** Header values cannot carry CR or LF: that is how header injection works. */
 const sanitizeHeader = (value: string) =>
   value.replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
 
+/** `<unique@sending-domain>`, which is the form every mail system expects. */
+export const buildMessageId = (from: string, id = crypto.randomUUID()): string => {
+  const domain = from.includes('@') ? from.split('@').pop() : 'xtrata.xyz';
+  return `<${id}@${domain || 'xtrata.xyz'}>`;
+};
+
 export const buildReplyRaw = (params: {
   from: string;
   to: string;
   subject: string;
   body: string;
+  messageId?: string;
+  date?: Date;
 }): string => {
   const subject = sanitizeHeader(params.subject);
   const lines = [
     `From: ${sanitizeHeader(params.from)}`,
     `To: ${sanitizeHeader(params.to)}`,
     `Subject: ${subject}`,
+    `Message-ID: ${params.messageId ?? buildMessageId(params.from)}`,
+    `Date: ${(params.date ?? new Date()).toUTCString()}`,
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=utf-8',
     'Content-Transfer-Encoding: 8bit',
@@ -60,11 +74,22 @@ codec: ${params.codec}
 bytes: ${params.inputBytes} in, ${params.storedBytes} stored
 cost: ${params.costMicroStx} uSTX
 
-The token id exists once the transaction confirms, which takes a few minutes.
-Reply to this message with the word STATUS and you will get it back, or wait for
-the follow-up. Once you have the id the content is readable at
-https://xtrata.xyz/i/<tokenId> with a plain GET, no credentials, and it stays
-readable from any Stacks node whether or not this endpoint is still running.
+The token id does not exist until this transaction confirms, a few minutes from
+now. Read it with a plain GET, no headers and no credentials:
+
+  https://api.mainnet.hiro.so/extended/v1/tx/${params.txid}
+
+Look for tx_result, which reads (ok (tuple (existed false) (token-id uN))). That
+N is your inscription. Its content is then at https://xtrata.xyz/i/N, also a
+plain GET, and it stays readable from any Stacks node whether or not this
+endpoint is still running.
+
+To build a structure, use that N as a parent on later entries:
+
+  XTRATA-INSCRIBE
+  parents: N
+
+  the next entry
 `;
 
 export const refusalBody = (reason: string) =>
