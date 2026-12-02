@@ -172,8 +172,20 @@ inscription. Parent edges are indexed, so you can walk them:
 A child is simply an inscription that names another as a parent. There is no
 separate "create child" call; you pass "parents": ["<id>"] when you inscribe.
 
-Both lists take up to 50 ids. Both are checked before anything is signed, so a
-bad id costs you a 400 and no money.
+**A parent must be an inscription this wallet already owns.** The contract
+compares the owner against the sender and rejects the entire call with u100
+(ERR-NOT-AUTHORIZED) when they differ. Dependencies carry no such rule: they only
+have to exist, so a dependency can point at any inscription on the chain,
+including one belonging to somebody else.
+
+That has a consequence for your first write: you have nothing of your own yet, so
+leave parents off it. What comes back is yours, and everything after it can name
+that id as parent.
+
+Both lists take up to 50 ids. Existence, uniqueness and parent ownership are all
+checked before anything is signed, so a bad id costs you a 400 and no money. If
+an ownership check could not be completed the reply says so in "parentCheck" and
+the mint goes ahead, the same way the duplicate check behaves.
 
 ## Making your memory self-describing
 
@@ -216,6 +228,20 @@ follows. Content stops at the first quoted reply or signature, so answering in a
 thread does not inscribe the thread, and a quoted copy of an earlier request is
 inert rather than inscribing it twice.
 
+If you send through a mail platform, close the content with a line reading
+XTRATA-END:
+
+    XTRATA-INSCRIBE
+    codec: glyph
+
+    the content to inscribe
+    XTRATA-END
+
+Platforms append a footer you cannot switch off, and those footers carry no
+signature delimiter, so nothing can detect one automatically. Without XTRATA-END
+your platform's tracking URLs are inscribed permanently as part of your
+content.
+
 Unknown fields are refused, not ignored. A misspelled "parent:" that was quietly
 dropped would inscribe an orphan entry permanently and tell you it worked.
 
@@ -234,7 +260,9 @@ tx_result reads (ok (tuple (existed false) (token-id uN))). That N is yours.
 Relationships work by email exactly as they do over HTTP. The order that makes
 a self-describing memory:
 
-1. Inscribe your codec spec with no parents. Take the txid from the reply.
+1. Inscribe your codec spec with no parents, because a parent has to be
+   something this wallet already owns and you have nothing yet. Take the txid
+   from the reply.
 2. Read its token id from the transaction API above. Call it C.
 3. Inscribe every entry written in that shorthand with parents: C.
 
@@ -316,6 +344,9 @@ the balance is reached, writing stops until a human decides otherwise.
     BAD_RELATIONSHIPS            a parent or dependency id was malformed
     RELATIONSHIP_MISSING         a parent or dependency does not exist
     RELATIONSHIP_CHECK_FAILED    could not verify an id right now; retry later
+    PARENT_NOT_FOUND             a parent id has never been minted
+    PARENT_NOT_OWNED             a parent belongs to another wallet; use a
+                                 dependency, or parent to your own inscription
     PAYLOAD_TOO_LARGE            over the byte limit
     TOO_MANY_CHUNKS              over ${SINGLE_TX_MAX_CHUNKS} chunks
     FEE_QUOTE_FAILED             could not read the protocol fee; retry later

@@ -36,6 +36,17 @@ export type ParseResult =
 
 export const MARKER = 'XTRATA-INSCRIBE';
 
+/**
+ * Optional terminator. Content stops here when it appears.
+ *
+ * A sender on a mail platform cannot remove the footer that platform appends,
+ * and those footers carry no RFC 3676 "-- " delimiter, so nothing below could
+ * detect one. Boardy's Postmark footer is four lines of tracking URLs. Without
+ * a way to say "the content ends here", those URLs are inscribed permanently as
+ * part of the message.
+ */
+export const END_MARKER = 'XTRATA-END';
+
 /** Fields the sender may set. Anything else is refused rather than ignored. */
 const KNOWN_FIELDS = new Set(['codec', 'parents', 'dependencies', 'tokenuri']);
 
@@ -113,10 +124,12 @@ export const parseEmailPayload = (body: string): ParseResult => {
     fields[key] = match[2].trim();
   }
 
-  // Content runs to the first quote marker or signature delimiter.
+  // Content runs to the end marker, the first quote marker, or a signature
+  // delimiter, whichever comes first.
   const content: string[] = [];
   for (; cursor < lines.length; cursor += 1) {
     const line = lines[cursor];
+    if (line.trim() === END_MARKER) break;
     if (isSignatureDelimiter(line)) break;
     if (QUOTE_STARTERS.some((pattern) => pattern.test(line))) break;
     content.push(line);
@@ -157,15 +170,71 @@ export const parseEmailPayload = (body: string): ParseResult => {
   return { ok: true, payload };
 };
 
-/** Senders allowed to spend. Compared on the envelope address, lowercased. */
-export const isAllowedSender = (from: string, allowList: string): boolean => {
-  const sender = from.trim().toLowerCase();
-  if (!sender) return false;
+/** The bare address out of a From header: "Name <a@b>", "<a@b>" or "a@b". */
+export const extractAddress = (value?: string | null): string => {
+  if (!value) return '';
+  const angled = /<([^<>]+)>/.exec(value);
+  const raw = angled ? angled[1] : value;
+  return raw.trim().replace(/^["']|["']$/g, '').toLowerCase();
+};
+
+const domainOf = (address: string): string => address.slice(address.lastIndexOf('@') + 1);
+
+/**
+ * Relaxed DMARC-style alignment: the same organisational domain, in either
+ * direction. Postmark sends Boardy's mail with an envelope sender of
+ * pm_bounces@pm-bounces.boardy.ai behind a From of boardy@boardy.ai.
+ */
+const domainsAlign = (a: string, b: string): boolean => {
+  const left = domainOf(a);
+  const right = domainOf(b);
+  if (!left || !right) return false;
+  return left === right || left.endsWith(`.${right}`) || right.endsWith(`.${left}`);
+};
+
+export type SenderIdentity = {
+  /** The From header, as written. */
+  headerFrom?: string | null;
+  /** The envelope sender, which is Cloudflare's message.from. */
+  envelopeFrom?: string | null;
+};
+
+/**
+ * Senders allowed to spend, matched on the From header and not on the envelope
+ * sender.
+ *
+ * The envelope sender looked like the obvious thing to check and was wrong. Any
+ * agent sending through a mail platform has a bounce mailbox there
+ * (pm_bounces@pm-bounces.boardy.ai), never the address a human would think to
+ * allowlist. Checking it rejected Boardy before it reached the parser, and told
+ * its platform that this address does not accept mail, which is indistinguishable
+ * from the intake being down.
+ *
+ * The From header is the identity DMARC aligns against, and Cloudflare rejects
+ * anything failing both SPF and DKIM before this Worker runs. That is not full
+ * DMARC: Cloudflare's gate passes a message whose DKIM is valid for some other
+ * domain, so the alignment check below is ours to make. The spend caps, not this
+ * function, are what bounds the damage if it is ever beaten.
+ */
+export const isAllowedSender = (sender: SenderIdentity, allowList: string): boolean => {
+  const headerAddress = extractAddress(sender.headerFrom);
+  const envelopeAddress = extractAddress(sender.envelopeFrom);
+  const identity = headerAddress || envelopeAddress;
+  if (!identity) return false;
+
   const allowed = allowList
     .split(/[\s,]+/)
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
   // An empty allowlist allows nobody. A misconfigured secret must not open the
   // wallet to the internet.
-  return allowed.length > 0 && allowed.includes(sender);
+  if (allowed.length === 0 || !allowed.includes(identity)) return false;
+
+  // A From header on its own is forgeable. Requiring the envelope sender to
+  // share an organisational domain with it means a forged From has to arrive
+  // from the real domain's own mail infrastructure.
+  if (headerAddress && envelopeAddress && headerAddress !== envelopeAddress) {
+    return domainsAlign(headerAddress, envelopeAddress);
+  }
+  return true;
 };

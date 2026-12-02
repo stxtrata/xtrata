@@ -135,7 +135,15 @@ export default {
       return;
     }
 
-    if (!isAllowedSender(message.from, String(env.AGENT_EMAIL_ALLOWED_SENDERS ?? ''))) {
+    // The From header, not message.from. message.from is the envelope sender,
+    // which for any platform-sent mail is a bounce mailbox nobody would think to
+    // allowlist. See isAllowedSender for why the envelope is still checked.
+    const senderIdentity = {
+      headerFrom: message.headers.get('from'),
+      envelopeFrom: message.from
+    };
+
+    if (!isAllowedSender(senderIdentity, String(env.AGENT_EMAIL_ALLOWED_SENDERS ?? ''))) {
       // Rejected rather than dropped: an allowlisted sender who later changes
       // address gets a bounce telling them so, instead of silence.
       message.setReject('Not an allowed sender for this address.');
