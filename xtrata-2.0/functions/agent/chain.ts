@@ -11,6 +11,7 @@
  * "dependency missing" would refuse work that was perfectly valid.
  */
 import {
+  bufferCV,
   callReadOnlyFunction,
   cvToJSON,
   cvToValue,
@@ -19,6 +20,7 @@ import {
   type ClarityValue
 } from '@stacks/transactions';
 import {
+  parseGetIdByHash,
   parseIsPaused,
   parseQuoteSingleTxFee
 } from '../../src/lib/protocol/parsers';
@@ -189,6 +191,43 @@ export const inscriptionExists = async (
     return { ok: false, error: `unexpected inscription-exists shape: ${typeof scalar}` };
   }
   return { ok: true, value: scalar === true || scalar === 'true' };
+};
+
+/**
+ * The token that already holds these exact bytes, if there is one.
+ *
+ * Duplicates are NOT blocked by the contract: identical content can be minted
+ * twice, and both copies are then carried by every Stacks node for ever while
+ * the sender pays twice. HashToId records the first token for each final hash,
+ * which makes this check cheap and worth making before every mint.
+ *
+ * Returns null for "no duplicate" and an id for "already there". A FAILED read
+ * is neither: it comes back as ok:false so the caller can decide, and the
+ * caller proceeds with the mint rather than refusing, because a flaky read
+ * should not block legitimate work. Paying twice occasionally is a smaller
+ * harm than being unable to write.
+ */
+export const getIdByHash = async (
+  env: Env,
+  hash: Uint8Array,
+  senderAddress: string
+): Promise<Checked<string | null>> => {
+  const result = await readOnlyRaw(
+    env,
+    'get-id-by-hash',
+    [bufferCV(hash)],
+    senderAddress
+  );
+  if (!result.ok) return result;
+  try {
+    const id = parseGetIdByHash(result.value);
+    return { ok: true, value: id === null || id === undefined ? null : String(id) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'could not parse get-id-by-hash'
+    };
+  }
 };
 
 export const isPaused = async (

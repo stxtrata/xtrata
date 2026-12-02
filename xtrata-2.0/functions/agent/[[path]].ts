@@ -55,6 +55,7 @@ import {
 import {
   fetchAccount,
   fetchMintedTokenId,
+  getIdByHash,
   inscriptionExists,
   isPaused,
   network,
@@ -137,6 +138,7 @@ const remaining = (limit: bigint, used: bigint) => (used >= limit ? 0n : limit -
 type Prepared = {
   bytes: Uint8Array;
   chunks: Uint8Array[];
+  expectedHash: Uint8Array;
   codec: string;
   mime: string;
   inputBytes: number;
@@ -234,6 +236,7 @@ const prepare = async (
   return {
     bytes: encoded.bytes,
     chunks,
+    expectedHash: computeExpectedHash(chunks),
     codec: encoded.codec,
     mime: encoded.mime,
     inputBytes: encoded.inputBytes,
@@ -370,6 +373,32 @@ const handleInscribe = async (
     return fail(decision.code, decision.message, 429);
   }
 
+  // Duplicates are not blocked by the contract, so identical bytes can be minted
+  // twice and carried by every node for ever while the agent pays twice. Check
+  // before spending. A failed check proceeds with the mint rather than refusing:
+  // paying twice occasionally is a smaller harm than being unable to write.
+  const existing = await getIdByHash(env, prepared.expectedHash, prepared.address);
+  if (existing.ok && existing.value) {
+    return jsonResponse(
+      {
+        ok: true,
+        alreadyInscribed: true,
+        tokenId: existing.value,
+        content: `/i/${existing.value}`,
+        contract: AGENT_CORE_CONTRACT,
+        codec: prepared.codec,
+        mime: prepared.mime,
+        inputBytes: prepared.inputBytes,
+        storedBytes: prepared.storedBytes,
+        costMicroStx: '0',
+        note:
+          'These exact bytes are already on chain, so nothing was spent and nothing was written. Reference the existing token instead of storing a second copy of the same content. Change the text, or the codec, if you meant something different.'
+      },
+      200,
+      NO_STORE
+    );
+  }
+
   const account = await fetchAccount(env, prepared.address);
   if (!account.ok) {
     return fail('ACCOUNT_LOOKUP_FAILED', `could not read the wallet nonce: ${account.error}`, 503);
@@ -399,7 +428,7 @@ const handleInscribe = async (
       contractName: CORE_NAME,
       functionName: AGENT_ALLOWED_FUNCTION,
       functionArgs: [
-        bufferCV(computeExpectedHash(prepared.chunks)),
+        bufferCV(prepared.expectedHash),
         stringAsciiCV(prepared.mime),
         uintCV(prepared.bytes.length),
         listCV(prepared.chunks.map((chunk) => bufferCV(chunk))),
@@ -461,6 +490,7 @@ const handleInscribe = async (
         dependencies: prepared.dependencies.map(String),
         tokenUri: prepared.tokenUri,
         costMicroStx: prepared.totalCostMicroStx.toString(),
+        duplicateCheck: existing.ok ? 'clear' : `unavailable: ${existing.error}`,
         note:
           'The token id exists once this transaction confirms. Poll GET /agent/memory to pick it up, then read the content at /i/<tokenId>.'
       },
