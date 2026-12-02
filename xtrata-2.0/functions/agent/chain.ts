@@ -18,6 +18,11 @@ import {
 } from '@stacks/transactions';
 import { StacksMainnet } from '@stacks/network';
 import type { Env } from '../lib/db';
+import {
+  applyHiroApiKey,
+  getHiroApiKeys,
+  shouldRetryWithNextHiroKey
+} from '../lib/hiro-keys';
 import { AGENT_CORE_CONTRACT } from '../lib/agent-wallet';
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -27,13 +32,49 @@ const [CORE_ADDRESS, CORE_NAME] = AGENT_CORE_CONTRACT.split('.');
 export const apiBase = (env: Env) =>
   String(env.AGENT_STACKS_API ?? 'https://api.mainnet.hiro.so').replace(/\/+$/, '');
 
-const authHeaders = (env: Env): Record<string, string> => {
-  const key = String(env.HIRO_API_KEY ?? '').trim();
-  return key ? { 'x-api-key': key } : {};
+/**
+ * Hiro requests, authenticated and key-rotating.
+ *
+ * HIRO_API_KEY in this deployment is a LIST, split on commas or whitespace by
+ * getHiroApiKeys, not a single key. Passing it straight into one x-api-key
+ * header produced "Invalid header value." and every account lookup failed, which
+ * also took out the nonce read that signing depends on. Use the shared module:
+ * it knows the env shape, sets both header spellings Hiro accepts, and tells us
+ * which statuses mean "this key is spent, try the next one" rather than "the
+ * request was wrong".
+ *
+ * With no keys configured this still makes one unauthenticated request, which is
+ * how a local or preview environment without the secret keeps working.
+ */
+const keyedFetch = (env: Env) => {
+  const keys = getHiroApiKeys(env as Record<string, unknown>);
+  const candidates: Array<string | null> = keys.length > 0 ? keys : [null];
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
+    let last: Response | null = null;
+    for (let index = 0; index < candidates.length; index += 1) {
+      const headers = new Headers(init?.headers ?? {});
+      applyHiroApiKey(headers, candidates[index]);
+      const response = await fetch(input as RequestInfo, { ...init, headers });
+      last = response;
+      // Rotate only while another key is left. The last response is returned as
+      // it stands, so the caller sees the real status rather than a synthetic one.
+      if (index < candidates.length - 1 && shouldRetryWithNextHiroKey(response.status)) {
+        continue;
+      }
+      return response;
+    }
+    return last as Response;
+  };
 };
 
+/**
+ * The network the read-only calls go through. fetchFn carries the same key
+ * rotation, so quote-single-tx-fee and inscription-exists are authenticated too;
+ * unauthenticated they are the first thing Hiro throttles, and a throttled fee
+ * quote stops a mint that was perfectly valid.
+ */
 export const network = (env: Env) =>
-  new StacksMainnet({ url: apiBase(env) });
+  new StacksMainnet({ url: apiBase(env), fetchFn: keyedFetch(env) });
 
 const readOnly = async (
   env: Env,
@@ -126,9 +167,8 @@ export const fetchAccount = async (
   address: string
 ): Promise<Checked<{ nonce: bigint; balanceMicroStx: bigint }>> => {
   try {
-    const response = await fetch(
-      `${apiBase(env)}/v2/accounts/${address}?proof=0`,
-      { headers: authHeaders(env) }
+    const response = await keyedFetch(env)(
+      `${apiBase(env)}/v2/accounts/${address}?proof=0`
     );
     if (!response.ok) {
       return { ok: false, error: `account lookup returned ${response.status}` };
@@ -154,9 +194,8 @@ export const fetchMintedTokenId = async (
   txid: string
 ): Promise<Checked<{ status: string; tokenId: string | null }>> => {
   try {
-    const response = await fetch(
-      `${apiBase(env)}/extended/v1/tx/${txid}`,
-      { headers: authHeaders(env) }
+    const response = await keyedFetch(env)(
+      `${apiBase(env)}/extended/v1/tx/${txid}`
     );
     if (!response.ok) {
       return { ok: false, error: `tx lookup returned ${response.status}` };
