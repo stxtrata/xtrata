@@ -1,0 +1,44 @@
+# agent-email: turns an email into an /agent/inscribe call, for an agent that
+# cannot send a POST. Holds no wallet key and signs nothing; it carries a bearer
+# token and calls the same endpoint as everything else.
+#
+#   deploy:  npx wrangler deploy --config workers/agent-email/wrangler.toml
+#   route it: Cloudflare dashboard -> Email Routing -> Routing rules ->
+#             Create address -> inscribe@xtrata.xyz -> Action: Send to a Worker
+#             -> xtrata-agent-email.  This does NOT disturb hello@xtrata.xyz,
+#             which keeps forwarding to its destination as now.
+#
+# Secrets (npx wrangler secret put <NAME> --config workers/agent-email/wrangler.toml):
+#   AGENT_EMAIL_ALLOWED_SENDERS  comma or space separated sender addresses.
+#                                A blank or missing value allows NOBODY, on
+#                                purpose: a misconfigured secret must not put a
+#                                spending endpoint on the open internet.
+#   AGENT_EMAIL_TOKEN            bearer token for /agent/inscribe. Give the email
+#                                path its OWN agent id via AGENT_TOKENS on the
+#                                Pages project, so its spending shows separately
+#                                in the ledger and can be revoked on its own.
+#
+# Steps, testing and the spoofing caveat: workers/agent-email/README.md
+name = "xtrata-agent-email"
+main = "index.ts"
+compatibility_date = "2026-07-01"
+# 2026-07-01 (not newer) to match the workerd that ships with this repo's
+# wrangler, the same reason workers/casino-room pins it.
+workers_dev = false
+
+[vars]
+AGENT_INSCRIBE_URL = "https://xtrata.xyz/agent/inscribe"
+# Anything this Worker will not act on goes here instead of being dropped: a
+# person writing to inscribe@ by mistake, or an inscription whose reply could not
+# be delivered.
+#
+# This must be a VERIFIED DESTINATION ADDRESS, meaning the mailbox Email Routing
+# forwards to, NOT a custom address on this domain. "hello@xtrata.xyz" is a
+# custom address and would be wrong here: forward() would fail, and pointing a
+# rule back at another rule on the same domain risks a loop. Put the real inbox
+# that hello@ already forwards to.
+#
+# Left blank deliberately. While it is blank the Worker simply does not forward,
+# which is safe; a wrong address here is not.
+AGENT_EMAIL_FORWARD_TO = ""
+# Set AGENT_EMAIL_DISABLED = "1" to stop every inscription without a code push.

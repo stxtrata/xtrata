@@ -11,7 +11,8 @@ export default defineConfig({
       'functions/**/*.test.ts',
       'scripts/**/*.test.ts',
       'packages/**/*.test.ts',
-      'canaries/**/*.test.ts'
+      'canaries/**/*.test.ts',
+      'workers/**/*.test.ts'
     ]
   }
 });
