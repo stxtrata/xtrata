@@ -3,15 +3,20 @@
   "protocol": {
     "name": "Xtrata",
     "description": "Contract-native inscription protocol on Stacks (Bitcoin L2). Chunked on-chain storage sealed into SIP-009 NFTs, deduplicated by incremental SHA-256 hash chain.",
-    "version": "2.1.0",
+    "version": "3.2.3",
     "app": "https://xtrata.xyz",
     "sdk": { "@xtrata/sdk": "0.2.0", "@xtrata/reconstruction": "0.2.0" }
   },
   "contracts": {
     "mainnet": {
-      "core": "SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v2-1-0",
+      "core": "SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v3-2-3",
       "smallMintHelper": "SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-small-mint-v1-0",
-      "legacyCore": "SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v1.1.1",
+      "legacyCore": "SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v2-1-0",
+      "supersededCores": [
+        "SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v2-1-0",
+        "SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v1-1-1"
+      ],
+      "supersededCoresNote": "Migration targets only, never a mint target. Call migrate-from-v2-1-0 or migrate-from-v1 ON the current core; never send a transaction to a superseded contract. An inscription minted into one is stranded there: the market contracts weld their core in at deploy time, so a v3 market will not accept a v2 token.",
       "collectionMintActiveTarget": "xtrata-collection-mint-v1.4",
       "nftAssetName": "xtrata-inscription"
     }
@@ -21,6 +26,7 @@
     "uploadBatchCeilingChunks": 30,
     "contractBatchListMax": 50,
     "smallMintMaxChunks": 30,
+    "singleTxMaxChunks": 32,
     "maxTotalChunks": 2048,
     "maxTotalSizeBytes": 33554432,
     "uploadExpiryBlocks": 4320
@@ -30,7 +36,10 @@
     "feeMinMicroStx": 1000,
     "feeMaxMicroStx": 1000000,
     "feeBucketChunks": 50,
-    "note": "Protocol fee charged on begin and seal; chunk uploads carry no protocol fee. Fee math uses the contract's 50-chunk bucket even though app/SDK uploads cap at 30 chunks per tx."
+    "note": "Protocol fee charged on begin and seal; chunk uploads carry no protocol fee. Fee math uses the contract's 50-chunk bucket even though app/SDK uploads cap at 30 chunks per tx.",
+    "singleTxModel": "single-tx-fee-unit + (chunks * upload-chunk-fee-unit), read live with quote-single-tx-fee(total-size, total-chunks) and taken from its total-fee field.",
+    "unitsAreAdminMutable": true,
+    "unitsNote": "Every fee unit can be changed by the contract admin, so no figure here is authoritative. Read quote-single-tx-fee or the get-*-fee-unit readers before setting a post-condition. Units observed on mainnet 2026-08-03: single-tx 10000 uSTX, upload-chunk 1000 uSTX, begin/seal/batch 100000 uSTX each."
   },
   "endpoints": {
     "stacksApiMainnet": "https://stacks-node-api.mainnet.stacks.co",
@@ -62,6 +71,8 @@
     }
   },
   "workflows": {
+    "singleMintCore": { "route": "core.mint-single-tx", "maxChunks": 32, "note": "Preferred route for anything that fits in one transaction. Requires a NON-EMPTY token-uri-string: the core asserts (> (len token-uri-string) u0) and answers ERR-INVALID-URI (u107), aborting after the network fee is spent.", "skill": "docs/ai-skills/skill-inscribe.md" },
+    "relationships": { "route": "core.mint-single-tx-with-relationships / core.seal-with-relationships", "listMax": 50, "note": "dependencies are content relationships, validated at mint time and read back with get-dependencies(id). parents are lineage relationships, indexed and read back with get-parents(id) or GET /index/relations/<contract>?id=<id>. Returns (ok { token-id: uint, existed: bool }).", "skill": "docs/ai-skills/skill-inscribe.md" },
     "singleMintSmall": { "route": "smallMintHelper.mint-small-single-tx", "maxChunks": 30, "skill": "docs/ai-skills/skill-inscribe.md" },
     "singleMintStaged": { "route": "core.begin-or-get -> add-chunk-batch* -> seal-inscription", "skill": "docs/ai-skills/skill-inscribe.md" },
     "batchMint": { "route": "core.seal-inscription-batch / collection mint-seal-batch", "maxItems": 50, "skill": "docs/ai-skills/skill-batch-mint.md" },

@@ -10,31 +10,26 @@ description: >
   autonomously.
 ---
 
-> ## ⚠️ Contract version: read this before following anything below
+> ## Contract version
 >
 > **The live core is `SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v3-2-3`.**
+> Mint, seal, transfer and query against it. This document now names it
+> throughout; earlier revisions named `xtrata-v2-1-0`, so ignore any copy that
+> still does.
 >
-> This document still carries `xtrata-v2-1-0` in its header, examples and API
-> tables. **Those references are stale. Ignore them.** They are not a second
-> supported option and not a "legacy but still fine" path — v2-1-0 is
-> superseded. Mint, seal, transfer and query against `xtrata-v3-2-3`.
+> **The only legitimate use of an old core is migration.** To bring an
+> inscription you already own across, call `migrate-from-v2-1-0` or
+> `migrate-from-v1` **on `xtrata-v3-2-3`**. You never send a transaction to a
+> superseded contract; the current core pulls the token over.
 >
-> **The only legitimate use of an old core is migration.** To move an
-> inscription you already own from v2 to v3, call `migrate-from-v2-1-0` (or
-> `migrate-from-v1`) **on `xtrata-v3-2-3`**. You never send a transaction to
-> the old contract yourself; the new core pulls the token across. Anything
-> else that asks you to target v2-1-0 or v1-1-1 directly is wrong.
+> **Why this matters beyond tidiness.** An inscription minted into a superseded
+> core is stranded there. The market contracts weld their core in at deploy
+> time and cannot be changed, so a v3 market will not accept a v2 token.
 >
-> **Why this matters beyond tidiness.** An inscription minted into v2-1-0 today
-> lands in a superseded contract. The marketplace contracts that accept v2-1-0
-> (`xtrata-market-{stx,sbtc,usdc}-v1-0`) weld that core in at deploy time and
-> cannot be changed, and the markets that accept v3 will not take a v2 token.
-> Picking the wrong core strands the asset on the wrong side of that line.
->
-> The shapes below (chunking, hashing, post-conditions, the staged
-> begin/upload/seal flow) are still correct. Only the contract name is wrong.
-> v3-2-3 additionally offers `mint-single-tx` for anything up to 32 chunks,
-> which is the preferred route for most single files.
+> For anything that fits in 32 chunks, `mint-single-tx` and its relationship
+> variants are the preferred route: one transaction instead of
+> begin/upload/seal. The staged flow remains correct and is still the only
+> option above 32 chunks.
 
 
 # Xtrata Inscription Skill
@@ -59,8 +54,7 @@ Superseded cores — **migration targets only, never a mint target**:
 To bring an inscription you own on one of those into the live core, call
 `migrate-from-v2-1-0` or `migrate-from-v1` **on `xtrata-v3-2-3`**, passing the
 token id. The new core pulls the token across; you never send a transaction to
-the old contract. Everything else in this document that names `xtrata-v2-1-0`
-is stale — read `xtrata-v3-2-3` instead.
+the old contract.
 
 ## Prerequisites
 - Funded Stacks wallet with STX for protocol fees + network fees.
@@ -109,7 +103,7 @@ npm install @stacks/transactions @stacks/network @noble/hashes
 - Mainnet (small helper): `SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-small-mint-v1-0`
 - Mainnet (superseded, migration target only): `SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v2-1-0`
 - Mainnet (superseded, migration target only): `SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-v1-1-1`
-- Testnet: deploy from `contracts/live/xtrata-v2.1.0.clar` (no canonical shared testnet deployment is pinned in this repository).
+- Testnet: deploy from `contracts/live/xtrata-v3.2.3.clar` (no canonical shared testnet deployment is pinned in this repository).
 
 ### Constants
 | Name | Value | Meaning |
@@ -233,7 +227,7 @@ function computeExpectedHash(chunks) {
 - Only use `abandon-upload` when the upload is truly irrecoverable (e.g., wrong
   data was uploaded and the running hash cannot be corrected).
 
-## Complete Contract API (xtrata-v2-1-0)
+## Complete Contract API (xtrata-v3-2-3)
 
 ### Public Functions
 | Function | Parameters (exact types) | Returns | Notes |
@@ -245,7 +239,8 @@ function computeExpectedHash(chunks) {
 | `set-allowed-caller` | `caller: principal, allowed: bool` | `(response bool uint)` | Admin only |
 | `set-paused` | `value: bool` | `(response bool uint)` | Admin only |
 | `transfer-contract-ownership` | `new-owner: principal` | `(response bool uint)` | Admin only |
-| `migrate-from-v1` | `token-id: uint` | `(response uint uint)` | Migrates v1 token into v2 |
+| `migrate-from-v1` | `token-id: uint` | `(response uint uint)` | Pulls a v1-1-1 token into this core |
+| `migrate-from-v2-1-0` | `token-id: uint` | `(response uint uint)` | Pulls a v2-1-0 token into this core |
 | `begin-or-get` | `expected-hash: (buff 32), mime: (string-ascii 64), total-size: uint, total-chunks: uint` | `(response (optional uint) uint)` | Recommended begin path |
 | `begin-inscription` | `expected-hash: (buff 32), mime: (string-ascii 64), total-size: uint, total-chunks: uint` | `(response bool uint)` | Resume-safe; rejects duplicates |
 | `abandon-upload` | `expected-hash: (buff 32)` | `(response bool uint)` | Marks session expired for purge |
@@ -254,6 +249,10 @@ function computeExpectedHash(chunks) {
 | `seal-inscription` | `expected-hash: (buff 32), token-uri-string: (string-ascii 256)` | `(response uint uint)` | Mints token |
 | `seal-inscription-batch` | `items: (list 50 { hash: (buff 32), token-uri: (string-ascii 256) })` | `(response { start: uint, count: uint } uint)` | Batch seal |
 | `seal-recursive` | `expected-hash: (buff 32), token-uri-string: (string-ascii 256), dependencies: (list 50 uint)` | `(response uint uint)` | Seal with dependencies |
+| `seal-with-relationships` | `expected-hash: (buff 32), token-uri-string: (string-ascii 256), dependencies: (list 50 uint), parents: (list 50 uint)` | `(response uint uint)` | Seal with dependencies and parents |
+| `mint-single-tx` | `expected-hash: (buff 32), mime: (string-ascii 64), total-size: uint, chunks: (list 32 (buff 16384)), token-uri-string: (string-ascii 256)` | `(response { token-id: uint, existed: bool } uint)` | Whole inscription in one transaction, up to 32 chunks. Preferred for most single files |
+| `mint-single-tx-recursive` | as `mint-single-tx`, plus `dependencies: (list 50 uint)` | `(response { token-id: uint, existed: bool } uint)` | Single-transaction mint with dependencies |
+| `mint-single-tx-with-relationships` | as `mint-single-tx`, plus `dependencies: (list 50 uint), parents: (list 50 uint)` | `(response { token-id: uint, existed: bool } uint)` | Single-transaction mint with dependencies and parents |
 
 ### Read-Only Functions
 | Function | Parameters (exact types) | Returns |
@@ -278,6 +277,8 @@ function computeExpectedHash(chunks) {
 | `get-chunk` | `id: uint, index: uint` | `(optional (buff 16384))` |
 | `get-chunk-batch` | `id: uint, indexes: (list 50 uint)` | `(list 50 (optional (buff 16384)))` |
 | `get-dependencies` | `id: uint` | `(list 50 uint)` |
+| `get-parents` | `id: uint` | `(list 50 uint)` |
+| `quote-single-tx-fee` | `total-size: uint, total-chunks: uint` | `(response { ... total-fee: uint } uint)` — read `total-fee` |
 | `get-upload-state` | `expected-hash: (buff 32), owner: principal` | `(optional { mime-type: (string-ascii 64), total-size: uint, total-chunks: uint, current-index: uint, running-hash: (buff 32), last-touched: uint, purge-index: uint })` |
 | `get-pending-chunk` | `hash: (buff 32), creator: principal, index: uint` | `(optional (buff 16384))` |
 | `get-admin` | none | `(response principal uint)` |
@@ -369,7 +370,7 @@ const network = new StacksMainnet();
 // const network = new StacksMainnet({ url: 'https://stacks-node-api.mainnet.stacks.co' });
 
 const CONTRACT_ADDRESS = 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X';
-const CONTRACT_NAME = 'xtrata-v2-1-0';
+const CONTRACT_NAME = 'xtrata-v3-2-3';
 const TX_DELAY_MS = 5000;
 ```
 
@@ -626,7 +627,7 @@ import { StacksMainnet } from '@stacks/network';
 
 const network = new StacksMainnet();
 const CONTRACT_ADDRESS = 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X';
-const CONTRACT_NAME = 'xtrata-v2-1-0';
+const CONTRACT_NAME = 'xtrata-v3-2-3';
 const HELPER_CONTRACT_ADDRESS = 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X';
 const HELPER_CONTRACT_NAME = 'xtrata-small-mint-v1-0';
 const MAX_SMALL_MINT_CHUNKS = 30;
