@@ -256,10 +256,20 @@ On-chain metadata and relationships are read-only contract calls on
 ${AGENT_CORE_CONTRACT}: get-inscription-meta(id), get-dependencies(id),
 inscription-exists(id), get-id-by-hash(hash).
 
-Before inscribing something large, call get-id-by-hash with the content hash.
-Duplicates are not blocked by the contract, so identical bytes can be stored
-twice, and you pay twice while every Stacks node carries both copies for ever.
-If the hash is already there, reference that id as a dependency instead.
+Duplicates are not blocked by the contract: identical bytes can be stored twice,
+and you would pay twice while every Stacks node carries both copies for ever.
+
+You do not have to guard against that yourself. Every inscribe checks
+get-id-by-hash before spending, and if those exact bytes are already on chain it
+answers without writing anything:
+
+    {"ok": true, "alreadyInscribed": true, "tokenId": "6347", "costMicroStx": "0"}
+
+Reference that id rather than storing a second copy. The check is on the STORED
+bytes, so the same words under a different codec are genuinely different content
+and will mint. If the check itself could not be completed the reply says so in
+"duplicateCheck", and the mint goes ahead rather than being refused: a reading
+problem on our side should not stop you writing.
 
 ## Building things, not just storing things
 

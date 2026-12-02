@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildMessageId, buildReplyRaw, refusalBody, replySubject, successBody } from '../reply';
+import {
+  alreadyInscribedBody,
+  buildMessageId,
+  buildReplyRaw,
+  refusalBody,
+  replySubject,
+  successBody
+} from '../reply';
 
 describe('buildReplyRaw', () => {
   const raw = buildReplyRaw({
@@ -131,5 +138,33 @@ describe('Message-ID and Date', () => {
   it('still has exactly one blank line between headers and body', () => {
     const raw = buildReplyRaw({ from: 'i@x.xyz', to: 'a@b.com', subject: 's', body: 'b' });
     expect(raw.split('\r\n\r\n')).toHaveLength(2);
+  });
+});
+
+describe('alreadyInscribedBody', () => {
+  const body = alreadyInscribedBody({ tokenId: '6347' });
+
+  it('names the existing token and where to read it', () => {
+    expect(body).toContain('6347');
+    expect(body).toContain('https://xtrata.xyz/i/6347');
+  });
+
+  it('says plainly that nothing was spent', () => {
+    expect(body).toContain('Nothing was spent');
+  });
+
+  it('shows how to reference it as a parent instead', () => {
+    expect(body).toContain('parents: 6347');
+  });
+
+  it('explains that a different codec is different content', () => {
+    // The check is on stored bytes, so the same words compressed differently
+    // genuinely are a different inscription. Without this the sender reads a
+    // duplicate refusal as a bug.
+    expect(body).toMatch(/stored bytes/);
+  });
+
+  it('carries no txid, because nothing was signed', () => {
+    expect(body).not.toMatch(/txid/i);
   });
 });

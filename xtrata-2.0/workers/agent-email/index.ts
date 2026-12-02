@@ -36,7 +36,13 @@
 import { EmailMessage } from 'cloudflare:email';
 import { extractPlainText } from './mime';
 import { isAllowedSender, parseEmailPayload } from './parse';
-import { buildReplyRaw, refusalBody, replySubject, successBody } from './reply';
+import {
+  alreadyInscribedBody,
+  buildReplyRaw,
+  refusalBody,
+  replySubject,
+  successBody
+} from './reply';
 
 /**
  * Minimal local types for the bits of the Email Workers runtime used here.
@@ -200,6 +206,16 @@ export default {
       // The endpoint's refusals are already written for an agent to read, and
       // they are the honest reason, including a cap being reached.
       if (!(await replyOnce(refusalBody(detail)))) await handOver(message, env);
+      return;
+    }
+
+    // A duplicate answers ok:true with no txid, because nothing was signed. Sending
+    // the success body here would report "txid: undefined" as though it worked.
+    if (body.alreadyInscribed === true) {
+      const sent = await replyOnce(
+        alreadyInscribedBody({ tokenId: String(body.tokenId ?? '') })
+      );
+      if (!sent) await handOver(message, env);
       return;
     }
 

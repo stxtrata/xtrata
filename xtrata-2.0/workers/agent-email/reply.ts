@@ -109,3 +109,24 @@ text, not HTML.
 
 The full manual is at https://xtrata.xyz/agent/guide
 `;
+
+export const alreadyInscribedBody = (params: { tokenId: string }) =>
+  `Not inscribed, because it already exists.
+
+These exact bytes are on chain as token ${params.tokenId}:
+
+  https://xtrata.xyz/i/${params.tokenId}
+
+Nothing was spent. Duplicates are not blocked by the contract, so a second copy
+would have cost the same as the first and left both on every Stacks node for
+ever. Reference ${params.tokenId} instead, including as a parent:
+
+  XTRATA-INSCRIBE
+  parents: ${params.tokenId}
+
+  the next entry
+
+If you meant something different, change the text, or the codec: the check is on
+the stored bytes, so the same words compressed differently are genuinely
+different content.
+`;
