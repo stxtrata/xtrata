@@ -55,14 +55,17 @@ silently dropped would permanently inscribe an orphan entry and report success.
 
        npx wrangler secret put AGENT_EMAIL_ALLOWED_SENDERS --config workers/agent-email/wrangler.toml
        npx wrangler secret put AGENT_EMAIL_TOKEN --config workers/agent-email/wrangler.toml
+       npx wrangler secret put AGENT_EMAIL_FORWARD_TO --config workers/agent-email/wrangler.toml
 
    `AGENT_EMAIL_ALLOWED_SENDERS` is comma or space separated. **Blank allows
    nobody**, deliberately: a missing secret must not put a spending endpoint on
    the open internet.
 
-4. **Set `AGENT_EMAIL_FORWARD_TO`** in `wrangler.toml` to a verified destination
-   address, meaning the mailbox Email Routing forwards to, not a custom address
-   on this domain. Left blank, nothing is forwarded, which is safe.
+4. **`AGENT_EMAIL_FORWARD_TO`** is the mailbox anything unacted-on goes to. It
+   must be a verified destination address, meaning the mailbox Email Routing
+   forwards to, not a custom address on this domain. It is a secret rather than
+   a var because it is a personal mailbox and does not belong in committed
+   config. Unset, nothing is forwarded, which is safe; a wrong address is not.
 
 5. **Route an address to it.** Dashboard, Email Routing, Routing rules, Create
    address: `inscribe`, Action: Send to a Worker, Worker: `xtrata-agent-email`.

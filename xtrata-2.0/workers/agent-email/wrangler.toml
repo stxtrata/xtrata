@@ -28,17 +28,17 @@ workers_dev = false
 
 [vars]
 AGENT_INSCRIBE_URL = "https://xtrata.xyz/agent/inscribe"
-# Anything this Worker will not act on goes here instead of being dropped: a
-# person writing to inscribe@ by mistake, or an inscription whose reply could not
-# be delivered.
+# AGENT_EMAIL_FORWARD_TO is NOT set here. It is a SECRET, set with:
+#   npx wrangler secret put AGENT_EMAIL_FORWARD_TO --config workers/agent-email/wrangler.toml
 #
-# This must be a VERIFIED DESTINATION ADDRESS, meaning the mailbox Email Routing
-# forwards to, NOT a custom address on this domain. "hello@xtrata.xyz" is a
-# custom address and would be wrong here: forward() would fail, and pointing a
-# rule back at another rule on the same domain risks a loop. Put the real inbox
-# that hello@ already forwards to.
+# It is a personal mailbox, so it stays out of committed config regardless of
+# who can read this repository.
 #
-# Left blank deliberately. While it is blank the Worker simply does not forward,
-# which is safe; a wrong address here is not.
-AGENT_EMAIL_FORWARD_TO = ""
+# It must be a VERIFIED DESTINATION ADDRESS, meaning the mailbox Email Routing
+# forwards to, NOT a custom address on this domain. "hello@xtrata.xyz" would be
+# wrong: forward() would fail, and pointing a rule back at another rule on the
+# same domain risks a loop. Use the inbox hello@ already forwards to.
+#
+# Unset, the Worker simply does not forward, which is safe. A wrong address is
+# not, which is why there is no default.
 # Set AGENT_EMAIL_DISABLED = "1" to stop every inscription without a code push.
