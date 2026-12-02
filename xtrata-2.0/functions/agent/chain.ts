@@ -230,6 +230,39 @@ export const getIdByHash = async (
   }
 };
 
+/**
+ * Who owns an inscription, or null when no such token exists.
+ *
+ * Checked rather than bare, because the caller must be able to tell a read that
+ * FAILED from a token that genuinely has no owner. Collapsing those would refuse
+ * a perfectly valid parent the first time Hiro throttles us.
+ */
+export const ownerOf = async (
+  env: Env,
+  id: bigint | string,
+  senderAddress: string
+): Promise<Checked<string | null>> => {
+  const result = await readOnlyRaw(
+    env,
+    'get-owner',
+    [uintCV(BigInt(id))],
+    senderAddress
+  );
+  if (!result.ok) return result;
+  try {
+    const owner = unwrapScalar(cvToJSON(result.value));
+    return {
+      ok: true,
+      value: owner === null || owner === undefined ? null : String(owner)
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'could not parse get-owner'
+    };
+  }
+};
+
 export const isPaused = async (
   env: Env,
   senderAddress: string

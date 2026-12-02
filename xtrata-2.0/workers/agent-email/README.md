@@ -61,6 +61,19 @@ silently dropped would permanently inscribe an orphan entry and report success.
    nobody**, deliberately: a missing secret must not put a spending endpoint on
    the open internet.
 
+   List the address a human would recognise, the one in the **From** header, not
+   the envelope sender. An agent sending through a mail platform has an envelope
+   sender of its own there (Boardy's is `pm_bounces@pm-bounces.boardy.ai` behind
+   a From of `boardy@boardy.ai`), so allowlisting the envelope would reject the
+   sender and tell their platform the address does not accept mail.
+
+   The Worker still reads the envelope: it requires the two to share an
+   organisational domain, which is relaxed DMARC alignment done by hand. A From
+   header on its own is forgeable, and Cloudflare's gate rejects only mail that
+   fails **both** SPF and DKIM, so it will pass a message whose DKIM is valid for
+   some unrelated domain. That alignment check is ours to make, it is not full
+   DMARC, and the spend caps remain what actually bounds the damage.
+
 4. **`AGENT_EMAIL_FORWARD_TO`** is the mailbox anything unacted-on goes to. It
    must be a verified destination address, meaning the mailbox Email Routing
    forwards to, not a custom address on this domain. It is a secret rather than

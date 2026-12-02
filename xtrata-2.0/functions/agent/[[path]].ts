@@ -56,6 +56,7 @@ import {
   fetchAccount,
   fetchMintedTokenId,
   getIdByHash,
+  ownerOf,
   inscriptionExists,
   isPaused,
   network,
@@ -399,6 +400,30 @@ const handleInscribe = async (
     );
   }
 
+  // A parent must be owned by the signing wallet. The contract compares owner
+  // against tx-sender and aborts the whole call with u100, AFTER the miner fee
+  // is spent, so an unowned parent is a paid failure rather than a free one.
+  // Checked here to turn it back into a free 400. A failed read proceeds and
+  // says so, same reasoning as the duplicate check above.
+  const parentChecks: string[] = [];
+  for (const parentId of prepared.parents) {
+    const owner = await ownerOf(env, parentId, prepared.address);
+    if (!owner.ok) {
+      parentChecks.push(`unavailable: ${owner.error}`);
+      continue;
+    }
+    if (owner.value === null) {
+      return fail('PARENT_NOT_FOUND', `parent ${parentId} does not exist.`, 400);
+    }
+    if (owner.value !== prepared.address) {
+      return fail(
+        'PARENT_NOT_OWNED',
+        `parent ${parentId} belongs to ${owner.value}, not to this wallet (${prepared.address}). The contract only accepts a parent the sender owns, so this call would abort on chain and still cost the fee. Inscribe your own root first and parent to that, or use dependencies, which have no ownership rule.`,
+        400
+      );
+    }
+  }
+
   const account = await fetchAccount(env, prepared.address);
   if (!account.ok) {
     return fail('ACCOUNT_LOOKUP_FAILED', `could not read the wallet nonce: ${account.error}`, 503);
@@ -491,6 +516,7 @@ const handleInscribe = async (
         tokenUri: prepared.tokenUri,
         costMicroStx: prepared.totalCostMicroStx.toString(),
         duplicateCheck: existing.ok ? 'clear' : `unavailable: ${existing.error}`,
+        parentCheck: parentChecks.length === 0 ? 'clear' : parentChecks.join('; '),
         note:
           'The token id exists once this transaction confirms. Poll GET /agent/memory to pick it up, then read the content at /i/<tokenId>.'
       },

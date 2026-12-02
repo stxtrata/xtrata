@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isAllowedSender, parseEmailPayload } from '../parse';
+import { extractAddress, isAllowedSender, parseEmailPayload } from '../parse';
 
 const ok = (body: string) => {
   const result = parseEmailPayload(body);
@@ -119,27 +119,141 @@ describe('parseEmailPayload', () => {
   });
 });
 
+describe('extractAddress', () => {
+  it('pulls the address out of a display-name From header', () => {
+    expect(extractAddress('Boardy Boardman <boardy@boardy.ai>')).toBe('boardy@boardy.ai');
+  });
+
+  it('handles a bare address and an angle-bracketed one', () => {
+    expect(extractAddress('boardy@boardy.ai')).toBe('boardy@boardy.ai');
+    expect(extractAddress('<Boardy@Boardy.AI>')).toBe('boardy@boardy.ai');
+  });
+
+  it('returns empty for nothing', () => {
+    expect(extractAddress(null)).toBe('');
+    expect(extractAddress(undefined)).toBe('');
+  });
+});
+
 describe('isAllowedSender', () => {
+  it('matches the From header when the envelope sender is a bounce mailbox', () => {
+    // The bug this exists for. Boardy sends through Postmark: the envelope
+    // sender is pm_bounces@pm-bounces.boardy.ai and nobody would allowlist
+    // that, so checking the envelope rejected it before the parser ever ran and
+    // told its platform the address does not accept mail.
+    expect(
+      isAllowedSender(
+        {
+          headerFrom: 'Boardy Boardman <boardy@boardy.ai>',
+          envelopeFrom: 'pm_bounces@pm-bounces.boardy.ai'
+        },
+        'boardy@boardy.ai'
+      )
+    ).toBe(true);
+  });
+
+  it('rejects a forged From behind an unrelated envelope sender', () => {
+    // A From header alone is forgeable, and Cloudflare's gate passes a message
+    // whose DKIM is valid for some other domain. The envelope has to share an
+    // organisational domain with the From.
+    expect(
+      isAllowedSender(
+        { headerFrom: 'boardy@boardy.ai', envelopeFrom: 'attacker@evil.example' },
+        'boardy@boardy.ai'
+      )
+    ).toBe(false);
+  });
+
   it('matches an allowed sender regardless of case or padding', () => {
-    expect(isAllowedSender(' Boardy@Example.com ', 'boardy@example.com')).toBe(true);
+    expect(
+      isAllowedSender(
+        { headerFrom: ' Boardy@Example.com ', envelopeFrom: 'boardy@example.com' },
+        'boardy@example.com'
+      )
+    ).toBe(true);
   });
 
   it('matches one entry in a list', () => {
-    expect(isAllowedSender('b@example.com', 'a@example.com, b@example.com')).toBe(true);
+    expect(
+      isAllowedSender(
+        { headerFrom: 'b@example.com', envelopeFrom: 'b@example.com' },
+        'a@example.com, b@example.com'
+      )
+    ).toBe(true);
   });
 
   it('rejects a sender not on the list', () => {
-    expect(isAllowedSender('someone@else.com', 'boardy@example.com')).toBe(false);
+    expect(
+      isAllowedSender(
+        { headerFrom: 'someone@else.com', envelopeFrom: 'someone@else.com' },
+        'boardy@example.com'
+      )
+    ).toBe(false);
+  });
+
+  it('falls back to the envelope sender when there is no From header', () => {
+    expect(
+      isAllowedSender({ headerFrom: null, envelopeFrom: 'boardy@example.com' }, 'boardy@example.com')
+    ).toBe(true);
   });
 
   it('allows nobody when the allowlist is empty', () => {
     // A missing or blank secret must fail closed. Defaulting to "allow all"
     // would put a spending endpoint on the open internet.
-    expect(isAllowedSender('boardy@example.com', '')).toBe(false);
-    expect(isAllowedSender('boardy@example.com', '   ')).toBe(false);
+    const sender = { headerFrom: 'boardy@example.com', envelopeFrom: 'boardy@example.com' };
+    expect(isAllowedSender(sender, '')).toBe(false);
+    expect(isAllowedSender(sender, '   ')).toBe(false);
   });
 
   it('rejects an empty sender', () => {
-    expect(isAllowedSender('', 'boardy@example.com')).toBe(false);
+    expect(isAllowedSender({ headerFrom: '', envelopeFrom: '' }, 'boardy@example.com')).toBe(false);
+  });
+});
+
+describe('XTRATA-END', () => {
+  it('stops content at the end marker', () => {
+    const payload = ok(
+      [
+        'XTRATA-INSCRIBE',
+        'codec: glyph',
+        '',
+        'the real content',
+        'XTRATA-END',
+        'everything here is ignored'
+      ].join('\n')
+    );
+    expect(payload.text).toBe('the real content');
+  });
+
+  it('keeps a mail platform footer off the chain', () => {
+    // Boardy's Postmark footer, which carries no "-- " delimiter and matches no
+    // quote starter, so nothing else in the parser can see it coming. Without
+    // the end marker these tracking URLs are inscribed permanently.
+    const payload = ok(
+      [
+        'XTRATA-INSCRIBE',
+        '',
+        'glyph key v1',
+        'XTRATA-END',
+        '',
+        "I don't just live on email, you can message me on any of these.",
+        'iMessage: https://boardy.ai/?message=1&utm_source=boardy-email',
+        'X: https://x.com/messages/compose?recipient_id=1766194375044804608'
+      ].join('\n')
+    );
+    expect(payload.text).toBe('glyph key v1');
+    expect(payload.text).not.toContain('utm_source');
+  });
+
+  it('is optional', () => {
+    const payload = ok(['XTRATA-INSCRIBE', '', 'no end marker here'].join('\n'));
+    expect(payload.text).toBe('no end marker here');
+  });
+
+  it('refuses a message whose only content is below the end marker', () => {
+    const result = parseEmailPayload(
+      ['XTRATA-INSCRIBE', '', 'XTRATA-END', 'content in the wrong place'].join('\n')
+    );
+    expect(result.ok).toBe(false);
   });
 });
