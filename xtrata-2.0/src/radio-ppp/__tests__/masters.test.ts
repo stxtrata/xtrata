@@ -5,18 +5,18 @@ import { createMasters, priceText, releaseKind, toMicro } from '../masters';
 const ME = 'SP3FZPXJQEWZB7YNFH472WJYXZ3F4Q4WSF5S5K0Q8';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(routes: Record<string, () => any>) {
+function setup(routes: Record<string, () => any>, extra: { addWallet?: () => void } = {}) {
   const mount = document.createElement('div');
-  const seen: boolean[] = [];
-  window.addEventListener('xtrata:radio-masters', (e) => seen.push((e as CustomEvent).detail.has));
+  const seen: boolean[] = [], release: boolean[] = [];
+  window.addEventListener('xtrata:radio-masters', (e) => { seen.push((e as CustomEvent).detail.has); release.push((e as CustomEvent).detail.release); });
   const played: number[] = [];
   let changed = () => {};
   const m = createMasters(mount, {
     json: async (url) => { const key = Object.keys(routes).find((k) => url.startsWith(k)); if (!key) throw new Error('404 ' + url); return routes[key](); },
-    play: (id) => played.push(id), changed: () => changed(), now: () => Date.now()
+    play: (id) => played.push(id), changed: () => changed(), now: () => Date.now(), ...extra
   });
   changed = () => m.render(ME);
-  return { mount, seen, played, m };
+  return { mount, seen, release, played, m };
 }
 const SONGS = { songs: [{ id: 3645, title: 'Pocket Full of Quarters', artist: 'Xtrata Arcade' }, { id: 3646, title: 'Continue Screen', artist: 'Xtrata Arcade' }] };
 const COUNTS = { tracks: [{ id: 3645, paid_plays: 12, onchain_likes: 3 }, { id: 3646, paid_plays: 0, onchain_likes: 0 }] };
@@ -38,12 +38,54 @@ describe('the Masters tab', () => {
     expect(t.mount.textContent).toContain('None yet');
   });
 
-  it('stays hidden for a player with no masters (an image or an award record is not a master)', async () => {
-    const t = setup({ '/radio/release/songs': () => ({ songs: [] }), '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS });
+  it('offers Release music to a player with no masters, and shows how to add the wallet that holds them', async () => {
+    let asked = 0;
+    const t = setup({ '/radio/release/songs': () => ({ songs: [] }), '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS }, { addWallet: () => { asked++; } });
     t.m.render(ME);
     await flush(); await flush();
+    // Release music shows; My releases does not (nothing to manage: an image or an award record is not a master).
     expect(t.seen).toEqual([false]);
+    expect(t.release).toEqual([true]);
     expect(t.mount.children.length).toBe(0);
+    t.m.open('new');
+    expect(t.mount.querySelector('h3')!.textContent).toBe('Release music');
+    expect(t.mount.textContent).toContain('No songs under this player yet');
+    expect(t.mount.querySelector('.mst-pickbox')).toBeNull();
+    (t.mount.querySelector('[data-k="add-wallet"]') as HTMLButtonElement).click();
+    expect(asked).toBe(1);
+  });
+
+  it('turns the guide into the builder once a wallet with songs is under the player', async () => {
+    let others: string[] = [];
+    const OTHER = 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7';
+    const mount = document.createElement('div');
+    const routes: Record<string, () => any> = {
+      ['/radio/release/songs?wallet=' + OTHER]: () => SONGS, '/radio/release/songs': () => ({ songs: [] }),
+      '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS, '/radio/release/config': () => ({})
+    };
+    let m: ReturnType<typeof createMasters>;
+    m = createMasters(mount, {
+      json: async (url) => { const key = Object.keys(routes).find((k) => url.startsWith(k)); if (!key) throw new Error('404 ' + url); return routes[key](); },
+      play: () => {}, changed: () => m.render(ME), now: () => Date.now(), others: () => others, addWallet: () => {}
+    });
+    m.render(ME);
+    await flush(); await flush();
+    m.open('new');
+    expect(mount.textContent).toContain('No songs under this player yet');
+    others = [OTHER];
+    m.render(ME);
+    await flush(); await flush();
+    expect(mount.textContent).not.toContain('No songs under this player yet');
+    expect(mount.querySelector('.mst-pickbox')).not.toBeNull();
+  });
+
+  it('says the songs could not be read, with a way to try again, rather than "no songs"', async () => {
+    const t = setup({ '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS });
+    t.m.render(ME);
+    await flush(); await flush();
+    t.m.open('new');
+    expect(t.mount.textContent).toContain('could not be read just now');
+    expect(t.mount.textContent).not.toContain('No songs under this player yet');
   });
 
   it('shows the player\'s releases with kind, price, sales and how many players have it', async () => {
@@ -66,10 +108,11 @@ describe('the Masters tab', () => {
     expect(t.mount.querySelector('.mst-song .mst-stats')!.textContent).toBe('Plays unavailable');
   });
 
-  it('hides the tab when there is no player to show', () => {
+  it('hides both cards when there is no player to show', () => {
     const t = setup({});
     t.m.render(undefined);
     expect(t.seen).toEqual([false]);
+    expect(t.release).toEqual([false]);
   });
 });
 
@@ -144,7 +187,7 @@ describe('making and changing editions', () => {
     t.click('d-format-vinyl');
     t.click('check'); await settle();
     expect(t.posts[0]).toMatchObject({ url: '/radio/release/edition/prepare', body: { draft: { artist: ME, title: 'Arcade Nights', format: 'vinyl', tracks: [3646, 3645], cover: 9001, size: 50 } } });
-    expect(t.mount.textContent).toContain('Check your edition');
+    expect(t.mount.textContent).toContain('Review your release');
     expect(t.mount.textContent).toContain('50 copies, numbered 1 to 50');
     expect(t.mount.textContent).toContain('2 STX each, paid straight to this player');
     list = [edition()];
@@ -412,5 +455,58 @@ describe('choosing songs for an edition: grouped, searchable, in a running order
     expect((t.mount.querySelector('.mst-pickbox') as HTMLElement).scrollTop).toBe(box.scrollTop);
     expect(focus.mock.calls.every(([o]) => (o as FocusOptions | undefined)?.preventScroll === true)).toBe(true);
     focus.mockRestore();
+  });
+});
+
+describe('Release music and My releases (round 1)', () => {
+  const settle = async () => { for (let i = 0; i < 8; i++) await flush(); };
+  function harness() {
+    const mount = document.createElement('div');
+    let changed = () => {};
+    const heard: number[] = [];
+    let playing: number | null = null;
+    const m = createMasters(mount, {
+      json: async (url) => {
+        if (url.startsWith('/radio/release/songs')) return SONGS;
+        if (url.startsWith('/radio/release/images')) return { images: [9001] };
+        if (url.startsWith('/radio/release/by')) return { releases: [] };
+        if (url.startsWith('/radio/release/config')) return {};
+        if (url.startsWith('/radio/counts')) return COUNTS;
+        throw new Error('404 ' + url);
+      },
+      play: () => {}, changed: () => changed(), now: () => Date.now(),
+      signEdition: async () => ({ terms: {}, termsSignature: '' }),
+      audition: { state: (id) => (playing === id ? 'playing' : 'idle'), toggle: (id) => { heard.push(id); playing = playing === id ? null : id; changed(); }, stop: () => { playing = null; } }
+    });
+    changed = () => m.render(ME);
+    const q = (k: string) => mount.querySelector(`[data-k="${k}"]`) as HTMLElement;
+    return { mount, m, q, heard };
+  }
+  it('My releases first: what is out, a Release music button, the songs held folded away', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    const text = t.mount.textContent!;
+    expect(t.mount.querySelector('h3')!.textContent).toBe('My releases');
+    expect(text.indexOf('♫ Release music')).toBeLessThan(text.indexOf('Your masters'));
+    expect(text).toContain('None yet. Release a single, EP or album');
+    expect(t.mount.querySelector('.mst-pick')).toBeNull();
+  });
+  it('Release music opens straight on the builder, songs first, with ▶ to hear one in place', async () => {
+    const t = harness();
+    t.m.render(ME); await settle();
+    t.m.open('new'); await settle();
+    expect(t.mount.querySelector('h3')!.textContent).toBe('Release music');
+    expect(t.mount.textContent).not.toContain('Your masters');
+    expect([...t.mount.querySelectorAll('.mst-step')].map((x) => x.textContent)).toEqual(['1 · Songs', '2 · Title and artwork', '3 · Format and copies', '4 · Price', '5 · About it', '6 · In the shop']);
+    t.q('hear-3646').click();
+    expect(t.heard).toEqual([3646]);
+    expect(t.q('hear-3646').textContent).toBe('❚❚');
+    expect(t.q('pick-3646').getAttribute('aria-pressed')).toBe('false'); // hearing it does not choose it
+    // Cancel goes back to My releases; opening Release music again keeps a release half made.
+    (t.mount.querySelector('.mst-acts .mst-ghost') as HTMLElement).click();
+    expect(t.mount.querySelector('h3')!.textContent).toBe('My releases');
+    t.m.open('new'); t.q('pick-3645').click();
+    t.m.open('new');
+    expect(t.q('pick-3645').getAttribute('aria-pressed')).toBe('true');
   });
 });

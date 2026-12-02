@@ -1207,7 +1207,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   .you-status{display:none}
   /* You opens on the rack (src/radio-ppp/rack.ts): straight under the one-line status, before the player panel. */
   .rack-box{display:none}
-  html[data-skin]:not([data-view])[data-tab=you] .rack-box:not(:empty){display:block;order:0;margin:0}
+  html[data-skin]:not([data-view])[data-tab=collection] .rack-box:not(:empty){display:block;order:-1;margin:0}
   .ppp-award__fold>summary{list-style:none;cursor:pointer;min-height:28px;display:flex;align-items:center}
   .ppp-award__fold>summary::-webkit-details-marker{display:none}
   .ppp-award__fold>summary .ppp-award__h{flex:1}.ppp-award__fold>summary::after{content:'▾';margin-left:8px;color:var(--mut,#a9b2bf)}
@@ -1245,6 +1245,24 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   html[data-skin]:not([data-view])[data-tab=masters] .sk-back{display:inline-flex;align-items:center;align-self:flex-start;order:-3;min-height:44px;padding:0 12px 0 4px;border:0;background:none;color:#8fe0f2;font:inherit;font-size:16px;cursor:pointer}
   /* The Shop tab (src/radio-ppp/shop.ts): its own screen */
   .shopbox,.sk-h[data-for=shop]{display:none}
+  /* Browse: Shop, My collection and Search in one bar (the Shop tab folded in). */
+  .bseg,.coll-empty{display:none}
+  html[data-skin]:not([data-view])[data-tab=browse] .bseg,html[data-skin]:not([data-view])[data-tab=shop] .bseg,html[data-skin]:not([data-view])[data-tab=collection] .bseg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;order:-3;padding:4px;border-radius:14px;background:#171b23}
+  .bseg button{min-height:44px;border:0;border-radius:11px;background:none;color:#a9b2bf;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+  .bseg button[hidden]{display:none}
+  .bseg button[aria-selected=true]{background:#2a3140;color:#f2efe6}
+  .bseg button:focus-visible{outline:2px solid #8fe0f2;outline-offset:2px}
+  html[data-skin]:not([data-view])[data-tab=shop] .sk-h[data-for=browse],html[data-skin]:not([data-view])[data-tab=collection] .sk-h[data-for=browse]{display:block;order:-4}
+  /* Search is search: the albums in your player are My collection now. */
+  html[data-skin]:not([data-view])[data-tab=browse] .shelfbox,html[data-skin]:not([data-view])[data-tab=browse] .sk-h[data-for=albums]{display:none!important}
+  /* My collection: the rack, then every album in the player (search and sort when there are many). */
+  html[data-skin]:not([data-view])[data-tab=collection] .rx,html[data-skin]:not([data-view])[data-tab=collection] #likesBox,html[data-skin]:not([data-view])[data-tab=collection] #findBox,html[data-skin]:not([data-view])[data-tab=collection] .sk-h[data-for=artists],html[data-skin]:not([data-view])[data-tab=collection] .artistbox,html[data-skin]:not([data-view])[data-tab=collection] #paidRadioStatus{display:none!important}
+  html[data-skin]:not([data-view])[data-tab=collection][data-albums="1"] .shelfbox{display:block;order:0}
+  html[data-skin]:not([data-view])[data-tab=collection][data-albums="1"] .sk-h[data-for=albums]{display:block;order:-1;margin:6px 0 -4px}
+  html[data-skin]:not([data-view])[data-tab=collection]:not([data-albums="1"]) .coll-empty{display:block;order:0;margin:0;padding:16px;border-radius:16px;background:#171b23;color:#a9b2bf;font-size:14.5px}
+  /* You: the two release cards sit in the player panel, above its folds. */
+  .you-rel{display:none}
+  html[data-skin]:not([data-view])[data-tab=you] .you-rel:has(.you-masters:not([hidden])){display:flex;flex-direction:column;gap:8px;margin:12px 0 4px}
   html[data-skin]:not([data-view])[data-tab=shop] .rx,html[data-skin]:not([data-view])[data-tab=shop] #likesBox,html[data-skin]:not([data-view])[data-tab=shop] #findBox,html[data-skin]:not([data-view])[data-tab=shop] .sk-h[data-for=albums],html[data-skin]:not([data-view])[data-tab=shop] .sk-h[data-for=artists],html[data-skin]:not([data-view])[data-tab=shop] .artistbox,html[data-skin]:not([data-view])[data-tab=shop] .shelfbox,html[data-skin]:not([data-view])[data-tab=shop] #paidRadioStatus{display:none!important}
   html[data-skin]:not([data-view])[data-tab=shop] .sk-h[data-for=shop]{display:block;order:-2}
   html[data-skin]:not([data-view])[data-tab=shop] .shopbox{display:block;order:-1;min-width:0}
@@ -1504,16 +1522,18 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   <aside class="side">
     <h2 class="sk-h sk-h--big" data-for="you">You</h2>
     <!-- The Shop tab: artists' pressed editions on shelves, to buy here (src/radio-ppp/shop.ts). -->
-    <h2 class="sk-h sk-h--big" data-for="shop">Shop</h2>
     <section class="shopbox" id="shopBox" aria-label="Shop"></section>
     <!-- Masters: songs this player holds the master of, and its releases (src/radio-ppp/masters.ts). Opened from You, only for a player that holds songs. -->
     <button type="button" class="sk-back" id="mastersBack" data-for="masters">‹ You</button>
-    <h2 class="sk-h sk-h--big" data-for="masters">Masters</h2>
     <section class="masters" id="mastersBox" aria-label="Masters"></section>
     <!-- Whether this player is connected to Xtrata Music right now (src/radio-ppp/page.ts renderYou). -->
     <div class="you-status" id="youStatus" data-on="0"><i aria-hidden="true"></i><div class="you-status__t"><b>Xtrata Music</b><span>Checking your player…</span></div></div>
     <section class="rack-box" id="rackBox" aria-label="Your albums"></section>
-    <button type="button" class="you-masters" id="youMasters" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17V5l10-2v12"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="15.5" cy="15" r="2.5"/></svg><span><b>Masters</b><small>Your songs, and the editions you press from them</small></span><i aria-hidden="true">›</i></button>
+    <!-- Releasing (src/radio-ppp/masters.ts says which card shows): page.ts moves these into the player panel, above its folds. -->
+    <div class="you-rel" id="youRel">
+      <button type="button" class="you-masters" id="youMasters" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17V5l10-2v12"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="15.5" cy="15" r="2.5"/></svg><span><b>Release music</b><small>A single, EP, album or compilation, from the songs in your wallets</small></span><i aria-hidden="true">›</i></button>
+      <button type="button" class="you-masters" id="youReleases" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="15" height="15" rx="2"/><circle cx="11" cy="11" r="3.5"/><circle cx="11" cy="11" r=".8" fill="currentColor"/></svg><span><b>My releases</b><small>What is on sale, sold or paused, and the songs you hold</small></span><i aria-hidden="true">›</i></button>
+    </div>
     <div class="sheet-bar"><b id="sheetTitle"></b><button type="button" id="sheetClose" aria-label="Close">×</button></div>
     <div class="sheet-extra" id="sheetExtra"></div>
     <!-- Pay-per-play first: the wallet box (and its unlock) stays near the top, whatever the likes list holds. -->
@@ -1554,10 +1574,13 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
     <!-- An open album's songs, with their artwork and plays left (src/radio-ppp/album.ts, list mode). Stands in for Your Station. -->
     <section class="albumlist" id="albumList" hidden aria-label="Album songs"></section>
     <h2 class="sk-h sk-h--big" data-for="browse">Browse</h2>
+    <!-- Browse is discovery and collection: the shop, what you own, and search (the Shop tab folded in here). -->
+    <div class="bseg" id="browseSeg" role="tablist" aria-label="Browse"><button type="button" role="tab" data-t="shop" hidden>Shop</button><button type="button" role="tab" data-t="collection">My collection</button><button type="button" role="tab" data-t="browse">Search</button></div>
+    <p class="coll-empty">Nothing in your collection yet. Albums you buy or add to your player show up here, on your rack.</p>
     <!-- The new look: Browse has two tabs when the listener has albums (src/radio-ppp/page.ts announces them). -->
     <div class="btabs" id="browseTabs" role="tablist" aria-label="Browse"><button type="button" role="tab" data-bt="albums" aria-selected="false">My albums</button><button type="button" role="tab" data-bt="search" aria-selected="true">Search</button></div>
     <!-- One Browse page: search, then the listener's albums as covers ("In your player"), then artists. -->
-    <h3 class="sk-h" data-for="albums">In your player</h3>
+    <h3 class="sk-h" data-for="albums">Every album in your player</h3>
     <section class="shelfbox" id="shelfBox" aria-label="Albums in your player"></section>
     <details class="likes" id="findBox">
       <summary title="Search every song on Xtrata by title, artist or number, or browse by artist"><span>🔎 FIND MUSIC</span></summary>
@@ -1588,7 +1611,6 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
 <nav class="tabs" id="tabs" aria-label="Sections">
   <button type="button" data-t="listen" aria-current="page"><svg viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><path d="M6 4l12 7-12 7z"/></svg>Listen</button>
   <button type="button" data-t="browse"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M15 15l4 4"/></svg>Browse</button>
-  <button type="button" data-t="shop" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h14l-1.2 10.5H5.2z"/><path d="M8 8V6.5a3 3 0 016 0V8"/></svg>Shop</button>
   <button type="button" data-t="liked"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M11 19S3 14 3 8.5A4.5 4.5 0 0111 6a4.5 4.5 0 018 2.5C19 14 11 19 11 19z"/></svg>Liked</button>
   <button type="button" data-t="masters" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17V5l10-2v12"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="15.5" cy="15" r="2.5"/></svg>Masters</button>
   <button type="button" data-t="you"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><circle cx="11" cy="11" r="2.5"/></svg>You</button>
@@ -1603,12 +1625,15 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   function stationName(s){return s.band==='gift'&&s.gift?(s.gift.title||'Your album'):(STATIONS[stationKey(s.band,s.shuffle)]||STATIONS.fm)[0]}
   function plain(t){t=String(t||'').toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):''}
   function setTab(t){
-    if(!SKIN||!/^(listen|browse|shop|liked|masters|you)$/.test(t))return;
-    // Masters lives inside You (only for a player that holds songs): the You tab stays lit while it is open.
+    if(!SKIN||!/^(listen|browse|shop|collection|liked|masters|you)$/.test(t))return;
+    // Releasing lives inside You (only with a player): the You tab stays lit while it is open.
     if(t==='masters'&&$('youMasters').hidden)t='you';
     ROOT.setAttribute('data-tab',t);
-    var lit=t==='masters'?'you':t;
+    // Shop and My collection are parts of Browse; releasing is part of You.
+    var lit=t==='masters'?'you':t==='shop'||t==='collection'?'browse':t;
     Array.prototype.forEach.call($('tabs').children,function(b){if(b.dataset.t===lit)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+    Array.prototype.forEach.call($('browseSeg').children,function(b){b.setAttribute('aria-selected',String(b.dataset.t===t))});
+    if(lit==='browse')store('xtrata.radio.bseg.v1',t);
     window.dispatchEvent(new CustomEvent('xtrata:radio-tab',{detail:{tab:t}}));
     if(t==='liked')$('likesBox').open=true;
     if(t==='browse')$('findBox').open=true;
@@ -1626,7 +1651,12 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
     $('likesBox').querySelector('summary span').textContent='Liked';$('likesFilter').placeholder='Filter';
     $('findBox').querySelector('summary span').textContent='Browse';
     Array.prototype.forEach.call(document.querySelectorAll('#likesBox>summary,#findBox>summary'),function(x){x.tabIndex=-1;x.addEventListener('click',function(e){e.preventDefault()})});
-    Array.prototype.forEach.call($('tabs').children,function(b){b.addEventListener('click',function(){setTab(b.dataset.t)})});
+    Array.prototype.forEach.call($('tabs').children,function(b){b.addEventListener('click',function(){
+      if(b.dataset.t!=='browse'){setTab(b.dataset.t);return}
+      var last=store('xtrata.radio.bseg.v1'),shop=!$('browseSeg').querySelector('[data-t=shop]').hidden;
+      setTab(last==='collection'||last==='browse'?last:last==='shop'&&shop?'shop':shop?'shop':'browse');
+    })});
+    Array.prototype.forEach.call($('browseSeg').children,function(b){b.addEventListener('click',function(){setTab(b.dataset.t)})});
     $('miniOpen').addEventListener('click',function(){setTab('listen')});
     $('miniPp').addEventListener('click',function(){if(api)api.playPause()});
     $('upNext').addEventListener('click',function(){if(api)api.next()});
@@ -1634,13 +1664,16 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
     window.addEventListener('xtrata:radio-panel',function(){setTab('you')});
     // Back to Masters once the player has signed an edition there (src/radio-ppp/masters.ts).
     window.addEventListener('xtrata:radio-masters-open',function(){if(!$('youMasters').hidden)setTab('masters')});
-    // Masters: opened from You, only for a player that holds songs (src/radio-ppp/masters.ts says when).
+    // Releasing, opened from You (src/radio-ppp/masters.ts says when): Release music for any player (one with no songs
+    // under it is shown how to add the wallet that holds them), My releases once there are songs or releases.
     window.addEventListener('xtrata:radio-masters',function(e){
-      var has=!!(e.detail&&e.detail.has);
-      $('youMasters').hidden=!has;if(has)ROOT.setAttribute('data-masters','1');else ROOT.removeAttribute('data-masters');
-      if(!has&&ROOT.getAttribute('data-tab')==='masters')setTab('you');
+      var d=e.detail||{},has=!!d.has,rel=!!d.release||has;
+      $('youMasters').hidden=!rel;$('youReleases').hidden=!has;if(rel)ROOT.setAttribute('data-masters','1');else ROOT.removeAttribute('data-masters');
+      if(!rel&&ROOT.getAttribute('data-tab')==='masters')setTab('you');
     });
-    $('youMasters').addEventListener('click',function(){setTab('masters')});
+    // Release music opens straight on a new release; My releases on what is out (src/radio-ppp/masters.ts open()).
+    $('youMasters').addEventListener('click',function(){window.dispatchEvent(new CustomEvent('xtrata:radio-release',{detail:{mode:'new'}}));setTab('masters')});
+    $('youReleases').addEventListener('click',function(){window.dispatchEvent(new CustomEvent('xtrata:radio-release',{detail:{mode:'list'}}));setTab('masters')});
     $('mastersBack').addEventListener('click',function(){setTab('you')});
     // The Shop opens on an edition a link asked for (src/radio-ppp/shop.ts).
     window.addEventListener('xtrata:radio-shop-open',function(){setTab('shop')});
@@ -1660,7 +1693,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
       if(has)ROOT.setAttribute('data-albums','1');else ROOT.removeAttribute('data-albums');
       if(!has)setBtab('search');else if(!bChosen)setBtab('albums');
     });
-    window.addEventListener('xtrata:radio-browse',function(e){setTab('browse');if(e.detail&&e.detail.tab)setBtab(e.detail.tab,true)});
+    window.addEventListener('xtrata:radio-browse',function(e){if(e.detail&&e.detail.tab==='albums'){setTab('collection');return}setTab('browse');if(e.detail&&e.detail.tab)setBtab(e.detail.tab,true)});
     // An album was picked and opened: Listen shows it (the radio starts it at its first song, or keeps going if it was already open).
     window.addEventListener('xtrata:radio-listen',function(){
       if(ROOT.hasAttribute('data-view'))return;
@@ -2102,7 +2135,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=1ef1f2642d4a');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=2ef375249100');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

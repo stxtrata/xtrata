@@ -32,7 +32,6 @@ import { createReleases } from './releases';
 import { createReplace } from './replace';
 import { createMove } from './move';
 import { createUmbrella } from './umbrella';
-import { createCompile } from './compile';
 import { createShop, type ShopEdition } from './shop';
 import type { PlayerView } from '../lib/listening-wallet/gift-players';
 import { copyButton, copyText } from './feedback';
@@ -295,6 +294,11 @@ function start(root: HTMLElement) {
     window.dispatchEvent(new CustomEvent('xtrata:radio-albums', { detail: { has } }));
   };
   // Masters (masters.ts): the songs this player holds the master of, on a tab of their own (public/radio.html #mastersBox).
+  // Hearing one of your own songs in place (audition.ts), shared by releasing and the album-link screens.
+  const audition = createAudition({
+    changed: () => render(ppp.snapshot()),
+    quiet: () => { const radio = (window as any).XtrataRadio; try { if (radio?.getState?.().playing) radio.playPause(); } catch { /* the radio is not there */ } }
+  });
   const mastersMount = document.getElementById('mastersBox');
   const masters = mastersMount ? createMasters(mastersMount, {
     json, now: Date.now, changed: () => render(ppp.snapshot()),
@@ -304,8 +308,22 @@ function start(root: HTMLElement) {
     // The wallets under this player (umbrella.ts, made further down: before then, not known yet).
     others: () => { try { return umbrella.otherWallets(); } catch { return null; } },
     who: (address) => { try { return who(address); } catch { return `${address.slice(0, 6)}…${address.slice(-4)}`; } },
+    audition,
+    // Release music with no songs under the player: Your wallets' walk, with a way back to Release music once the wallet is in.
+    addWallet: () => {
+      try {
+        umbrella.addWallet({ label: 'Back to Release music', go: () => { window.dispatchEvent(new CustomEvent('xtrata:radio-release', { detail: { mode: 'new' } })); window.dispatchEvent(new CustomEvent('xtrata:radio-masters-open')); } });
+      } catch { return; }
+      const fold = root.querySelector('.ppp-umbrella') as HTMLDetailsElement | null;
+      if (fold) fold.open = true;
+      window.dispatchEvent(new CustomEvent('xtrata:radio-panel'));
+      render(ppp.snapshot());
+      requestAnimationFrame(() => fold?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    },
     play: (id) => { (window as any).XtrataRadio?.playToken?.(id); window.dispatchEvent(new CustomEvent('xtrata:radio-listen')); }
   }) : null;
+  window.addEventListener('xtrata:radio-release', (e) => masters?.open((e as CustomEvent).detail?.mode === 'list' ? 'list' : 'new'));
+  { const cards = document.getElementById('youRel'), paid = root.querySelector('.ppp-paid'); if (cards && paid) paid.before(cards); }
   const shelf = createShelf({
     json,
     open: openFromShelf,
@@ -366,10 +384,7 @@ function start(root: HTMLElement) {
     open: (album) => openFeatured(album, true),
     who: (address) => who(address),
     art: { song: (id, ask) => (ask ? thumb(String(id)) || peek(String(id)) : peek(String(id))), cover: (id) => coverArt(id) },
-    audition: createAudition({
-      changed: () => render(ppp.snapshot()),
-      quiet: () => { const radio = (window as any).XtrataRadio; try { if (radio?.getState?.().playing) radio.playPause(); } catch { /* the radio is not there */ } }
-    }),
+    audition,
     changed: () => render(ppp.snapshot()),
     store: {
       get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -414,22 +429,6 @@ function start(root: HTMLElement) {
     busy: () => !!ppp.snapshot().busy,
     changed: () => render(ppp.snapshot()),
     now: () => Date.now()
-  });
-  // An album made from the wallets under this player, signed by the player alone (compile.ts, stage 3).
-  const compile = createCompile({
-    json,
-    player: () => { const s = ppp.snapshot(); const root = s.slot === 0 ? s.listening : s.root; const unlocked = !!root && ['ready', 'fund', 'over', 'link'].includes(s.step); return { root, unlocked, canSign: unlocked && ppp.canCompile() && ppp.canListener() }; },
-    songs: () => umbrella.songsByWallet(),
-    readSongs: () => umbrella.readSongs(),
-    mainWallet: () => umbrella.mainWallet(),
-    sign: (definition, wallets) => ppp.signCompilation(definition, wallets),
-    who: (address) => who(address),
-    showBox: () => bringBox(true),
-    copy: (text) => copyText(text),
-    link: (id) => `${location.origin}${location.pathname}?release=${id}`,
-    openMasters: () => window.dispatchEvent(new CustomEvent('xtrata:radio-masters-open')),
-    busy: () => !!ppp.snapshot().busy,
-    changed: () => render(ppp.snapshot())
   });
   /** The albums a player shows: the ones every player comes loaded with, then the releases this player has added. */
   const loadedAlbums = (): PlayerView[] => { const seen = new Set(featured.map((p) => p.id)); return [...featured, ...releases.albums().filter((p) => !seen.has(p.id))].filter((p) => !releases.isArchived(p.id)); };
@@ -840,7 +839,7 @@ function start(root: HTMLElement) {
   };
   window.addEventListener('xtrata:radio-tab', () => render(ppp.snapshot()));
   // The Shop tab is there only where the shop can be bought from: here, with the player panel.
-  if (shopView) document.querySelector('#tabs [data-t=shop]')?.removeAttribute('hidden');
+  if (shopView) document.querySelector('#browseSeg [data-t=shop]')?.removeAttribute('hidden');
 
   // ---- the free first song (only with `?novice=preview`) ----
   let preview = newPreview();
@@ -1280,7 +1279,7 @@ function start(root: HTMLElement) {
       fold = document.createElement('details');
       fold.className = 'ppp-fold ppp-move';
       fold.append(el('summary', '⇄ Move to another player'), el('div', '', 'ppp-move-body'));
-      (root.querySelector('.ppp-compile') ?? root.querySelector('.ppp-umbrella:not(.ppp-compile)') ?? wallets).after(fold);
+      wallets.after(fold);
     }
     fold.ontoggle ??= () => render(ppp.snapshot());
     const shown = s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step);
@@ -1294,14 +1293,15 @@ function start(root: HTMLElement) {
   }
   /** "Your wallets" (umbrella.ts): its own section right under "This device", before "Move to another player". */
   function renderUmbrella(s: Snapshot) {
-    let fold = root.querySelector('.ppp-umbrella:not(.ppp-compile)') as HTMLDetailsElement | null;
+    let fold = root.querySelector('.ppp-umbrella') as HTMLDetailsElement | null;
     if (!fold) {
-      const after = root.querySelector('.ppp-wallets');
-      if (!after) return;
+      const folds = root.querySelector('.ppp-folds');
+      if (!folds) return;
       fold = document.createElement('details');
       fold.className = 'ppp-fold ppp-umbrella';
       fold.append(el('summary', '👥 Your wallets'), el('div', '', 'ppp-umbrella-body'));
-      after.after(fold);
+      // Management first: Your wallets (then Collaborations) lead the folds; device and help folds follow.
+      folds.prepend(fold);
     }
     // The walk stays open while it runs, even across a redraw of the page.
     if (umbrella.walking()) fold.open = true;
@@ -1318,27 +1318,26 @@ function start(root: HTMLElement) {
     if (a && body.contains(a) && a.tagName === 'INPUT' && a.type === 'text') return;
     body.replaceChildren(...(out ?? []));
   }
-  /** "Make an album from your wallets" (compile.ts): its own section right after "Your wallets". */
-  function renderCompile(s: Snapshot) {
-    let fold = root.querySelector('.ppp-compile') as HTMLDetailsElement | null;
+  /**
+   * Collaborations (claude/listener-umbrella-plan.md, stage 4b): releases made with other artists, each song's holder
+   * signing their own permission. Not built yet: its place in You is kept, so the layout does not change when it comes.
+   */
+  function renderCollab(s: Snapshot) {
+    let fold = root.querySelector('.ppp-collab') as HTMLDetailsElement | null;
     if (!fold) {
-      const after = root.querySelector('.ppp-umbrella:not(.ppp-compile)');
+      const after = root.querySelector('.ppp-umbrella');
       if (!after) return;
       fold = document.createElement('details');
-      fold.className = 'ppp-fold ppp-umbrella ppp-compile';
-      fold.append(el('summary', '♫ Make an album from your wallets'), el('div', '', 'ppp-umbrella-body'));
+      fold.className = 'ppp-fold ppp-collab';
+      const body = el('div', '', 'ppp-umbrella-body');
+      body.append(
+        el('p', 'Coming soon: invite other artists to a release with you. You set it all up (songs, format, copies, price), each artist signs to let their songs in, and it goes on sale once everyone has. Each sale is split equally by song.', 'ppp-mute'),
+        el('p', 'Proposals other artists send you will wait here for you to accept or decline.', 'ppp-mute')
+      );
+      fold.append(el('summary', '🤝 Collaborations · coming soon'), body);
       after.after(fold);
     }
-    fold.ontoggle ??= () => render(ppp.snapshot());
-    if (compile.walking()) fold.open = true;
-    const shown = s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step);
-    fold.hidden = !shown;
-    if (!shown) return;
-    const body = fold.querySelector('.ppp-umbrella-body') as HTMLElement;
-    const out = compile.body(fold.open);
-    const a = document.activeElement as HTMLInputElement | null;
-    if (a && body.contains(a) && a.tagName === 'INPUT' && a.type === 'text') return;
-    body.replaceChildren(...(out ?? []));
+    fold.hidden = !(s.slot === 0 && !!s.listening && ['ready', 'fund', 'over', 'link'].includes(s.step));
   }
   function returnPicker(s: Snapshot): HTMLElement {
     const box = el('div', '', 'ppp-pick');
@@ -1975,9 +1974,11 @@ function start(root: HTMLElement) {
     // A release someone sent, and (for an artist) the section to release their own.
     const relIn = document.querySelector('#ppp .ppp-release-in-slot') as HTMLElement | null;
     if (relIn) { const lines = ['off', 'elsewhere', 'unsupported'].includes(s.step) ? [] : releases.banner(); relIn.hidden = !lines.length; relIn.replaceChildren(...lines); }
+    // The older "Release music" fold (a connected Stacks wallet's own songs) is retired: "Release music" in You takes
+    // songs from every wallet under the player and needs no Stacks wallet. Kept off unless that is unavailable.
     const relFold = document.querySelector('#ppp .ppp-release') as HTMLDetailsElement | null;
     if (relFold) {
-      const parts = ['off', 'elsewhere', 'unsupported'].includes(s.step) ? null : releases.fold();
+      const parts = ['off', 'elsewhere', 'unsupported'].includes(s.step) || masters ? null : releases.fold();
       relFold.hidden = !parts;
       if (parts) {
         // Redrawing must not throw away where the artist is: the field being typed in, and how far the song list is scrolled.
@@ -2039,7 +2040,7 @@ function start(root: HTMLElement) {
     renderPaid(s);
     $('.ppp-wallets').hidden = !(facts.childElementCount || more.length);
     renderUmbrella(s);
-    renderCompile(s);
+    renderCollab(s);
     renderMove(s);
     $('.ppp-more').hidden = !lines.length;
     const history = $('.ppp-history');

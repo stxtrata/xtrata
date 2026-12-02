@@ -61,6 +61,8 @@ export function createUmbrella(deps: UmbrellaDeps) {
   let shelfReading = false;
   // The guided walk for adding a wallet. `step` null: the section's normal view.
   let step: Step | null = null, another = false;
+  // Where to go back to once the wallet is in, when the walk was started from somewhere else (Release music).
+  let returnTo: { label: string; go: () => void } | null = null;
   let target = '', targetName = '', draft = '', looking = false;
   let walkNote = '', wrongSigner = '';
   let added: string | null = null;
@@ -131,7 +133,7 @@ export function createUmbrella(deps: UmbrellaDeps) {
     if (addInput) addInput.value = '';
     note = ''; deps.changed();
   };
-  const endWalk = () => { step = null; walkNote = ''; wrongSigner = ''; deps.changed(); };
+  const endWalk = () => { step = null; walkNote = ''; wrongSigner = ''; returnTo = null; deps.changed(); };
 
   async function choose(root: string) {
     const typed = draft.trim();
@@ -265,7 +267,9 @@ export function createUmbrella(deps: UmbrellaDeps) {
     box.append(el('p', !h ? 'Checking its songs…' : !h.songs ? 'Its songs could not be read right now: they show below once they can.' : `${h.songs.length}${h.more ? '+' : ''} song${h.songs.length === 1 ? '' : 's'} now count as this player’s.`, h?.songs ? 'ppp-ok' : 'ppp-mute'));
     if (member) box.append(el('p', `It can be your main name from ${date(Math.max(member.joinedAt + LISTENER_COOLING_MS, v.nextPrimaryAt ?? 0))}.`, 'ppp-mute'));
     const row = el('div', '', 'ppp-walk-actions');
-    if (v.members.length < LISTENER_MAX_WALLETS) row.append(button('Add another wallet', () => startWalk(true), 'primary'), ' ');
+    const back = returnTo;
+    if (back) row.append(button(back.label, () => { endWalk(); back.go(); }, 'primary'), ' ');
+    if (v.members.length < LISTENER_MAX_WALLETS) row.append(button('Add another wallet', () => { const keep = returnTo; startWalk(true); returnTo = keep; }, back ? undefined : 'primary'), ' ');
     row.append(cancel());
     box.append(row);
     if (v.members.length < LISTENER_MAX_WALLETS) box.append(el('p', 'For another wallet, switch Xverse or Leather to it first.', 'ppp-mute'));
@@ -483,6 +487,9 @@ export function createUmbrella(deps: UmbrellaDeps) {
       const root = deps.player().root;
       return root && view?.listener === root ? [...(view.linked ? [view.linked] : []), ...view.members.map((m) => m.wallet)] : null;
     },
-    walking: () => step !== null, refresh: () => { viewFor = ''; held.clear(); deps.changed(); }
+    walking: () => step !== null,
+    /** Start the walk from elsewhere (Release music); once the wallet is in, `back` is offered to return there. */
+    addWallet: (back?: { label: string; go: () => void }) => { if (!step) startWalk(); returnTo = back ?? null; },
+    refresh: () => { viewFor = ''; held.clear(); deps.changed(); }
   };
 }
