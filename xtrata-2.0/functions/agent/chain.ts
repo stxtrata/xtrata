@@ -16,6 +16,10 @@ import {
   uintCV,
   type ClarityValue
 } from '@stacks/transactions';
+import {
+  parseIsPaused,
+  parseQuoteSingleTxFee
+} from '../../src/lib/protocol/parsers';
 import { StacksMainnet } from '@stacks/network';
 import type { Env } from '../lib/db';
 import {
@@ -76,12 +80,23 @@ const keyedFetch = (env: Env) => {
 export const network = (env: Env) =>
   new StacksMainnet({ url: apiBase(env), fetchFn: keyedFetch(env) });
 
-const readOnly = async (
+/**
+ * Returns the ClarityValue itself rather than a JSON projection of it, because
+ * the repo's own parsers in src/lib/protocol/parsers.ts take ClarityValues and
+ * they are the only correct readers of these shapes.
+ *
+ * Hand-decoding cost an afternoon once already: quote-single-tx-fee answers
+ * (ok { ... total-fee ... }), a TUPLE inside the ok, not the bare uint this file
+ * first assumed. Unwrapping one level and stringifying produced the useless
+ * "[object Object]". Use the parsers; they name the field and throw loudly when
+ * the shape is not what they expect.
+ */
+const readOnlyRaw = async (
   env: Env,
   functionName: string,
   functionArgs: ClarityValue[],
   senderAddress: string
-): Promise<Checked<unknown>> => {
+): Promise<Checked<ClarityValue>> => {
   try {
     const value = await callReadOnlyFunction({
       contractAddress: CORE_ADDRESS,
@@ -91,13 +106,29 @@ const readOnly = async (
       senderAddress,
       network: network(env)
     });
-    return { ok: true, value: cvToValue(value, true) };
+    return { ok: true, value };
   } catch (error) {
     return {
       ok: false,
       error: error instanceof Error ? error.message : `${functionName} read failed`
     };
   }
+};
+
+/**
+ * Walk .value down to a primitive. Only for calls the repo has no parser for,
+ * where the exact nesting is not documented anywhere; a parser is better wherever
+ * one exists.
+ */
+const unwrapScalar = (input: unknown): unknown => {
+  let current = input;
+  for (let depth = 0; depth < 6; depth += 1) {
+    if (current === null || typeof current !== 'object') return current;
+    const record = current as Record<string, unknown>;
+    if (!('value' in record)) return current;
+    current = record.value;
+  }
+  return current;
 };
 
 /**
@@ -112,24 +143,23 @@ export const quoteSingleTxFee = async (
   totalChunks: number,
   senderAddress: string
 ): Promise<Checked<bigint>> => {
-  const result = await readOnly(
+  const result = await readOnlyRaw(
     env,
     'quote-single-tx-fee',
     [uintCV(totalSize), uintCV(totalChunks)],
     senderAddress
   );
   if (!result.ok) return result;
-  const raw = result.value as unknown;
-  const unwrapped =
-    raw && typeof raw === 'object' && 'value' in (raw as Record<string, unknown>)
-      ? (raw as Record<string, unknown>).value
-      : raw;
   try {
-    const fee = BigInt(String(unwrapped ?? '').replace(/n$/, ''));
+    // total-fee is the amount actually charged for the single-tx route.
+    const fee = BigInt(parseQuoteSingleTxFee(result.value) as unknown as bigint);
     if (fee < 0n) return { ok: false, error: 'fee quote was negative' };
     return { ok: true, value: fee };
-  } catch {
-    return { ok: false, error: `could not parse fee quote: ${String(unwrapped)}` };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'could not parse the fee quote'
+    };
   }
 };
 
@@ -143,23 +173,36 @@ export const inscriptionExists = async (
   id: bigint,
   senderAddress: string
 ): Promise<Checked<boolean>> => {
-  const result = await readOnly(
+  const result = await readOnlyRaw(
     env,
     'inscription-exists',
     [uintCV(id)],
     senderAddress
   );
   if (!result.ok) return result;
-  return { ok: true, value: result.value === true || result.value === 'true' };
+  const scalar = unwrapScalar(cvToValue(result.value, true));
+  if (typeof scalar !== 'boolean' && scalar !== 'true' && scalar !== 'false') {
+    // Never read an unrecognised shape as "missing": that would refuse a valid
+    // parent or dependency and send the caller hunting for a wrong id.
+    return { ok: false, error: `unexpected inscription-exists shape: ${typeof scalar}` };
+  }
+  return { ok: true, value: scalar === true || scalar === 'true' };
 };
 
 export const isPaused = async (
   env: Env,
   senderAddress: string
 ): Promise<Checked<boolean>> => {
-  const result = await readOnly(env, 'is-paused', [], senderAddress);
+  const result = await readOnlyRaw(env, 'is-paused', [], senderAddress);
   if (!result.ok) return result;
-  return { ok: true, value: result.value === true || result.value === 'true' };
+  try {
+    return { ok: true, value: Boolean(parseIsPaused(result.value)) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : 'could not parse is-paused'
+    };
+  }
 };
 
 export const fetchAccount = async (
