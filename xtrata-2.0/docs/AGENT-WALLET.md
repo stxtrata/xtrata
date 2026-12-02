@@ -57,10 +57,10 @@ Variables and Secrets**. None of these belong in `wrangler.toml`.
 | `AGENT_TOKEN_BOARDY` | Secret | Bearer token for the single-agent case. |
 | `AGENT_TOKENS` | Secret | `{"<id>":"<token>"}` for several agents. Malformed JSON grants nothing. |
 | `AGENT_WALLET_DISABLED` | Var | `1` stops all writes without a code push. |
-| `AGENT_MAX_BYTES` | Var | Stored bytes per inscription. Default 8192, hard ceiling 524288. |
+| `AGENT_MAX_BYTES` | Var | Stored bytes per inscription. Default 16384 (one chunk), hard ceiling 524288. |
 | `AGENT_MAX_PER_TX_USTX` | Var | Per-inscription cost cap. Default 100000 (0.1 STX). |
 | `AGENT_DAILY_USTX` | Var | Rolling 24h cap. Default 1000000 (1 STX). |
-| `AGENT_LIFETIME_USTX` | Var | Total cap. Default 10000000 (10 STX). |
+| `AGENT_LIFETIME_USTX` | Var | Total cap. Default 5000000 (5 STX), below a 10 STX seed on purpose. |
 | `AGENT_RATE_PER_HOUR` | Var | Writes per hour. Default 20. |
 | `AGENT_MINER_FEE_USTX` | Var | Fixed miner fee. Default 5000. |
 | `AGENT_STACKS_API` | Var | Defaults to `https://api.mainnet.hiro.so`. |

@@ -89,10 +89,17 @@ export type AgentLimits = {
 };
 
 export const DEFAULTS: AgentLimits = {
-  maxBytes: 8_192,
+  // One chunk. The protocol fee counts chunks, not bytes (single-tx flat unit +
+  // chunks * per-chunk unit), so 8 KB and 16 KB cost exactly the same: there is
+  // no reason to offer less than a full chunk.
+  maxBytes: 16_384,
   maxPerTxMicroStx: 100_000n,
   dailyMicroStx: 1_000_000n,
-  lifetimeMicroStx: 10_000_000n,
+  // Deliberately BELOW the seed balance. A lifetime cap equal to the balance can
+  // never fire before the wallet is empty, so it cannot act as the backstop it
+  // exists to be; at 5 STX against a 10 STX seed, half is held back and raising
+  // it is a one-variable change.
+  lifetimeMicroStx: 5_000_000n,
   ratePerHour: 20
 };
 
