@@ -51,7 +51,11 @@ export interface MastersDeps {
   others?(): string[] | null;
   /** How to name a wallet (its .btc name, else a short address). */
   who?(address: string): string;
+  /** Hear a song in place, before choosing it (audition.ts): nothing is paid or counted. */
+  audition?: { state(id: number): 'idle' | 'loading' | 'playing' | 'error'; toggle(id: number): void; stop(): void };
 }
+/** A preview plays the opening of a song, then stops by itself. */
+export const PREVIEW_MS = 30_000;
 
 const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 const btn = (cls: string, text: string, on: () => void, key?: string) => {
@@ -416,8 +420,8 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
 
   function field(label: string, hint: string, control: HTMLElement) {
     const f = el('div', 'mst-f');
-    const l = el('span', 'mst-fl', label);
-    f.append(l, control);
+    if (label) f.append(el('span', 'mst-fl', label));
+    f.append(control);
     if (hint) f.append(el('small', 'mst-hint', hint));
     return f;
   }
@@ -458,6 +462,22 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (j < 0 || j >= draft.tracks.length) return;
     const t = [...draft.tracks]; [t[i], t[j]] = [t[j], t[i]]; draft.tracks = t; bump();
   };
+
+  let previewTimer: ReturnType<typeof setTimeout> | null = null;
+  /** ▶ hears the opening of a song in place (it stops by itself after PREVIEW_MS); tap again to stop. */
+  function previewButton(s: MasterSong): HTMLElement {
+    const a = deps.audition!;
+    const st = a.state(s.id);
+    const b = btn(`mst-hear${st === 'playing' ? ' on' : ''}`, st === 'playing' ? '❚❚' : st === 'loading' ? '…' : '▶', () => {
+      const was = a.state(s.id);
+      a.toggle(s.id);
+      if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
+      if (was === 'idle' || was === 'error') previewTimer = setTimeout(() => { if (a.state(s.id) !== 'idle') a.stop(); previewTimer = null; }, PREVIEW_MS);
+    }, `hear-${s.id}`);
+    b.setAttribute('aria-label', `${st === 'playing' ? 'Stop' : 'Hear'} ${titleOf(s, s.id)}`);
+    if (st === 'error') b.title = 'This song could not be played just now';
+    return b;
+  }
 
   /** The running order (move up, down, take out), a search, and the songs by wallet in a scrolling box of their own. */
   function songPicker(): HTMLElement {
@@ -508,7 +528,9 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
         const t = el('span', 'mst-pkt');
         t.append(el('b', '', titleOf(s, s.id)), el('small', '', [s.artist, `#${s.id}`].filter(Boolean).join(' · ')));
         b.append(el('span', 'mst-no', at >= 0 ? String(at + 1) : '+'), art(s.id), t);
-        const li = el('li'); li.append(b); pick.append(li);
+        const li = el('li', 'mst-pkrow'); li.append(b);
+        if (deps.audition) li.append(previewButton(s));
+        pick.append(li);
       }
       d.append(sum, pick);
       box.append(d);
@@ -524,7 +546,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (making === 'review' && prepared) {
       const c = prepared.content, d = draft;
       const price = d.free ? 'Free' : priceText(toMicro(d.price) ?? 'x');
-      box.append(el('h4', 'mst-mh', 'Check your edition'));
+      box.append(el('h4', 'mst-mh', 'Review your release'));
       const card = el('div', 'mst-rel');
       const txt = el('span', 'mst-txt');
       txt.append(el('b', '', c.title), el('small', '', `${prepared.name} · ${FORMAT_NAME[c.format]} · ${KIND_NAME[c.kind]}`));
@@ -552,15 +574,16 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       box.append(acts);
       return box;
     }
-    box.append(el('h4', 'mst-mh', 'New edition'));
-    // Songs: the running order chosen so far, then every song to choose from, by wallet, with a search.
-    box.append(field('Songs', draft.tracks.some((id) => elsewhere(id))
-      ? 'Tap songs below to add them in the order they play. With songs from your other wallets, each sale is split equally by song between the wallets that hold them. Masters are for holding: listing one for sale pauses this edition.'
-      : 'Tap songs below to add them in the order they play.', songPicker()));
+    const step = (n: number, text: string) => box.append(el('h5', 'mst-step', `${n} · ${text}`));
+    // 1. Songs: the running order chosen so far, then every song to choose from, by wallet, with a search and ▶.
+    step(1, 'Songs');
+    box.append(field('', draft.tracks.some((id) => elsewhere(id))
+      ? 'Tap ▶ to hear the opening, tap a song to add it. With songs from your other wallets, each sale is split equally by song between the wallets that hold them. Masters are for holding: listing one for sale pauses this release.'
+      : 'Tap ▶ to hear the opening, tap a song to add it. One song is a single, a few an EP, more an album.', songPicker()));
     if (othersFailed.length) box.append(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now, so they are not offered.`));
+    // 2. Title and artwork: an image this player or a wallet under it holds, or a chosen song's own artwork.
+    step(2, 'Title and artwork');
     box.append(field('Title', '', textInput('title', 60, 'Name of the release')));
-    box.append(field('Format', 'CD and vinyl are separate editions, each numbered on its own.', seg<Format>('format', [['vinyl', 'Vinyl'], ['cd', 'CD']])));
-    // Cover: an image this player holds, or a chosen song's own artwork.
     const covers = el('div', 'mst-covers');
     covers.dataset.scroll = 'covers';
     const choices = [...new Set([...draft.tracks, ...(images ?? [])])];
@@ -575,6 +598,9 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       : images === null ? 'Reading the images this player holds…'
       : !choices.length ? 'Choose a song first. Covers must be held by this player or a wallet under it.' : 'Covers must be held by this player or a wallet under it.';
     box.append(field('Cover', coverHint, covers));
+    // 3. Format and copies.
+    step(3, 'Format and copies');
+    box.append(field('Format', 'CD and vinyl are separate editions, each numbered on its own.', seg<Format>('format', [['vinyl', 'Vinyl'], ['cd', 'CD']])));
     const size = textInput('size', 5);
     size.inputMode = 'numeric';
     box.append(field('Copies', `1 to ${SIZE_MAX.toLocaleString()}. Each copy is numbered. Fixed for good.`, size));
@@ -585,7 +611,9 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     free.append(fc, document.createTextNode(' Free'));
     if (!draft.free) { const p = textInput('price', 12, '1'); p.inputMode = 'decimal'; priceRow.append(p, el('span', 'mst-unit', 'STX')); }
     priceRow.append(free);
-    box.append(field('Price each', 'Free, or 0.1 to 1,000 STX, paid straight to this player. You can change it later.', priceRow));
+    // 4. Price (free is a price too), and plays included.
+    step(4, 'Price');
+    box.append(field('Price each', `Free, or 0.1 to 1,000 STX, ${draft.tracks.some((id) => elsewhere(id)) ? 'split by song between the wallets that hold them' : 'paid straight to this player'}. You can change it later. A free release still has numbered copies on the shelves.`, priceRow));
     if (playsOpen && !draft.free) {
       const wrap = el('div', 'mst-f');
       const on = el('label', 'mst-check');
@@ -601,6 +629,8 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       } else wrap.append(el('small', 'mst-hint', 'Off: the album only, played with the buyer\'s own plays.'));
       box.append(wrap);
     }
+    // 5. The rest: notes, words on the record, human made.
+    step(5, 'About it');
     const more = el('details', 'mst-more') as HTMLDetailsElement;
     more.dataset.k = 'd-more';
     more.append(el('summary', '', 'Notes (optional)'),
@@ -637,18 +667,21 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     const sc = el('input') as HTMLInputElement; sc.type = 'checkbox'; sc.checked = draft.inShop; sc.dataset.k = 'd-shop';
     sc.onchange = () => { draft.inShop = sc.checked; };
     shop.append(sc, document.createTextNode(' List it in the Xtrata record shop'));
-    box.append(field('Start', '', seg<'on-sale' | 'paused'>('start', [['on-sale', 'On sale'], ['paused', 'Paused']])), shop);
+    // 6. In the shop, on sale now or paused.
+    step(6, 'In the shop');
+    box.append(shop, field('Start', '', seg<'on-sale' | 'paused'>('start', [['on-sale', 'On sale now'], ['paused', 'Paused']])));
     const acts = el('div', 'mst-acts');
-    const go = btn('mst-go', 'Check edition', () => void check(), 'check');
+    const go = btn('mst-go', 'Review release', () => void check(), 'check');
     go.disabled = !!working;
-    acts.append(go, btn('mst-ghost', 'Cancel', () => { making = 'closed'; problem = ''; bump(); }));
+    acts.append(go, btn('mst-ghost', 'Cancel', () => { deps.audition?.stop(); making = 'closed'; problem = ''; bump(); }));
     box.append(acts);
     return box;
   }
 
   function paint() {
     // Draw only when something shown has changed, and put the cursor back where it was (typing is never interrupted).
-    const key = JSON.stringify([version, address, !!songs, songsFailed, releasesFailed, othersKey]);
+    const hearing = deps.audition && making === 'form' ? (songs ?? []).map((x) => deps.audition!.state(x.id)[0]).join('') : '';
+    const key = JSON.stringify([version, address, !!songs, songsFailed, releasesFailed, othersKey, hearing]);
     if (key === painted && mount.childElementCount) return;
     painted = key;
     const active = document.activeElement as HTMLElement | null;
@@ -661,59 +694,54 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     const pageY = window.scrollY;
 
     const parts: HTMLElement[] = [];
-    parts.push(el('p', 'mst-lead', 'You hold the master of these songs. Every play of them, by anyone on Xtrata, pays this player.'));
-    if (songsFailed && !songs) {
-      const p = el('p', 'mst-warn', 'Your masters could not be read just now. ');
-      p.append(btn('mst-again', 'Try again', reload));
-      parts.push(p);
-    } else if (songs) {
-      if (othersFailed.length) parts.push(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now.`));
-      parts.push(el('h3', 'mst-h', `Your masters · ${songs.length.toLocaleString()}`));
-      const all = groups();
-      if (all.length <= 1) { const list = el('ol', 'mst-songs'); for (const s of songs) list.append(songRow(s)); parts.push(list); }
-      else for (const [n, g] of all.entries()) {
-        // One fold per wallet (its state is kept across redraws by its data-k); the player's own starts open.
-        const d = el('details', 'mst-grp') as HTMLDetailsElement;
-        d.dataset.k = `mg-${g.wallet}`;
-        d.open = n === 0;
-        const sum = el('summary', 'mst-grph');
-        sum.append(el('b', '', label(g.wallet)), el('span', '', ` · ${count(g.songs.length, 'song')}`));
-        const list = el('ol', 'mst-songs');
-        for (const s of g.songs) list.append(songRow(s));
-        d.append(sum, list);
-        parts.push(d);
-      }
-    }
-    parts.push(el('h3', 'mst-h', 'Your editions'));
     if (working) parts.push(el('p', 'mst-work', working));
     if (problem) parts.push(el('p', 'mst-warn', problem));
     if (note && !working) parts.push(el('p', 'mst-ok', note));
-    if (making !== 'closed' && songs?.length) parts.push(builder());
-    else if (songs?.length) {
-      const b = btn('mst-go mst-new', 'Make an edition', () => {
-        making = 'form'; note = ''; problem = '';
-        if (images === null || imagesFailed) void readImages(address!)
-          .then((v) => { images = v; imagesFailed = false; }, () => { imagesFailed = true; })
-          .finally(bump);
-        bump();
-      }, 'new');
-      if (!deps.signEdition) b.disabled = true;
-      parts.push(b);
-    }
-    const eds = (releases ?? []).filter((r) => r.edition);
-    const older = (releases ?? []).filter((r) => !r.edition);
-    if (releasesFailed && !releases) parts.push(el('p', 'mst-warn', 'Your editions could not be read just now.'));
-    else if (eds.length) {
-      const list = el('ol', 'mst-eds');
-      for (const r of eds) list.append(editionCard(r));
-      parts.push(list);
-    } else if (releases && making === 'closed') {
-      parts.push(el('p', 'mst-mute', 'None yet. Turn your masters into a single, EP or album: a numbered edition on CD or vinyl, with a price, for the Xtrata record shop.'));
-    }
-    if (older.length) {
-      const list = el('ol', 'mst-rels');
-      for (const r of older) list.append(releaseCard(r));
-      parts.push(el('h3', 'mst-h', 'Earlier releases'), list);
+    // Releasing: the builder alone, nothing above it to scroll past.
+    if (making !== 'closed' && songs?.length) { parts.unshift(el('h3', 'mst-h', 'Release music')); parts.push(builder()); }
+    else {
+      // My releases: what is out, then a new one, then the songs held, folded away for reference.
+      parts.unshift(el('h3', 'mst-h', 'My releases'));
+      if (songs?.length) {
+        const b = btn('mst-go mst-new', '♫ Release music', () => startNew(), 'new');
+        if (!deps.signEdition) b.disabled = true;
+        parts.push(b);
+      }
+      const eds = (releases ?? []).filter((r) => r.edition);
+      const older = (releases ?? []).filter((r) => !r.edition);
+      if (releasesFailed && !releases) parts.push(el('p', 'mst-warn', 'Your releases could not be read just now.'));
+      else if (eds.length) {
+        const list = el('ol', 'mst-eds');
+        for (const r of eds) list.append(editionCard(r));
+        parts.push(list);
+      } else if (releases) {
+        parts.push(el('p', 'mst-mute', 'None yet. Release a single, EP or album: numbered copies on CD or vinyl, free or with a price, in the Xtrata record shop.'));
+      }
+      if (older.length) {
+        const list = el('ol', 'mst-rels');
+        for (const r of older) list.append(releaseCard(r));
+        parts.push(el('h3', 'mst-h', 'Earlier releases'), list);
+      }
+      if (songsFailed && !songs) {
+        const p = el('p', 'mst-warn', 'Your masters could not be read just now. ');
+        p.append(btn('mst-again', 'Try again', reload));
+        parts.push(p);
+      } else if (songs) {
+        if (othersFailed.length) parts.push(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now.`));
+        parts.push(el('h3', 'mst-h', `Your masters · ${songs.length.toLocaleString()}`),
+          el('p', 'mst-lead', 'The songs you hold the master of. Every play of them, by anyone on Xtrata, pays the wallet that holds it.'));
+        // One fold per wallet (its state is kept across redraws by its data-k), all closed to start: reference only.
+        for (const g of groups()) {
+          const d = el('details', 'mst-grp') as HTMLDetailsElement;
+          d.dataset.k = `mg-${g.wallet}`;
+          const sum = el('summary', 'mst-grph');
+          sum.append(el('b', '', label(g.wallet)), el('span', '', ` · ${count(g.songs.length, 'song')}`));
+          const list = el('ol', 'mst-songs');
+          for (const x of g.songs) list.append(songRow(x));
+          d.append(sum, list);
+          parts.push(d);
+        }
+      }
     }
     mount.replaceChildren(...parts);
     for (const k of openFolds) { const m = mount.querySelector(`details[data-k="${k}"]`) as HTMLDetailsElement | null; if (m) m.open = true; }
@@ -727,6 +755,20 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       again?.focus({ preventScroll: true });
       if (sel && (again instanceof HTMLInputElement || again instanceof HTMLTextAreaElement)) { try { again.setSelectionRange(sel[0], sel[1]); } catch { /* a field without a cursor */ } }
     }
+  }
+
+  /** Start a new release: the builder, straight away (its covers are read as it opens). */
+  function startNew() {
+    making = 'form'; note = ''; problem = ''; prepared = null;
+    if (address && (images === null || imagesFailed)) void readImages(address)
+      .then((v) => { images = v; imagesFailed = false; }, () => { imagesFailed = true; })
+      .finally(bump);
+    bump();
+  }
+  /** Open on a new release (`new`), or on My releases (`list`): from You's two buttons. */
+  function open(mode: 'new' | 'list') {
+    if (mode === 'new') { if (making === 'closed') startNew(); }
+    else if (making !== 'review') { deps.audition?.stop(); making = 'closed'; bump(); }
   }
 
   /** Draw for this player. `a` is the player's own address, or undefined when there is no player to show. */
@@ -744,6 +786,6 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (songs?.length) paint();
   }
 
-  return { render };
+  return { render, open, releasing: () => making !== 'closed' };
 }
 
