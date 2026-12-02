@@ -245,10 +245,19 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await page.locator('#findBody li .lt').click();
   assert.deepEqual((await calls()).at(-1), ['playToken', 108]);
 
-  // Browse with albums: one page (search, "In your player" covers two across, artists), and a tap opens the album and goes to Listen.
+  // My collection (a part of Browse, beside Shop and Search): every album in the player, covers two across; a tap opens
+  // the album and goes to Listen. Search stays search: the albums are not on it.
   // (The real shelf code runs here; page.ts, which wires it to the player, is covered by page-browse-albums.test.ts.)
-  assert.equal(await page.locator('#browseTabs').isVisible(), false, 'Browse has no tabs');
+  assert.equal(await page.locator('#browseTabs').isVisible(), false, 'Browse has no tabs of its own');
+  assert.equal(await page.locator('#browseSeg').isVisible(), true, 'the Browse bar: Shop, My collection, Search');
+  assert.deepEqual(await page.locator('#browseSeg button:visible').allInnerTexts(), ['My collection', 'Search'], 'no Shop until the shop has loaded');
+  assert.equal(await page.locator('#browseSeg [data-t=browse]').getAttribute('aria-selected'), 'true');
+  await page.locator('#browseSeg [data-t=collection]').click();
+  assert.equal(await tab(), 'collection');
+  assert.equal(await page.locator('#tabs button[aria-current="page"]').innerText(), 'Browse', 'My collection keeps Browse lit');
+  assert.equal(await page.locator('.coll-empty').isVisible(), true, 'nothing in the collection yet: it says so');
   assert.equal(await page.locator('.sk-h[data-for=albums]').isVisible(), false, 'no album heading until there are albums');
+  assert.equal(await page.locator('#findBox').isVisible(), false, 'search is not on My collection');
   await page.addScriptTag({ content: shelfJs });
   await page.evaluate(([shelf]) => {
     const snap = { step: 'ready', root: 'SP3X2F7FQH7GQS0YRBWH0H5W6RM2PB1B0WPD1XA2V', slot: 0, walletCannotAlbums: false };
@@ -263,30 +272,42 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     draw();
   }, [albums]);
   await page.locator('#shelfBox .ppp-shelf-list li').first().waitFor();
-  assert.equal(await page.locator('#browseTabs').isVisible(), false, 'still no tabs');
-  assert.equal(await page.locator('#findBox').isVisible(), true, 'search stays, above the albums');
   assert.equal(await page.locator('#shelfBox').isVisible(), true);
-  assert.equal(await page.locator('.sk-h[data-for=albums]').innerText(), 'IN YOUR PLAYER');
+  assert.equal(await page.locator('.coll-empty').isVisible(), false);
+  assert.match(await page.locator('.sk-h[data-for=albums]').innerText(), /every album in your player/i);
   assert.equal(await page.locator('#shelfBox .ppp-shelf-tools').isVisible(), false, 'a few albums need no search or sort of their own');
-  { const f = await page.locator('#findBox').boundingBox(), sh = await page.locator('#shelfBox').boundingBox(); assert.ok(f.y < sh.y, 'search, then the albums'); }
   assert.equal(await page.locator('.sk-h[data-for=browse]').innerText(), 'Browse');
+  { const g = await page.locator('#browseSeg').boundingBox(), sh = await page.locator('#shelfBox').boundingBox(); assert.ok(g.y < sh.y, 'the Browse bar, then the albums'); }
   { const lis = page.locator('#shelfBox .ppp-shelf-list li'); assert.equal(await lis.count(), 4);
     const a = await lis.nth(0).boundingBox(), b = await lis.nth(1).boundingBox(), c = await lis.nth(2).boundingBox();
     assert.ok(a.y === b.y && c.y > a.y && c.x === a.x, 'albums sit two across');
     const art = await page.locator('#shelfBox .ppp-shelf-art').first().boundingBox(); assert.ok(Math.abs(art.width - art.height) < 2 && art.width >= 120, 'a cover is a big square (' + art.width + 'x' + art.height + ')');
     assert.ok(await page.locator('#shelfBox .ppp-shelf-list .t').last().evaluate((n) => n.scrollHeight <= 2.6 * parseFloat(getComputedStyle(n).lineHeight || '20') + 4), 'a long title stays within two lines'); }
-  await noSideScroll('Browse, My albums');
-  await shot('browse-albums');
+  await noSideScroll('Browse, My collection');
+  await shot('browse-collection');
+  // Search, with albums in the player: still only search and artists.
+  await page.locator('#browseSeg [data-t=browse]').click();
+  assert.equal(await tab(), 'browse');
+  assert.equal(await page.locator('#shelfBox').isVisible(), false, 'the albums are on My collection, not Search');
+  assert.equal(await page.locator('.sk-h[data-for=albums]').isVisible(), false);
+  assert.equal(await page.locator('#findBox').isVisible(), true);
+  // Browse opens on the part used last.
+  await page.locator('#browseSeg [data-t=collection]').click();
+  await page.locator('#tabs button[data-t="listen"]').click();
+  await page.locator('#tabs button[data-t="browse"]').click();
+  assert.equal(await tab(), 'collection', 'Browse reopens on My collection');
   await page.locator('#shelfBox .ppp-shelf-list li').nth(1).click();
   assert.deepEqual((await calls()).at(-1), ['openAlbum', await page.evaluate(() => window.__snap.slot)]);
-  assert.equal(await tab(), 'listen', 'an album tapped on Browse opens on Listen');
+  assert.equal(await tab(), 'listen', 'an album tapped in My collection opens on Listen');
+  // "View all albums" (and any other ask for the albums) opens My collection.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('xtrata:radio-browse', { detail: { tab: 'albums' } })));
-  assert.equal(await tab(), 'browse');
+  assert.equal(await tab(), 'collection');
   assert.equal(await page.locator('#shelfBox .ppp-shelf-list li.now').count(), 1, 'the open album is marked');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('xtrata:radio-albums', { detail: { has: false } })));
-  assert.equal(await page.locator('#shelfBox').isVisible(), false, 'no albums: plain search');
-  assert.equal(await page.locator('#findBox').isVisible(), true);
+  assert.equal(await page.locator('#shelfBox').isVisible(), false, 'no albums: the empty note');
+  assert.equal(await page.locator('.coll-empty').isVisible(), true);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('xtrata:radio-albums', { detail: { has: true } })));
+  await page.locator('#browseSeg [data-t=browse]').click();
 
   // Stations: picked on Listen, and the listener stays on Listen. Each of the two "Everything" stations sets the order.
   await page.locator('#tabs button[data-t="listen"]').click();
@@ -322,7 +343,8 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await noSideScroll('You');
   // "Who you have paid": the markup page.ts draws (src/radio-ppp/__tests__/page-you-paid.test.ts checks the code), put into the real page.
   const paidRows = Array.from({ length: 7 }, (_, i) => `<li class="ppp-paid__row"><span class="ppp-paid__art"><img src="${cover}" alt=""></span><span class="ppp-paid__t"><b>${i === 2 ? 'A song with a really quite long title that cannot possibly fit on one line' : 'Song ' + i}</b><span>Ada · ${i + 1} min ago</span></span>${i === 3 ? '<span class="ppp-paid__r ppp-mute">Paying…</span>' : `<a class="ppp-paid__r" href="https://explorer.hiro.so/txid/0x${i}?chain=mainnet" target="_blank" rel="noopener" aria-label="Receipt for Song ${i}">Receipt</a>`}</li>`).join('');
-  await page.evaluate((rows) => { const b = document.querySelector('#ppp .ppp-paid'); b.innerHTML = `<h4>Who you have paid</h4><ol>${rows}</ol><p class="ppp-paid__note">Every play pays the artist, and anyone can check it.</p>`; b.hidden = false; }, paidRows);
+  // The player panel shows only with paid plays on (off here): it is stood in, then hidden again at the end.
+  await page.evaluate((rows) => { document.getElementById('ppp').hidden = false; const b = document.querySelector('#ppp .ppp-paid'); b.innerHTML = `<h4>Who you have paid</h4><ol>${rows}</ol><p class="ppp-paid__note">Every play pays the artist, and anyone can check it.</p>`; b.hidden = false; }, paidRows);
   assert.equal(await page.locator('.ppp-paid').isVisible(), true, 'the paid list shows on You');
   assert.equal(await page.locator('.ppp-paid__row').count(), 7);
   for (const r of await page.locator('a.ppp-paid__r').all()) { const b = await r.boundingBox(); assert.ok(b.height >= 44, 'a receipt link is easy to tap (' + b.height + 'px)'); }
@@ -333,7 +355,27 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   await noSideScroll('You with the paid list');
   await shot('you-paid');
   await page.evaluate(() => { document.querySelector('#ppp .ppp-paid').hidden = true; });
+  // Releasing (src/radio-ppp/masters.ts says which): Release music for any player, My releases once there is something to manage.
+  assert.equal(await page.locator('#youRel').isVisible(), false, 'no player: no release cards');
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('xtrata:radio-masters', { detail: { has: false, release: true } })));
+  assert.equal(await page.locator('#youMasters').isVisible(), true, 'Release music, for a player with no songs under it yet');
+  assert.equal(await page.locator('#youReleases').isVisible(), false);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('xtrata:radio-masters', { detail: { has: true, release: true } })));
+  assert.equal(await page.locator('#youReleases').isVisible(), true);
+  for (const id of ['youMasters', 'youReleases']) { const b = await page.locator('#' + id).boundingBox(); assert.ok(b.height >= 44 && b.x + b.width <= viewport.width + 1, id + ' is easy to tap and on screen'); }
   await shot('you');
+  await page.locator('#youMasters').click();
+  assert.equal(await tab(), 'masters');
+  assert.equal(await page.locator('#tabs button[aria-current="page"]').innerText(), 'You', 'releasing keeps You lit');
+  assert.equal(await page.locator('#mastersBack').isVisible(), true);
+  await page.locator('#mastersBack').click();
+  assert.equal(await tab(), 'you');
+  // No player any more: both cards go, and an open release screen goes back to You.
+  await page.locator('#youMasters').click();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('xtrata:radio-masters', { detail: { has: false, release: false } })));
+  assert.equal(await tab(), 'you');
+  assert.equal(await page.locator('#youRel').isVisible(), false);
+  await page.evaluate(() => { document.getElementById('ppp').hidden = true; });
   await page.locator('#tabs button[data-t="listen"]').click();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('xtrata:radio-panel')));
   assert.equal(await tab(), 'you');

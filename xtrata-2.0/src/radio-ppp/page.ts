@@ -309,6 +309,17 @@ function start(root: HTMLElement) {
     others: () => { try { return umbrella.otherWallets(); } catch { return null; } },
     who: (address) => { try { return who(address); } catch { return `${address.slice(0, 6)}…${address.slice(-4)}`; } },
     audition,
+    // Release music with no songs under the player: Your wallets' walk, with a way back to Release music once the wallet is in.
+    addWallet: () => {
+      try {
+        umbrella.addWallet({ label: 'Back to Release music', go: () => { window.dispatchEvent(new CustomEvent('xtrata:radio-release', { detail: { mode: 'new' } })); window.dispatchEvent(new CustomEvent('xtrata:radio-masters-open')); } });
+      } catch { return; }
+      const fold = root.querySelector('.ppp-umbrella') as HTMLDetailsElement | null;
+      if (fold) fold.open = true;
+      window.dispatchEvent(new CustomEvent('xtrata:radio-panel'));
+      render(ppp.snapshot());
+      requestAnimationFrame(() => fold?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    },
     play: (id) => { (window as any).XtrataRadio?.playToken?.(id); window.dispatchEvent(new CustomEvent('xtrata:radio-listen')); }
   }) : null;
   window.addEventListener('xtrata:radio-release', (e) => masters?.open((e as CustomEvent).detail?.mode === 'list' ? 'list' : 'new'));

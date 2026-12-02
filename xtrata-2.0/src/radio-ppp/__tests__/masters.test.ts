@@ -5,18 +5,18 @@ import { createMasters, priceText, releaseKind, toMicro } from '../masters';
 const ME = 'SP3FZPXJQEWZB7YNFH472WJYXZ3F4Q4WSF5S5K0Q8';
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(routes: Record<string, () => any>) {
+function setup(routes: Record<string, () => any>, extra: { addWallet?: () => void } = {}) {
   const mount = document.createElement('div');
-  const seen: boolean[] = [];
-  window.addEventListener('xtrata:radio-masters', (e) => seen.push((e as CustomEvent).detail.has));
+  const seen: boolean[] = [], release: boolean[] = [];
+  window.addEventListener('xtrata:radio-masters', (e) => { seen.push((e as CustomEvent).detail.has); release.push((e as CustomEvent).detail.release); });
   const played: number[] = [];
   let changed = () => {};
   const m = createMasters(mount, {
     json: async (url) => { const key = Object.keys(routes).find((k) => url.startsWith(k)); if (!key) throw new Error('404 ' + url); return routes[key](); },
-    play: (id) => played.push(id), changed: () => changed(), now: () => Date.now()
+    play: (id) => played.push(id), changed: () => changed(), now: () => Date.now(), ...extra
   });
   changed = () => m.render(ME);
-  return { mount, seen, played, m };
+  return { mount, seen, release, played, m };
 }
 const SONGS = { songs: [{ id: 3645, title: 'Pocket Full of Quarters', artist: 'Xtrata Arcade' }, { id: 3646, title: 'Continue Screen', artist: 'Xtrata Arcade' }] };
 const COUNTS = { tracks: [{ id: 3645, paid_plays: 12, onchain_likes: 3 }, { id: 3646, paid_plays: 0, onchain_likes: 0 }] };
@@ -38,12 +38,54 @@ describe('the Masters tab', () => {
     expect(t.mount.textContent).toContain('None yet');
   });
 
-  it('stays hidden for a player with no masters (an image or an award record is not a master)', async () => {
-    const t = setup({ '/radio/release/songs': () => ({ songs: [] }), '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS });
+  it('offers Release music to a player with no masters, and shows how to add the wallet that holds them', async () => {
+    let asked = 0;
+    const t = setup({ '/radio/release/songs': () => ({ songs: [] }), '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS }, { addWallet: () => { asked++; } });
     t.m.render(ME);
     await flush(); await flush();
+    // Release music shows; My releases does not (nothing to manage: an image or an award record is not a master).
     expect(t.seen).toEqual([false]);
+    expect(t.release).toEqual([true]);
     expect(t.mount.children.length).toBe(0);
+    t.m.open('new');
+    expect(t.mount.querySelector('h3')!.textContent).toBe('Release music');
+    expect(t.mount.textContent).toContain('No songs under this player yet');
+    expect(t.mount.querySelector('.mst-pickbox')).toBeNull();
+    (t.mount.querySelector('[data-k="add-wallet"]') as HTMLButtonElement).click();
+    expect(asked).toBe(1);
+  });
+
+  it('turns the guide into the builder once a wallet with songs is under the player', async () => {
+    let others: string[] = [];
+    const OTHER = 'SP2J6ZY48GV1EZ5V2V5RB9MP66SW86PYKKNRV9EJ7';
+    const mount = document.createElement('div');
+    const routes: Record<string, () => any> = {
+      ['/radio/release/songs?wallet=' + OTHER]: () => SONGS, '/radio/release/songs': () => ({ songs: [] }),
+      '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS, '/radio/release/config': () => ({})
+    };
+    let m: ReturnType<typeof createMasters>;
+    m = createMasters(mount, {
+      json: async (url) => { const key = Object.keys(routes).find((k) => url.startsWith(k)); if (!key) throw new Error('404 ' + url); return routes[key](); },
+      play: () => {}, changed: () => m.render(ME), now: () => Date.now(), others: () => others, addWallet: () => {}
+    });
+    m.render(ME);
+    await flush(); await flush();
+    m.open('new');
+    expect(mount.textContent).toContain('No songs under this player yet');
+    others = [OTHER];
+    m.render(ME);
+    await flush(); await flush();
+    expect(mount.textContent).not.toContain('No songs under this player yet');
+    expect(mount.querySelector('.mst-pickbox')).not.toBeNull();
+  });
+
+  it('says the songs could not be read, with a way to try again, rather than "no songs"', async () => {
+    const t = setup({ '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS });
+    t.m.render(ME);
+    await flush(); await flush();
+    t.m.open('new');
+    expect(t.mount.textContent).toContain('could not be read just now');
+    expect(t.mount.textContent).not.toContain('No songs under this player yet');
   });
 
   it('shows the player\'s releases with kind, price, sales and how many players have it', async () => {
@@ -66,10 +108,11 @@ describe('the Masters tab', () => {
     expect(t.mount.querySelector('.mst-song .mst-stats')!.textContent).toBe('Plays unavailable');
   });
 
-  it('hides the tab when there is no player to show', () => {
+  it('hides both cards when there is no player to show', () => {
     const t = setup({});
     t.m.render(undefined);
     expect(t.seen).toEqual([false]);
+    expect(t.release).toEqual([false]);
   });
 });
 

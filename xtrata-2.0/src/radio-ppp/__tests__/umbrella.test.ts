@@ -117,6 +117,24 @@ describe('your wallets (umbrella.ts)', () => {
     s.click('Cancel').click();
     expect(s.text()).toContain('audionals.btc · joined');
   });
+  it('started from Release music, the walk ends with a way back there', async () => {
+    const s = setup();
+    await s.ready();
+    let back = 0;
+    s.u.addWallet({ label: 'Back to Release music', go: () => { back++; } });
+    expect(s.text()).toContain('Add a wallet · step 1 of 4');
+    s.click('I understand, continue').click();
+    s.type('audionals.btc');
+    s.click('Next').click(); await flush();
+    s.click('Sign').click(); await flush();
+    expect(s.text()).toContain('audionals.btc is under your player');
+    s.click('Back to Release music').click();
+    expect(back).toBe(1);
+    expect(s.u.walking()).toBe(false);
+    // Started from the list, it does not offer it.
+    s.click('＋ Add a wallet').click();
+    expect(s.text()).not.toContain('Back to Release music');
+  });
   it('an unknown name, the player itself or a wallet already in are caught at step 2', async () => {
     const s = setup({ view: { ...base, members: [{ wallet: A, joinedAt: NOW }] } });
     await s.ready();

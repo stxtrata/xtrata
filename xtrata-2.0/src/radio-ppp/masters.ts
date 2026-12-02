@@ -53,6 +53,8 @@ export interface MastersDeps {
   who?(address: string): string;
   /** Hear a song in place, before choosing it (audition.ts): nothing is paid or counted. */
   audition?: { state(id: number): 'idle' | 'loading' | 'playing' | 'error'; toggle(id: number): void; stop(): void };
+  /** Start adding a wallet under the player (Your wallets' guided walk): for an artist whose songs are in a wallet not under it yet. */
+  addWallet?(): void;
 }
 /** A preview plays the opening of a song, then stops by itself. */
 export const PREVIEW_MS = 30_000;
@@ -129,7 +131,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
   const elsewhere = (id: number) => { const h = songs?.find((s) => s.id === id)?.holder; return h && h !== address ? h : null; };
   let counts: Map<number, SongCounts> | null = null;
   let loadedAt = -Infinity, loading = false;
-  let announced: boolean | undefined;
+  let announced: string | undefined;
   // Making an edition: closed, filling in the form, or reading what the server worked out before signing.
   let making: 'closed' | 'form' | 'review' = 'closed';
   let draft = blank();
@@ -145,11 +147,15 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
 
   const bump = () => { version++; paint(); };
 
-  /** Tell the page whether to show the Masters tab (only when it changes). */
-  const announce = (has: boolean) => {
-    if (has === announced) return;
-    announced = has;
-    window.dispatchEvent(new CustomEvent('xtrata:radio-masters', { detail: { has } }));
+  /**
+   * Tell the page which of You's two cards to show (only when it changes): `release` (Release music) for any player,
+   * `has` (My releases) once there is something to manage.
+   */
+  const announce = (release: boolean, has: boolean) => {
+    const k = `${release}:${has}`;
+    if (k === announced) return;
+    announced = k;
+    window.dispatchEvent(new CustomEvent('xtrata:radio-masters', { detail: { has, release } }));
   };
 
   async function load(a: string) {
@@ -697,12 +703,12 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (working) parts.push(el('p', 'mst-work', working));
     if (problem) parts.push(el('p', 'mst-warn', problem));
     if (note && !working) parts.push(el('p', 'mst-ok', note));
-    // Releasing: the builder alone, nothing above it to scroll past.
-    if (making !== 'closed' && songs?.length) { parts.unshift(el('h3', 'mst-h', 'Release music')); parts.push(builder()); }
+    // Releasing: the builder alone, nothing above it to scroll past. No songs under the player yet: how to bring them in.
+    if (making !== 'closed') { parts.unshift(el('h3', 'mst-h', 'Release music')); parts.push(songs?.length ? builder() : noSongs()); }
     else {
       // My releases: what is out, then a new one, then the songs held, folded away for reference.
       parts.unshift(el('h3', 'mst-h', 'My releases'));
-      if (songs?.length) {
+      {
         const b = btn('mst-go mst-new', '♫ Release music', () => startNew(), 'new');
         if (!deps.signEdition) b.disabled = true;
         parts.push(b);
@@ -726,6 +732,9 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
         const p = el('p', 'mst-warn', 'Your masters could not be read just now. ');
         p.append(btn('mst-again', 'Try again', reload));
         parts.push(p);
+      } else if (songs && !songs.length) {
+        if (othersFailed.length) parts.push(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now.`));
+        parts.push(el('p', 'mst-mute', 'No songs under this player right now. Release music shows how to add the wallet that holds them.'));
       } else if (songs) {
         if (othersFailed.length) parts.push(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now.`));
         parts.push(el('h3', 'mst-h', `Your masters · ${songs.length.toLocaleString()}`),
@@ -757,6 +766,28 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     }
   }
 
+  /**
+   * Release music with no songs under the player yet. Songs are released from the wallet that holds them, so an artist
+   * whose songs are in a wallet not under this player is shown how to add it (Your wallets' walk), not left with nothing.
+   */
+  function noSongs(): HTMLElement {
+    const box = el('div', 'mst-none');
+    if (songsFailed && !songs) {
+      const p = el('p', 'mst-warn', 'Your songs could not be read just now. ');
+      p.append(btn('mst-again', 'Try again', reload));
+      box.append(p);
+      return box;
+    }
+    if (!songs) { box.append(el('p', 'mst-work', 'Looking for your songs…')); return box; }
+    if (othersFailed.length) box.append(el('p', 'mst-warn', `Songs in ${othersFailed.map(whoIs).join(', ')} could not be read just now.`));
+    box.append(
+      el('p', 'mst-lead', 'No songs under this player yet. A song is released from the wallet that holds it, in Xverse or Leather.'),
+      el('p', 'mst-mute', 'Add that wallet under your player first. It stays yours and nothing moves: its songs then show here, ready to release.')
+    );
+    if (deps.addWallet) box.append(btn('mst-go', '＋ Add the wallet with your songs', () => deps.addWallet!(), 'add-wallet'));
+    return box;
+  }
+
   /** Start a new release: the builder, straight away (its covers are read as it opens). */
   function startNew() {
     making = 'form'; note = ''; problem = ''; prepared = null;
@@ -778,12 +809,13 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       making = 'closed'; draft = blank(); prepared = null; changing = null; note = problem = ''; version++;
       mount.replaceChildren();
     }
-    if (!a) { announce(false); return; }
+    if (!a) { announce(false, false); return; }
     // Read again when the time is up, or when the player's other wallets change (one joined or taken out).
     if (!loading && !working && (deps.now() - loadedAt > REFRESH_MS || otherWallets(a).join(',') !== othersKey)) void load(a);
-    // Only a player holding at least one verified song gets the tab. A failed first read keeps it hidden.
-    announce(!!songs?.length);
-    if (songs?.length) paint();
+    // Release music is offered to every player: one whose songs are elsewhere is shown how to bring them in. My releases
+    // only once there is something to manage (a verified song held, or a release made). A failed first read keeps it hidden.
+    announce(true, !!songs?.length || !!releases?.length);
+    if (songs?.length || releases?.length || making !== 'closed') paint();
   }
 
   return { render, open, releasing: () => making !== 'closed' };

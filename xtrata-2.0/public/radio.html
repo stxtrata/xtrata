@@ -1529,7 +1529,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
     <!-- Whether this player is connected to Xtrata Music right now (src/radio-ppp/page.ts renderYou). -->
     <div class="you-status" id="youStatus" data-on="0"><i aria-hidden="true"></i><div class="you-status__t"><b>Xtrata Music</b><span>Checking your player…</span></div></div>
     <section class="rack-box" id="rackBox" aria-label="Your albums"></section>
-    <!-- Releasing (src/radio-ppp/masters.ts), for a player whose wallets hold songs: page.ts moves these into the player panel, above its folds. -->
+    <!-- Releasing (src/radio-ppp/masters.ts says which card shows): page.ts moves these into the player panel, above its folds. -->
     <div class="you-rel" id="youRel">
       <button type="button" class="you-masters" id="youMasters" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 17V5l10-2v12"/><circle cx="5.5" cy="17" r="2.5"/><circle cx="15.5" cy="15" r="2.5"/></svg><span><b>Release music</b><small>A single, EP, album or compilation, from the songs in your wallets</small></span><i aria-hidden="true">›</i></button>
       <button type="button" class="you-masters" id="youReleases" hidden><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="15" height="15" rx="2"/><circle cx="11" cy="11" r="3.5"/><circle cx="11" cy="11" r=".8" fill="currentColor"/></svg><span><b>My releases</b><small>What is on sale, sold or paused, and the songs you hold</small></span><i aria-hidden="true">›</i></button>
@@ -1626,7 +1626,7 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
   function plain(t){t=String(t||'').toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):''}
   function setTab(t){
     if(!SKIN||!/^(listen|browse|shop|collection|liked|masters|you)$/.test(t))return;
-    // Masters lives inside You (only for a player that holds songs): the You tab stays lit while it is open.
+    // Releasing lives inside You (only with a player): the You tab stays lit while it is open.
     if(t==='masters'&&$('youMasters').hidden)t='you';
     ROOT.setAttribute('data-tab',t);
     // Shop and My collection are parts of Browse; releasing is part of You.
@@ -1664,11 +1664,12 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
     window.addEventListener('xtrata:radio-panel',function(){setTab('you')});
     // Back to Masters once the player has signed an edition there (src/radio-ppp/masters.ts).
     window.addEventListener('xtrata:radio-masters-open',function(){if(!$('youMasters').hidden)setTab('masters')});
-    // Masters: opened from You, only for a player that holds songs (src/radio-ppp/masters.ts says when).
+    // Releasing, opened from You (src/radio-ppp/masters.ts says when): Release music for any player (one with no songs
+    // under it is shown how to add the wallet that holds them), My releases once there are songs or releases.
     window.addEventListener('xtrata:radio-masters',function(e){
-      var has=!!(e.detail&&e.detail.has);
-      $('youMasters').hidden=!has;$('youReleases').hidden=!has;if(has)ROOT.setAttribute('data-masters','1');else ROOT.removeAttribute('data-masters');
-      if(!has&&ROOT.getAttribute('data-tab')==='masters')setTab('you');
+      var d=e.detail||{},has=!!d.has,rel=!!d.release||has;
+      $('youMasters').hidden=!rel;$('youReleases').hidden=!has;if(rel)ROOT.setAttribute('data-masters','1');else ROOT.removeAttribute('data-masters');
+      if(!rel&&ROOT.getAttribute('data-tab')==='masters')setTab('you');
     });
     // Release music opens straight on a new release; My releases on what is out (src/radio-ppp/masters.ts open()).
     $('youMasters').addEventListener('click',function(){window.dispatchEvent(new CustomEvent('xtrata:radio-release',{detail:{mode:'new'}}));setTab('masters')});
@@ -2134,7 +2135,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=f50f7208683f');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=2ef375249100');
     showUnavailable();
   }).catch(showUnavailable);
 </script>
