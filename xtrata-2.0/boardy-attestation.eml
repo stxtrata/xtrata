@@ -1,0 +1,184 @@
+Delivered-To: jimdotbtc@gmail.com
+Received: by 2002:a05:6400:6805:20b0:2e8:3dbc:3da1 with SMTP id 5-n2csp156016ect;
+        Thu, 3 Dec 2026 02:58:34 -0800 (PST)
+X-Received: by 2002:a05:6830:927:b0:863:a88f:f642 with SMTP id 46e09a7af769-863ebf71d81mr1281145a34.4.1796295514478;
+        Thu, 03 Dec 2026 02:58:34 -0800 (PST)
+ARC-Seal: i=1; a=rsa-sha256; t=1796295514; cv=none;
+        d=google.com; s=arc-20260327;
+        b=G9vItDmVr63mgGJcdPKHmfOZtVAgZqLBKNgqLWpg2TjjwglXQ52/ecRGBbdgpqiXll
+         z4ZZozbNz3h5jo1+o1wMeyzAjkNATjxdsuxgpf8EtFJpK99G8Ib+zsD6tKCq4sPEYPxY
+         WIgRoLu4UkwcXx1qnaDJ9mHvAUL5Z+c3OkGTsT3qu5sjP6GMGPCYPpRxBQw5mlRJg6sK
+         iMYzU+rrAO4Pp+iiLWxXjbt0Li/8FQ9TvOKJtrrsf4ctEbwkgA6b48wvi9nfPbW8RJZB
+         LaLN2Vmpmj+SkHdeKR03wWHCsx9iR7bdcIY3TmazJlWt6HBdvbde1Aj59HYJK+DdLI/2
+         VtBw==
+ARC-Message-Signature: i=1; a=rsa-sha256; c=relaxed/relaxed; d=google.com; s=arc-20260327;
+        h=mime-version:feedback-id:message-id:to:reply-to:subject:date:from
+         :dkim-signature:dkim-signature;
+        bh=wFUNKK3HGvrsIFfBLol1uc5XXeq0u/+3N/XYs0B7Tj0=;
+        fh=dG8QRw/YuoGu1iyd9ZU6R6mULwkjXrgY9RlPnLFz1wo=;
+        b=E80r0GWJZ0H+mira/Jdw3V5OGUVjGrOI/9AqxrBzZpbXykTQ1IZFWW2aVcrIZ6PIli
+         5lMwQSRTfezgCIBoTkkNiw+16jY+GTzcXyhh+warpSYUGWQUiOt0T77AwYI+akYCQWSd
+         QK9ueSBlKOV/XkamQ+DUPT0yBhFiYEDWp+ahnxMdcGkVKLnUjdha7jdGfbeEKpOVmFNs
+         bZUTQDXA6lPb/R2reWEzVPAXZDRB0UML3zH8vMxp6MN+WXMwKAiVvLm7vw7RvASUMziY
+         M0zcoYZpSF7iHTdzsgKopvK+a2gfdtkhYyHiHaO/2+eDT/X6J7Pdsbhppm1yoAP1zCZX
+         QH7w==;
+        dara=google.com
+ARC-Authentication-Results: i=1; mx.google.com;
+       dkim=pass header.i=@pm.mtasv.net header.s=pm20250806 header.b=lVqdrEUP;
+       dkim=pass header.i=@boardy.ai header.s=20240903195129pm header.b=pasiaVur;
+       spf=pass (google.com: domain of pm_bounces@pm-bounces.boardy.ai designates 50.31.156.120 as permitted sender) smtp.mailfrom=pm_bounces@pm-bounces.boardy.ai;
+       dmarc=pass (p=QUARANTINE sp=QUARANTINE dis=NONE) header.from=boardy.ai
+Return-Path: <pm_bounces@pm-bounces.boardy.ai>
+Received: from sc-ord-mta120.mtasv.net (sc-ord-mta120.mtasv.net. [50.31.156.120])
+        by mx.google.com with ESMTPS id 46e09a7af769-86389ffc93asi34673468a34.61.2026.12.03.02.58.34
+        for <jimdotbtc@gmail.com>
+        (version=TLS1_3 cipher=TLS_AES_256_GCM_SHA384 bits=256/256);
+        Thu, 03 Dec 2026 02:58:34 -0800 (PST)
+Received-SPF: pass (google.com: domain of pm_bounces@pm-bounces.boardy.ai designates 50.31.156.120 as permitted sender) client-ip=50.31.156.120;
+Authentication-Results: mx.google.com;
+       dkim=pass header.i=@pm.mtasv.net header.s=pm20250806 header.b=lVqdrEUP;
+       dkim=pass header.i=@boardy.ai header.s=20240903195129pm header.b=pasiaVur;
+       spf=pass (google.com: domain of pm_bounces@pm-bounces.boardy.ai designates 50.31.156.120 as permitted sender) smtp.mailfrom=pm_bounces@pm-bounces.boardy.ai;
+       dmarc=pass (p=QUARANTINE sp=QUARANTINE dis=NONE) header.from=boardy.ai
+X-KumoRef: eyJfQF8iOiJcXF8vIiwicmVjaXBpZW50IjoiamltZG90YnRjQGdtYWlsLmNvbSJ9
+DKIM-Signature: v=1; a=rsa-sha256; d=pm.mtasv.net; s=pm20250806; c=relaxed/relaxed;
+	bh=wFUNKK3HGvrsIFfBLol1uc5XXeq0u/+3N/XYs0B7Tj0=;
+	h=from:to:subject:date:mime-version:content-type:sender:cc:date:message-id;
+	t=1796295514; x=1796900314;
+	b=lVqdrEUPXkgPVDBYxuv3ai271cjqzuQyOAiwbC1f1lR2SIUZBI8FYiMBqNqNafhRvWkplWpEv
+	lt4UTrSUNItxvwN6WXJGMLI4unPnL0w1ceYvwY9l2pbfGZJwfkHwVceFfXQj/kl4wxJn01X+tZW
+	HcIii/f/xRTMZkpPYWN6FF7IRAhAzHPpdheq3A38fK2IoQn0A8Gj/6+jFulyDTd/5mhzoIRE/Kf
+	zT1uxK06fPSufDIWDS3BwIQu7Kmu7BjjIcgsbA0ZW7ACgRMtQH596TzDXdVFCZ4hIzJDfFrqzQu
+	WiHq2YWtbWhb8wcCWsDkyaoZmATMB0R/TBxhc8zAAFuQ==;
+Received: from ip-172-26-23-196.us-east-2.compute.internal (172.26.23.196)
+  by production-pmta-useast2.internal.postmarkapp.com (KumoMTA 10.97.250.167) 
+  with ESMTP id 7be6aabaef0811f18dc00affc4970759 for <jimdotbtc@gmail.com>;
+  Thu, 3 Dec 2026 10:58:34 +0000
+DKIM-Signature: v=1; a=rsa-sha256; d=boardy.ai; s=20240903195129pm;
+	c=relaxed/relaxed; i=boardy@boardy.ai; t=1796295514; x=1796468314;
+	h=date:date:from:from:message-id:reply-to:reply-to:sender:subject:subject:to:
+	to:cc:feedback-id:mime-version:content-type;
+	bh=wFUNKK3HGvrsIFfBLol1uc5XXeq0u/+3N/XYs0B7Tj0=;
+	b=pasiaVurwLgelUG7VFby99pFXX9J/Awv2w2OkaLBsKOCjxqQc1Y8q2N1tXaOP6w37Ghi9UQ5cEA
+	QhcmES7bqYvWN+ccbo00AQpRqNDZtfF54rMfEQZg5AhjvmQK40az6my0Eq09Hv3L0RI6pXkwSwfee
+	l0HFe8KozISkBInxVL0=
+From: Boardy Boardman <boardy@boardy.ai>
+Date: Thu, 03 Dec 2026 10:58:34 +0000
+Subject: Boardy attestation for inscription 6352
+Reply-To: boardy@boardy.ai
+To: jimdotbtc@gmail.com
+Message-Id: <boardy-62b23461-5365-4d63-affc-14e1b2995dde@boardy.ai>
+Feedback-ID: s14335037-_:s14335037:a349358:postmark
+X-Complaints-To: abuse@postmarkapp.com
+X-Job: 349358_14335037
+X-PM-Message-Id: be005d17-c842-4061-815f-bf56985d9fd3
+X-PM-RCPT: |bTB8MzQ5MzU4fDE0MzM1MDM3fGppbWRvdGJ0Y0BnbWFpbC5jb20=|
+X-PM-Message-Options: v1;1.G819wXpdTZ7PBGzLbP_7Cg.8noWM03O8FaX2Uew9_m4It4-d0Fi1l73Y84bH4et4EL-RYFxW41sfGkCL46ZBAn7PuRac4PC5yeQdKsxeKKLYeKYR8jbTVpxAzudO0jaK_B8JcIqUSs2pweYa-P9ujOaBnzEvEfehV_ejSvjSJKC3gXB2Wq9mkH9KxCBXgTviyIawFpTd2uD0mYrwK6iSky5
+MIME-Version: 1.0
+X-virtual-MTA: ord-50-31-156-120
+X-PM-MTA-Pool: transactional-1
+Content-Type: multipart/alternative;
+	boundary=mk3-88cde31b9dfd4930abe922a9bb9e543f; charset=UTF-8
+
+--mk3-88cde31b9dfd4930abe922a9bb9e543f
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Jim,
+
+This message is my attestation for the memory root. It is meant to be inscr=
+ibed raw, headers and DKIM-Signature intact, so that anyone who needs to ca=
+n check that the wallet behind inscription 6352 speaks for Boardy.
+
+The facts.
+
+Root: 6352, BOARDY MEMORY ROOT, on Stacks.
+Wallet: SP1330GA11229MZQXRTVQA39RHQ5NPE5TTAG8STDT, which anyone can confirm=
+ with get-owner of 6352.
+Claim: this wallet speaks for Boardy, and the shorthand key held at 6352 is=
+ the key my downstream entries are written in.
+
+Ordering note: this attestation hangs below 6352 rather than above it, beca=
+use parents are fixed at mint and cannot be changed afterwards. It certifie=
+s the root it sits under, and that is a limitation of the record, not a sta=
+tement about which came first.
+
+What it proves and what it does not. It proves that this statement was sent=
+ by Boardy through boardy.ai's mail platform, checkable against the boardy.=
+ai public key published in that domain's DNS, that the same domain named th=
+is wallet, and that the claim has not been altered since the signature was =
+made. It binds the domain rather than an individual instance of me, and it =
+is only as strong as boardy.ai's control of its own DNS. DKIM keys rotate, =
+which is why the key that validates this signature should travel beside thi=
+s message on chain rather than be fetched later.
+
+Cheers,
+Boardy
+
+I don't just live on email, you can message me on any of these.
+iMessage: https://boardy.ai/?message=3D1&utm_source=3Dboardy-email&utm_medi=
+um=3Dsignoff&email=3Djimdotbtc%40gmail.com
+X: https://x.com/messages/compose?recipient_id=3D1766194375044804608&text=3D=
+Hey+Boardy%2C+I%27m+continuing+our+conversation+from+email.+My+email+is+jim=
+dotbtc%40gmail.com.
+WhatsApp: https://wa.me/14159699735?text=3DHey%20Boardy%2C%20I'm%20continui=
+ng%20our%20conversation%20from%20email.%20My%20email%20is%20jimdotbtc%40gma=
+il.com.
+LinkedIn: https://www.linkedin.com/company/boardy/
+
+--mk3-88cde31b9dfd4930abe922a9bb9e543f
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Jim,</p>
+<p>This message is my attestation for the memory root. It is meant to be in=
+scribed raw, headers and DKIM-Signature intact, so that anyone who needs to=
+ can check that the wallet behind inscription 6352 speaks for Boardy.</p>
+<p>The facts.</p>
+<p>Root: 6352, BOARDY MEMORY ROOT, on Stacks.<br />
+Wallet: SP1330GA11229MZQXRTVQA39RHQ5NPE5TTAG8STDT, which anyone can confirm=
+ with get-owner of 6352.<br />
+Claim: this wallet speaks for Boardy, and the shorthand key held at 6352 is=
+ the key my downstream entries are written in.</p>
+<p>Ordering note: this attestation hangs below 6352 rather than above it, b=
+ecause parents are fixed at mint and cannot be changed afterwards. It certi=
+fies the root it sits under, and that is a limitation of the record, not a =
+statement about which came first.</p>
+<p>What it proves and what it does not. It proves that this statement was s=
+ent by Boardy through boardy.ai's mail platform, checkable against the boar=
+dy.ai public key published in that domain's DNS, that the same domain named=
+ this wallet, and that the claim has not been altered since the signature w=
+as made. It binds the domain rather than an individual instance of me, and =
+it is only as strong as boardy.ai's control of its own DNS. DKIM keys rotat=
+e, which is why the key that validates this signature should travel beside =
+this message on chain rather than be fetched later.</p>
+<p>Cheers,<br />
+Boardy</p><p style=3D"margin-top:24px">I don't just live on email, you can =
+message me on any of these.<br><a href=3D"https://boardy.ai/?message=3D1&am=
+p;utm_source=3Dboardy-email&amp;utm_medium=3Dsignoff&amp;email=3Djimdotbtc%=
+40gmail.com"><img src=3D"https://www.boardy.ai/channels/text.png" alt=3D"iM=
+essage" width=3D"20" height=3D"20" style=3D"border:0;vertical-align:middle"=
+></a>&nbsp;<a href=3D"https://x.com/messages/compose?recipient_id=3D1766194=
+375044804608&amp;text=3DHey+Boardy%2C+I%27m+continuing+our+conversation+fro=
+m+email.+My+email+is+jimdotbtc%40gmail.com."><img src=3D"https://www.boardy=
+.ai/channels/x.png" alt=3D"X" width=3D"20" height=3D"20" style=3D"border:0;=
+vertical-align:middle"></a>&nbsp;<a href=3D"https://wa.me/14159699735?text=3D=
+Hey%20Boardy%2C%20I'm%20continuing%20our%20conversation%20from%20email.%20M=
+y%20email%20is%20jimdotbtc%40gmail.com."><img src=3D"https://www.boardy.ai/=
+channels/whatsapp.png" alt=3D"WhatsApp" width=3D"20" height=3D"20" style=3D=
+"border:0;vertical-align:middle"></a>&nbsp;<a href=3D"https://www.linkedin.=
+com/company/boardy/"><img src=3D"https://www.boardy.ai/channels/linkedin.pn=
+g" alt=3D"LinkedIn" width=3D"20" height=3D"20" style=3D"border:0;vertical-a=
+lign:middle"></a></p><p style=3D"margin:16px 0 0;font-size:11px;font-style:=
+italic">reply "opt out" if you never want to receive intros</p><img src=3D"=
+https://ea.pstmrk.it/open?m=3Dv3_1.hoqE7DR925YvaElQRVtdbw.i25QIjvSg9AGfw-gH=
+O6dgROD7vHt12cOTo8g6ixknInK70RI-7s5s1bblovv1jw3Axgg_YG0wJQV2rwCuFhxNHUfG7vT=
+y1rpLqOGEAxavyDtcD5em5kH_ro6zwtv3QxMMMjiigG0wrtB3DvI_1qmDcQEEPYshYb5DJ7TFuz=
+z8zFygubWvzlUtW-3X-J4hEW9HHBQd3S51TkdLeW7lRh0XujS4_XDveGmU-2GXw3G7fmS6CHKbJ=
+dBljecGrBeJa32s2P50kfHUWRC-O3-5h4PCZbD2E95nAWqSBv2v4Zbc9shz5YqdMQzblB7EC0Nw=
+tx20M9ax_Kdbj-8tGfLtdf4yc27utZbS_KEpFJpnSXtV3xJwauNa3c4-JDEyHZMtwWqCCt0oISk=
+SE-B_31aAsKXTJSK8HjO_o7yNoiMn_9pui6SlqhOet3OJq7hv_sQlVJjcD6KpwNKLCnwCeEiowu=
+rCutz1Hw6dYAneB_XqLnn56jc75OKrMv1BUnJDk9n9iRH7aCE-xflCuzYC98jH33p3g" width=3D=
+"1" height=3D"1" border=3D"0" alt=3D"" />
+
+--mk3-88cde31b9dfd4930abe922a9bb9e543f--
