@@ -78,6 +78,7 @@
   .row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 16px;border-radius:14px;background:var(--pan);border:1px solid var(--line);font-size:15.5px;font-weight:600;text-align:left}
   .row span:last-child{color:var(--mut);font-weight:500;font-size:14px;text-align:right}
   .row.set span:last-child{color:var(--teal);font-weight:700}
+  .row span:first-child{flex:none} .row span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   /* The checklist: what is needed from you is amber and carries its own button. */
   .todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
@@ -125,6 +126,62 @@
   .how li{display:flex;gap:12px;font-size:14.5px;color:var(--soft)} .how li b{color:var(--ink)}
   .how .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--teal)}
 
+  /* The studio: the live player beside expandable sections. On a phone the player stays on top and the sections scroll. */
+  #studio{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:var(--bg);overflow:hidden}
+  #studio[open]{display:flex;flex-direction:column}
+  .st-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+  .st-top>div{min-width:0;display:flex;flex-direction:column} .st-top b{font-size:17px;font-weight:800} .st-top .note{min-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st-top .btn{width:auto;min-height:44px;padding:0 22px}
+  .st-body{flex:1;min-height:0;display:flex;flex-direction:column}
+  .st-prev{flex:none;display:flex;flex-direction:column;gap:4px;padding:10px 16px 6px;border-bottom:1px solid var(--line)}
+  .st-frame{height:36dvh;min-height:200px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;width:100%;max-width:420px;margin:0 auto}
+  .st-frame.wide{max-width:none} .st-frame iframe{display:block;width:100%;height:100%;border:0}
+  .st-audio{height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px;background:var(--pan)} .st-audio audio{width:100%}
+  .st-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut)} .st-meta .link{min-height:44px;font-size:13px;display:none;flex:none} .st-meta span{min-width:0;min-height:28px;display:flex;align-items:center}
+  .st-secs{flex:1;min-height:0;overflow-y:auto;padding:10px 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  .sec{flex:none;border:1px solid var(--line);border-radius:14px;background:var(--pan)} .sec[open]{border-color:#3a4a66}
+  .sec>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:8px 16px;cursor:pointer;list-style:none}
+  .sec>summary::-webkit-details-marker{display:none} .sec>summary::after{content:"+";flex:none;font-size:22px;color:var(--teal);font-weight:400} .sec[open]>summary::after{content:"–"}
+  .sec>summary span{min-width:0;display:flex;flex-direction:column} .sec>summary b{font-size:15.5px;font-weight:700}
+  .sec>summary small{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sec-body{padding:0 16px 16px} .sec-body>label:first-child{margin-top:4px} .sec-body .note{margin:8px 0 0} .sec-body .stack{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .inline{display:flex;gap:8px} .inline input{flex:1;min-width:0} .inline .btn{width:auto;flex:none;padding:0 18px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+  /* The music wizard's look and extras panel, dressed for this page. */
+  .music-style-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;margin:4px 0 16px}
+  .music-style-card{min-width:0;text-align:left;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+  .music-style-card[aria-pressed=true]{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal)}
+  .music-style-card strong{display:block;margin-top:10px;font-size:15px} .music-style-card small{display:block;color:var(--mut);font-size:12px;line-height:1.4;margin-top:3px}
+  .music-style-sketch{height:78px;display:block;background:#121a23;border-radius:6px;position:relative;overflow:hidden}
+  .music-style-sketch i{position:absolute;inset:10px 10px 40%;border-radius:3px;background:linear-gradient(130deg,#2a3e50,var(--style-accent,#9fe0f2))}
+  .music-style-sketch b{position:absolute;bottom:24px;left:12px;width:55%;height:3px;background:#f5f2ea}
+  .music-style-sketch em{position:absolute;bottom:8px;left:12px;width:10px;height:10px;background:var(--style-accent,#9fe0f2);border-radius:50%}
+  .sketch-sleeve i{inset:0} .sketch-sleeve b,.sketch-sleeve em{z-index:1} .sketch-sleeve::after{content:"";position:absolute;inset:60% 0 0;background:#121a23ee}
+  .sketch-studio i{inset:10px 10px auto auto;width:24px;height:24px} .sketch-studio b{top:18px;width:45%}
+  .sketch-vinyl i{inset:8px auto auto 50%;width:60px;height:60px;border-radius:50%;transform:translateX(-50%);background:radial-gradient(circle,var(--style-accent,#9fe0f2) 0 20%,#0d0d0d 21% 24%,transparent 25%),repeating-radial-gradient(circle,#0d0d0d 0 2px,#222 2px 4px)}
+  .sketch-vinyl b{bottom:10px} .sketch-vinyl em{display:none}
+  .sketch-poster i{inset:0;border-radius:0} .sketch-poster::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,#121a23)} .sketch-poster b,.sketch-poster em{z-index:1}
+  .music-style-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .music-style-options label{margin:0;font-size:13px;font-weight:600;color:var(--soft)} .music-style-options select{margin-top:6px}
+  .music-style-options input[type=color]{display:block;width:100%;min-height:50px;margin-top:6px;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+  .music-style-checks{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 4px} .music-style-checks label{display:flex;align-items:center;gap:8px;min-height:44px;margin:0;font-size:14.5px}
+  .music-style-checks input,.mx-row input[type=checkbox]{width:22px;height:22px;accent-color:var(--teal);flex:none}
+  .music-toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+  .music-toolbar .btn,.btn.ghost{width:auto;min-height:44px;padding:0 16px;font-size:14px;font-weight:700;background:var(--pan2);color:var(--ink);border:1px solid var(--line)}
+  .music-cover-note,.music-style-note,.mx-tip,.music-extras-head p{font-size:13px;color:var(--mut);margin:10px 0 0} .music-extras-head h3{display:none} .muted{color:var(--mut)}
+  .mx-tip code{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--ink);background:#121a23;padding:1px 5px;border-radius:4px}
+  .mx-group{border:0;padding:0;margin:16px 0 0;min-width:0} .mx-group legend{padding:0;margin-bottom:2px;font-size:11.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--teal)}
+  .mx-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;margin:0;padding:10px 0;border-top:1px solid var(--line);font-weight:400}
+  .mx-row b{display:block;font-size:14.5px;font-weight:600} .mx-row small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+  .mx-row em{font-style:normal;font-size:11.5px;color:var(--mut);text-align:right} .mx-row select,.mx-row input[type=text]{grid-column:1/-1}
+  .mx-check{grid-template-columns:22px minmax(0,1fr) auto}
+  @media (min-width:960px){
+    .st-top{padding:16px 40px} .st-body{flex-direction:row-reverse}
+    .st-prev{flex:1;min-width:0;border-bottom:0;border-left:1px solid var(--line);padding:24px 40px;justify-content:center}
+    .st-frame{height:min(680px,calc(100dvh - 190px));max-width:400px} .st-frame.wide{max-width:900px}
+    .st-meta{max-width:400px;width:100%;margin:6px auto 0} .st-meta .link{display:inline-flex} .st-secs{flex:none;width:520px;padding:20px 24px 32px 40px}
+  }
+
   /* A computer: the steps down the left, the task in the middle, the file and parent on the right. */
   @media (min-width:960px){
     #app{max-width:1200px;padding:20px 40px 28px;gap:24px}
@@ -160,6 +217,7 @@
   </div>
 </div>
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<dialog id="studio" aria-labelledby="stTitle"></dialog>
 <input type="file" id="picker" multiple hidden />
 
 <!-- The same engine as the current wizard, untouched. Keep this version in step with /wizard/index.html. -->
@@ -214,7 +272,7 @@ const uriFor = (f) => `xtrata:${cat(f.name)}/${slug(f.name)}`;
 const RECEIPT_KEY = 'xao-onchain-receipt';            // shared with the current wizard
 const S = { wallet: null, files: [], thumb: null, est: null, estErr: '', estRun: 0,
   parents: [], owners: {}, ownRun: 0, deps: [], name: '', recipient: '', receipt: localStorage.getItem(RECEIPT_KEY) === '1',
-  direct: null,
+  direct: null, refs: {}, thumbed: {},
   songs: [], quality: 'optimised', format: 'artwork', buildRun: 0, buildMsg: '',
   jobId: null, job: null, status: null, pinfo: null, pinfoAt: 0, arrived: {}, sent: {}, payAsked: 0, msg: '', err: '', busy: false, health: {} };
 const TERMINAL = ['COMPLETE', 'COMPLETE_WITH_SKIPS', 'CANCELLED', 'EXPIRED'];
@@ -250,7 +308,12 @@ async function sendParent(jobId, pid) { const w = W(); if (!w || !w.sendInscript
 window.setWallet = setWallet; window.openWallet = openWallet; window.sendParent = sendParent;
 
 // ---- step 1: the file ----
-function takeFiles(list) { const fs = Array.from(list || []).filter((f) => f && f.size > 0); if (!fs.length) return;
+function takeFiles(list, add) { const fs = Array.from(list || []).filter((f) => f && f.size > 0); if (!fs.length) return;
+  if (add && music()) { // more songs for the list that is already there
+    const more = fs.filter(isAudio); if (!more.length) { S.err = 'Choose sound files to add.'; render(); return; }
+    if (more.some((f) => f.size > AUDIO_MAX)) { S.err = 'One of those is over 128 MB, which is too big to prepare in a browser.'; render(); return; }
+    if (S.songs.length + more.length > SONGS_MAX) { S.err = `Up to ${SONGS_MAX} songs at a time.`; render(); return; }
+    const xs = more.map((file) => ({ file, o: {}, r: null, state: 'wait', err: '' })); S.songs.push(...xs); S.files = S.songs.map((x) => x.file); S.err = ''; render(); buildSongs(null, xs); return; }
   // Songs (with at most one picture beside them, used as the cover) take the music route: each becomes a player.
   const audio = fs.filter(isAudio), pics = fs.filter((f) => !isAudio(f) && COVER_TYPES.test(f.type)), rest = fs.length - audio.length - pics.length;
   const asMusic = audio.length > 0 && rest === 0 && pics.length <= 1;
@@ -269,7 +332,7 @@ function takeFiles(list) { const fs = Array.from(list || []).filter((f) => f && 
 const AUDIO_EXT = ['mp3', 'wav', 'flac', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'weba', 'aiff', 'aif', 'wma'];
 const isAudio = (f) => AUDIO_EXT.includes(ext(f.name)) || (f.type || '').toLowerCase().startsWith('audio/');
 const COVER_TYPES = /^image\/(png|jpeg|webp|gif)$/, COVER_MAX = 4 * 1048576, AUDIO_MAX = 128 * 1048576, SONGS_MAX = 40;
-const MUSIC_JS = ['https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js', '/wizard/music-player.js?v=4', '/wizard/audio-processing.js?v=3', '/wizard/music-artwork.js?v=2', '/wizard/music-build.js?v=6'];
+const MUSIC_JS = ['https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js', '/wizard/music-player.js?v=4', '/wizard/audio-processing.js?v=3', '/wizard/music-artwork.js?v=2', '/wizard/music-sources.js?v=2', '/wizard/music-appearance.js?v=3', '/wizard/music-thumbnail.js?v=1', '/wizard/music-build.js?v=6'];
 let musicLoad = null;
 function loadMusic() { if (!musicLoad) musicLoad = MUSIC_JS.reduce((p, src) => p.then(() => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok;
     el.onerror = () => no(new Error('The player builder did not load. Check your connection and choose the song again.')); document.head.appendChild(el); })), Promise.resolve()).catch((e) => { musicLoad = null; throw e; });
@@ -287,7 +350,7 @@ async function buildSong(x, run) { x.state = 'building'; x.err = ''; render();
 async function buildSongs(cover, only) { const run = ++S.buildRun; S.est = null; ++S.estRun; S.buildMsg = 'Getting the player builder…'; render();
   try { await loadMusic(); if (cover) { const b64 = await readB64(cover); S.songs.forEach((x) => { x.o = { ...x.o, coverB64: b64, coverMime: cover.type }; }); } }
   catch (e) { if (run !== S.buildRun) return; S.buildMsg = ''; S.songs.forEach((x) => { x.state = 'error'; x.err = (e && e.message) || String(e); }); render(); return; }
-  for (const x of (only ? [only] : S.songs)) { if (run !== S.buildRun) return; await buildSong(x, run); }
+  for (const x of (only ? [].concat(only) : S.songs)) { if (run !== S.buildRun) return; await buildSong(x, run); }
   if (run === S.buildRun) quote(); }
 // A partner link (?ref=name) is remembered for this tab and sent with music jobs as a plain name, exactly as the music wizard does.
 function referralSlug() { const ok = (v) => typeof v === 'string' && /^[a-z0-9](?:[a-z0-9-]{0,21}[a-z0-9])?$/.test(v.trim().toLowerCase()) ? v.trim().toLowerCase() : null;
@@ -365,7 +428,7 @@ async function signDirect() { const d = S.direct; if (!d || !d.call) return; S.m
 let directTimer = null;
 function startDirectPoll() { if (directTimer) clearInterval(directTimer); directTimer = setInterval(directTick, 4000); directTick(); }
 async function directTick() { const d = S.direct; if (!d || d.state !== 'pending') { if (directTimer) { clearInterval(directTimer); directTimer = null; } return; }
-  const finish = (id) => { d.state = 'done'; d.tokenId = id; BAR.floor = BAR.ceil = BAR.pct = 100; saveDirect(); render(); };
+  const finish = (id) => { if (d.music && S.songs[0] && S.songs[0].r && S.songs[0].r.html) sendThumbs(CORE_NAME, [[id, S.songs[0].r.html]]); d.state = 'done'; d.tokenId = id; BAR.floor = BAR.ceil = BAR.pct = 100; saveDirect(); render(); };
   try { if (d.txid) { const r = await fetch(`${HIRO}/extended/v1/tx/0x${d.txid}`);
       if (r.ok) { const t = await r.json(), st = String(t.tx_status || '');
         if (st === 'success') { const m = /u(\d+)/.exec((t.tx_result && t.tx_result.repr) || ''); const id = (m && m[1]) || await idByHash(d.hashHex); if (id) return finish(id); }
@@ -385,6 +448,7 @@ async function begin() { // Check -> Your turn: make the job. Nothing is paid he
   if (S.busy || (music() && !songsReady())) return; S.err = '';
   if (!S.wallet) { const a = await connect(); if (!a) return; if (S.parents.length) await checkOwners(); }
   const bad = parentBlock(); if (bad) { S.err = `Parent #${bad} is not in the wallet you connected.`; render(); return; }
+  const ref = refBlock(); if (ref) { S.err = `Confirm you may link inscription #${ref}: open Customise and tick the box under it.`; render(); return; }
   if (isDirect()) return beginDirect();
   if (S.recipient && !ADDR.test(S.recipient)) { S.err = 'The wallet address to send it to does not look right.'; render(); return; }
   S.busy = true; render();
@@ -407,6 +471,8 @@ async function tick() { if (!S.jobId) return;
     if ((S.job.parents || []).length && !TERMINAL.includes(S.job.status) && Date.now() - S.pinfoAt > 10000) { S.pinfoAt = Date.now();
       A().parentInfo(S.jobId).then((p) => { S.pinfo = p; (p.parents || []).forEach((x) => { if (x.owner && x.owner === S.job.depositAddress) S.arrived[String(x.id)] = true; }); render(); }).catch(() => {}); }
     if (TERMINAL.includes(S.job.status)) stopPoll();
+    if (S.job.origin === 'music' && /^COMPLETE/.test(S.job.status) && S.songs.length) { const by = {}; S.songs.forEach((x) => { if (x.r && x.r.html) by[x.r.playerFile.name] = x.r.html; });
+      sendThumbs(S.job.core, (S.job.items && S.job.items.length ? S.job.items : [S.job]).map((t) => [t.tokenId, by[t.file]])); }
     barSync(); render();
   } catch (e) { /* a read that failed mid-write: keep polling */ } }
 
@@ -464,7 +530,7 @@ function view() { const sc = screen(), j = S.job, st = S.status || {};
 
   if (sc === 'file' || sc === 'loading') { v.at = 0; v.title = 'What do you want to inscribe?'; v.sub = 'Pictures, text, documents, songs. One file or several.';
     v.main = sc === 'loading' ? '<div class="card"><span class="spin"></span> Opening your job…</div>' : `<button class="drop" id="drop" data-act="pick"><span style="color:var(--teal)">${ICON.up}</span><b>Choose a file</b><span>or drop it here</span></button>`;
-    v.foot = msg + links(false); return v; }
+    v.foot = msg + `<div class="links"><button class="link" data-act="how">How this works</button><button class="link" data-act="linkSong">Use a song already inscribed</button><button class="link" data-act="jobs">Past jobs</button></div>`; return v; }
 
   if (sc === 'check') { v.at = 1; v.title = 'Check it over'; v.sub = 'This exact file goes on-chain. It cannot be changed afterwards.';
     const many = S.files.length > 1, e = S.est, mu = music(), dir = isDirect(), building = mu && !songsReady() && !S.songs.some((x) => x.state === 'error');
@@ -472,17 +538,17 @@ function view() { const sc = screen(), j = S.job, st = S.status || {};
     const price = building ? `<div class="card"><span class="spin"></span> ${esc(S.buildMsg || 'Making your player…')}</div>` : mu && !songsReady() ? '' : e ? `<button class="card" data-act="price" aria-label="Price, ${stx(dir ? directFee() : e.requiredUstx)}. See what is in it."><span class="price"><span style="font-size:15px;color:var(--soft)">Price</span><b>${stx(dir ? directFee() : e.requiredUstx)}</b></span><span class="note" style="display:block;text-align:right;margin-top:4px">${dir ? 'Plus the network fee your wallet shows' : "What isn't used comes back to you"}</span></button>`
       : `<div class="card">${S.estErr ? `<span class="err">${esc(S.estErr)}</span>` : '<span class="spin"></span> Working out the price…'}</div>`;
     const pState = S.parents.length ? (parentBlock() ? 'Not in your wallet' : '#' + S.parents.join(', #')) : 'Optional';
-    const oSet = [mu && S.quality !== 'optimised' && 'sound quality', mu && S.format === 'audio' && 'sound only', S.name && 'name', S.recipient && 'another wallet', S.receipt && 'receipt', S.deps.length && 'links'].filter(Boolean);
+    const oSet = [S.name && 'name', S.recipient && 'another wallet', S.receipt && 'receipt', S.deps.length && 'links'].filter(Boolean);
     const songRow = (x, i) => `<li><button class="song" data-act="song" data-i="${i}" ${x.state === 'ready' ? '' : 'disabled'}><span>${esc(songName(x))}${x.r && x.r.artist ? ` <i>${esc(x.r.artist)}</i>` : ''}</span><span>${x.state === 'ready' ? size(x.r.playerFile.size) + ' ›' : x.state === 'error' ? '<b class="err">Problem</b>' : x.state === 'building' ? '<span class="spin"></span>' : 'Waiting'}</span></button></li>`;
     const x0 = S.songs[0], bad = mu ? S.songs.find((x) => x.state === 'error') : null;
-    const songCard = () => `<div class="card file">${thumbHtml()}<div><b>${esc(songName(x0))}</b><span class="k">${x0.r ? `${x0.r.artist ? esc(x0.r.artist) + ' · ' : ''}${x0.r.format === 'audio' ? 'Sound file' : 'Player'} · ${size(x0.r.playerFile.size)}` : size(x0.file.size)}</span><div class="pair"><button class="link" data-act="pick">Change file</button>${x0.r ? '<button class="link" data-act="preview" data-i="0">Play it</button>' : ''}</div></div></div>`;
-    const top = mu ? (many ? `<div class="card"><ul class="files">${S.songs.map(songRow).join('')}</ul><button class="link" data-act="pick">Change songs</button></div>` : songCard())
+    const songCard = () => `<div class="card file">${thumbHtml()}<div><b>${esc(songName(x0))}</b><span class="k">${x0.r ? `${x0.r.artist ? esc(x0.r.artist) + ' · ' : ''}${x0.r.format === 'audio' ? 'Sound file' : 'Player'} · ${size(x0.r.playerFile.size)}` : size(x0.file.size)}</span><div class="pair"><button class="link" data-act="pick">Change file</button>${x0.r ? '<button class="link" data-act="preview" data-i="0">Play it</button><button class="link" data-act="addSongs">Add songs</button>' : ''}</div></div></div>`;
+    const top = mu ? (many ? `<div class="card"><ul class="files">${S.songs.map(songRow).join('')}</ul><div class="pair"><button class="link" data-act="addSongs">Add songs</button><button class="link" data-act="pick">Start a new list</button></div></div>` : songCard())
         + (bad ? `<div class="err" role="alert">${many ? esc(songName(bad)) + ': ' : ''}${esc(bad.err)}</div>` : '')
-        + (!many && x0.r ? `<button class="row${x0.r.hasCover ? ' set' : ''}" data-act="song" data-i="0"><span>Song details</span><span>${x0.r.format === 'audio' ? 'Title, artist' : x0.r.hasCover ? 'Cover, credits, lyrics' : 'Add a cover'}</span></button>` : '')
+        + (!many && x0.r ? `<button class="row set" data-act="song" data-i="0"><span>Customise</span><span>${esc(x0.r.format === 'audio' ? 'Sound file only' : lookOf(x0).look || 'Look, artwork, credits')}</span></button>` : '')
       : (many ? `<div class="card"><ul class="files">${S.files.map((f) => `<li><span>${esc(f.name)}</span><span>${size(f.size)}</span></li>`).join('')}</ul><button class="link" data-act="pick">Change files</button></div>` : fileCard(false));
     v.main = top + price
       + `<button class="row${S.parents.length ? ' set' : ''}" data-act="parent"><span>Link a parent</span><span${parentBlock() ? ' style="color:var(--bad)"' : ''}>${esc(pState)}</span></button>`
-      + `<button class="row${oSet.length ? ' set' : ''}" data-act="options"><span>More options</span><span>${oSet.length ? esc(oSet.join(', ')) : mu ? 'Sound quality, receipt…' : (many ? 'Receipt, wallet…' : 'Name, receipt…')}</span></button>`;
+      + `<button class="row${oSet.length ? ' set' : ''}" data-act="options"><span>More options</span><span>${oSet.length ? esc(oSet.join(', ')) : (many || mu ? 'Receipt, wallet…' : 'Name, receipt…')}</span></button>`;
     v.side = '';
     v.foot = msg + `<button class="btn" data-act="begin" ${(!e || S.busy || (mu && !songsReady())) ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span> One moment…' : building ? 'Making your player…' : !S.wallet ? 'Connect wallet to continue' : dir ? 'Inscribe it' : 'Continue'}</button>`;
     v.hint[0] = esc(fileName()); return v; }
@@ -619,9 +685,6 @@ function sheetParent() { const keep = sheet.querySelector('#pIn') ? sheet.queryS
     if (list.join() === S.parents.join()) return; S.parents = list; S.owners = {}; quote(); if (list.length) checkOwners(); else { render(); sheetParent(); } }, 500); }; }
 function sheetOptions() { const many = S.files.length > 1, mu = music(), opt = (v, t, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`;
   openSheet('options', `<h2 id="sheetTitle">More options</h2><p>All optional. Leave them alone and it simply comes to your wallet.</p>
-    ${mu ? `<label for="oQual">Sound quality</label><select id="oQual">${opt('compact', 'Smallest file', S.quality)}${opt('optimised', 'Balanced (usual choice)', S.quality)}${opt('high', 'High quality', S.quality)}${opt('premium', 'Extra quality', S.quality)}${opt('original', 'Keep my original file, untouched', S.quality)}</select>
-    <label for="oForm">What goes on-chain</label><select id="oForm">${opt('artwork', 'A player: sound, cover, credits and lyrics', S.format)}${opt('details', 'A player without a cover', S.format)}${opt('audio', 'The sound file only', S.format)}</select>
-    <p class="note" style="margin:8px 0 0">A smaller file costs less. Keep your original safe: the smaller versions lose a little quality.</p>` : ''}
     ${many || mu ? '' : `<label for="oName">Name on-chain</label><input type="text" id="oName" autocomplete="off" value="${esc(S.name || uriFor(S.files[0]))}" />`}
     <label for="oTo">Send it to a different wallet</label><input type="text" id="oTo" autocomplete="off" placeholder="SP… (leave empty for your own)" value="${esc(S.recipient)}" />
     <label for="oDeps">Built from other inscriptions</label><input type="text" id="oDeps" inputmode="numeric" autocomplete="off" placeholder="Their numbers, if any" value="${esc(S.deps.join(', '))}" />
@@ -633,32 +696,125 @@ function saveOptions() { const g = (id) => sheet.querySelector(id), to = g('#oTo
   if (!deps.every((d) => /^\d+$/.test(d))) { g('#oErr').textContent = 'Inscription numbers only, like 134.'; return; }
   if (g('#oName')) { const n = g('#oName').value.trim(); S.name = n === uriFor(S.files[0]) ? '' : n; }
   S.recipient = to; S.deps = deps; const rec = g('#oRec').checked, recChanged = rec !== S.receipt; if (recChanged) { S.receipt = rec; localStorage.setItem(RECEIPT_KEY, rec ? '1' : '0'); }
-  const q = g('#oQual'), f = g('#oForm'), remake = q && (q.value !== S.quality || f.value !== S.format); if (remake) { S.quality = q.value; S.format = f.value; }
-  closeSheet(); if (remake) buildSongs(null); else if (recChanged) quote(); render(); }
+  closeSheet(); if (recChanged) quote(); render(); }
 function backToCheck() { S.direct = null; saveDirect(); S.msg = ''; render(); }
 
-// The song's own sheet: its cover and credits. "Done" remakes the player from the sound already prepared, which is quick.
-let edit = null;
-function sheetSong(i) { const x = S.songs[i]; if (!x || !x.r) return; const r = x.r; edit = { i, cover: undefined };
-  const noCover = S.format !== 'artwork';
-  openSheet('song', `<h2 id="sheetTitle">Song details</h2>
-    ${noCover ? '' : `<div class="coverpick"><span class="thumb sm" id="sCover">${coverUrl(r) ? `<img src="${coverUrl(r)}" alt="Cover" />` : ICON.doc}</span><div><button class="btn small second" data-act="coverPick">${r.hasCover ? 'Change cover' : 'Add a cover'}</button><span class="note" id="sCoverNote">${r.hasCover ? (r.coverSource === 'file' ? 'Found in your file' : '') : 'PNG, JPEG, WebP or GIF, up to 4 MB'}</span></div></div>`}
-    <label for="sTitle">Title</label><input type="text" id="sTitle" autocomplete="off" value="${esc(r.title || '')}" />
-    <label for="sArtist">Artist</label><input type="text" id="sArtist" autocomplete="off" value="${esc(r.artist || '')}" />
-    <label for="sAlbum">Album</label><input type="text" id="sAlbum" autocomplete="off" value="${esc(r.album || '')}" />
-    ${S.format === 'audio' ? '' : `<label for="sLyrics">Lyrics</label><textarea id="sLyrics" rows="4" placeholder="Optional">${esc(r.lyrics || '')}</textarea>`}
-    <div class="err" id="sErr"></div>
-    <div class="stack"><button class="btn" data-act="saveSong">Done</button><button class="btn second" data-act="preview" data-i="${i}">Play it</button></div>
-    <p class="note" style="margin:12px 0 0">More credits, player styles and linking to existing inscriptions are in the <a href="/music/" target="_blank" rel="noopener">full music wizard</a>.</p>
-    <input type="file" id="sCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />`);
-  const pick = sheet.querySelector('#sCoverFile'); if (pick) pick.onchange = async () => { const f = pick.files[0]; pick.value = ''; if (!f || !edit) return; const say = (t) => { sheet.querySelector('#sErr').textContent = t; };
-    if (!COVER_TYPES.test(f.type)) return say('The cover must be a PNG, JPEG, WebP or GIF picture.'); if (f.size > COVER_MAX) return say('That picture is over 4 MB. Choose a smaller one.');
-    try { const b64 = await readB64(f); edit.cover = { b64, mime: f.type }; say(''); sheet.querySelector('#sCover').innerHTML = `<img src="data:${f.type};base64,${b64}" alt="New cover" />`; sheet.querySelector('#sCoverNote').textContent = 'New cover. Press Done to use it.'; } catch (e) { say(e.message); } }; }
-function saveSong() { const x = edit && S.songs[edit.i]; if (!x) return closeSheet(); const g = (id) => sheet.querySelector(id), val = (id) => g(id) ? g(id).value.trim() : undefined, r = x.r;
-  const next = { title: val('#sTitle'), artist: val('#sArtist'), album: val('#sAlbum'), lyrics: val('#sLyrics') }, o = { ...x.o }; let changed = false;
-  for (const k of Object.keys(next)) if (next[k] !== undefined && next[k] !== String(r[k] || '').trim()) { o[k] = next[k]; changed = true; }
-  if (edit.cover) { o.coverB64 = edit.cover.b64; o.coverMime = edit.cover.mime; changed = true; }
-  edit = null; closeSheet(); if (changed) { x.o = o; buildSongs(null, x); } }
+// =====================================================================================================================
+// The studio: everything the music wizard offers for a song, as expandable sections beside the live player. It opens
+// from the Check screen, so the main path stays one screen; nothing here is needed to inscribe. The sections drive the
+// music wizard's own modules (its look and extras panel, its artwork resizer, its inscription checker), so both pages
+// offer the same choices and make the same players.
+// =====================================================================================================================
+const studio = document.getElementById('studio'); let st = null, stTimer = null, stUrl = null;
+const CREDITS = { version: 'Version', trackNumber: 'Track number', featuredArtists: 'Featured artists', songwriters: 'Songwriters', performers: 'Performers', producer: 'Producer', engineer: 'Engineer', genre: 'Genre',
+  releaseDate: 'Release date', language: 'Language', musicalKey: 'Musical key', bpm: 'BPM', isrc: 'Existing ISRC', rightsHolder: 'Rights holder', license: 'Licence', note: 'Note', description: 'Description' };
+const REF_BASE = /(^|\.)xtrata\.xyz$/i.test(location.hostname) ? '' : 'https://xtrata.xyz';
+const fieldOf = (x, k) => String((x.o[k] !== undefined ? x.o[k] : x.r && x.r[k]) || '');
+const lookOf = (x) => { try { return window.XtrataMusicAppearance.describe(x.o.appearance || (x.r && x.r.appearance) || {}); } catch { return { look: '', extras: [] }; } };
+function openStudio(i) { const x = S.songs[i]; if (!x || !x.r || !window.XtrataMusicAppearance) return; st = { i, x, wide: false };
+  const opt = (v, t, cur) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${t}</option>`, many = S.songs.length > 1;
+  const inp = (k, label, max) => `<label for="st-${k}">${label}</label><input type="text" id="st-${k}" data-f="${k}" maxlength="${max || 300}" autocomplete="off" value="${esc(fieldOf(x, k))}" />`;
+  const sec = (key, title, body, open) => `<details class="sec" name="studio" data-sec="${key}" ${open ? 'open' : ''}><summary><span><b>${title}</b><small data-sum="${key}"></small></span></summary><div class="sec-body">${body}</div></details>`;
+  studio.innerHTML = `<header class="st-top"><div><b id="stTitle">Customise your player</b><span class="note" id="stState"></span></div><button class="btn small" data-act="studioDone">Done</button></header>
+    <div class="st-body"><div class="st-prev"><div class="st-frame" id="stFrame"></div><div class="st-meta"><span id="stMeta"></span><button class="link" data-act="studioWide" id="stWide">Wide view</button></div></div>
+    <div class="st-secs">
+      ${sec('details', 'Song details', `${inp('title', 'Title', 200)}${inp('artist', 'Artist', 200)}${inp('album', 'Album', 120)}
+        <label for="st-lyrics">Lyrics</label><textarea id="st-lyrics" data-f="lyrics" rows="5" placeholder="Optional">${esc(fieldOf(x, 'lyrics'))}</textarea>
+        <p class="note">For lyrics that light up in time, start each line with its time, like [01:02.50].</p>
+        ${many ? '<button class="btn small second" data-act="studioAll" data-what="names">Use this artist and album on every song</button>' : ''}`, true)}
+      ${sec('art', 'Artwork', `<div class="coverpick"><span class="thumb sm" id="stCover"></span><div><button class="btn small second" data-act="studioCover">Choose a picture</button><span class="note" id="stCoverNote"></span></div></div>
+        <label for="stArtSize">Picture size in the player</label><select id="stArtSize"><option value="">As it is</option><option value="detailed">Detailed: up to 1024 px, about 200 KB</option><option value="standard">Standard: up to 512 px, about 100 KB</option><option value="small">Small: up to 256 px, about 30 KB</option><option value="tiny">Tiny: up to 128 px, about 12 KB</option></select>
+        <p class="note">A smaller picture makes a smaller, cheaper player. Your own file is never changed.</p>
+        <label for="stCoverId">Or use a picture that is already inscribed</label><div class="inline"><input type="text" id="stCoverId" inputmode="numeric" autocomplete="off" placeholder="Its number" /><button class="btn small second" data-act="studioLink" data-kind="image">Use it</button></div><div id="stCoverRef"></div>
+        <div class="stack"><button class="btn small second" data-act="studioNoCover">Remove the artwork</button>${many ? '<button class="btn small second" data-act="studioAll" data-what="cover">Use this artwork on every song</button>' : ''}</div>
+        <input type="file" id="stCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />`)}
+      ${sec('look', 'Player look', `<div id="stLook"></div>${many ? '<div class="stack"><button class="btn small second" data-act="studioAll" data-what="look">Use this look and these extras on every song</button></div>' : ''}`)}
+      ${sec('extras', 'Player extras', '<div id="stExtras"></div>')}
+      ${sec('credits', 'Credits', `<div class="grid2">${Object.entries(CREDITS).map(([k, l]) => `<div>${inp(k, l, k === 'bpm' ? 6 : k === 'description' ? 300 : k === 'license' ? 160 : k === 'note' ? 120 : 300)}</div>`).join('')}</div>`)}
+      ${sec('sound', 'Sound and size', `<label for="stQual">Sound quality</label><select id="stQual">${opt('compact', 'Smallest file', S.quality)}${opt('optimised', 'Balanced (usual choice)', S.quality)}${opt('high', 'High quality', S.quality)}${opt('premium', 'Extra quality', S.quality)}${opt('original', 'Keep my original file, untouched', S.quality)}</select>
+        <label for="stForm">What goes on-chain</label><select id="stForm">${opt('artwork', 'A player: sound, cover, credits and lyrics', S.format)}${opt('details', 'A player without a cover', S.format)}${opt('audio', 'The sound file only', S.format)}</select>
+        <p class="note">${many ? 'These two apply to every song. ' : ''}A smaller file costs less. Keep your original safe: the smaller versions lose a little quality.</p>
+        <label for="stAudioId">Or link sound that is already inscribed</label><div class="inline"><input type="text" id="stAudioId" inputmode="numeric" autocomplete="off" placeholder="Its number" /><button class="btn small second" data-act="studioLink" data-kind="audio">Use it</button></div>
+        <p class="note">The player then points at that inscription instead of holding a second copy, so it is much smaller.</p><div id="stAudioRef"></div>`)}
+      ${many ? sec('list', 'Place in the list', `<p class="note" style="margin-top:0">Songs are inscribed in list order, so their numbers follow it.</p><div class="stack"><div class="two"><button class="btn small second" data-act="studioMove" data-d="-1">Move up</button><button class="btn small second" data-act="studioMove" data-d="1">Move down</button></div><button class="btn small warn" data-act="studioRemove">Take this song off the list</button></div>`) : ''}
+    </div></div>`;
+  // The music wizard's own look and extras panel, mounted once and split across two sections.
+  const host = document.createElement('div'); st.look = window.XtrataMusicAppearance.mount(host, x.o.appearance || x.r.appearance || {}, (state) => { x.o = { ...x.o, appearance: state }; studioApply(); });
+  studio.querySelector('#stLook').append(st.look.parts.look); studio.querySelector('#stExtras').append(st.look.parts.extras);
+  studio.querySelectorAll('[data-f]').forEach((el) => { el.onchange = () => { const k = el.dataset.f, v = el.value.trim(); if (v === fieldOf(x, k).trim()) return; x.o = { ...x.o, [k]: v }; studioApply(); }; });
+  studio.querySelector('#stQual').onchange = (e) => { S.quality = e.target.value; studioApply(true); };
+  studio.querySelector('#stForm').onchange = (e) => { S.format = e.target.value; studioApply(true); };
+  studio.querySelector('#stArtSize').onchange = (e) => studioResize(e.target.value);
+  studio.querySelector('#stCoverFile').onchange = async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (!COVER_TYPES.test(f.type)) return studioSay('The cover must be a PNG, JPEG, WebP or GIF picture.', true); if (f.size > COVER_MAX) return studioSay('That picture is over 4 MB. Choose a smaller one, or pick a size below after adding a smaller copy.', true);
+    try { st.art = f; const o = { ...x.o, coverB64: await readB64(f), coverMime: f.type }; delete o.coverInscription; x.o = o; const flip = S.format !== 'artwork'; if (flip) S.format = 'artwork'; studio.querySelector('#stArtSize').value = ''; studioApply(flip); } catch (err) { studioSay(err.message, true); } };
+  studioPaint(); if (!studio.open) studio.showModal(); }
+function studioSay(text, bad) { const el = studio.querySelector('#stState'); if (el) { el.textContent = text || ''; el.style.color = bad ? 'var(--bad)' : ''; } }
+// Remake this song's player (the prepared sound is reused, so it is quick), then show it. `all` remakes every song.
+function studioApply(all) { if (!st) return; clearTimeout(stTimer); studioSay('Updating…');
+  stTimer = setTimeout(async () => { const x = st && st.x; if (!x) return; await buildSongs(null, all ? undefined : x); if (st && st.x === x) studioPaint(); }, 250); }
+function studioPaint() { if (!st) return; const x = st.x, r = x.r, q = (id) => studio.querySelector(id);
+  studioSay(x.state === 'error' ? x.err : x.state === 'ready' ? '' : 'Updating…', x.state === 'error');
+  if (r) { if (stUrl) { try { URL.revokeObjectURL(stUrl); } catch {} } stUrl = URL.createObjectURL(r.playerFile);
+    q('#stFrame').innerHTML = r.html ? `<iframe sandbox="allow-scripts" title="Your player, as it will be inscribed" src="${stUrl}"></iframe>` : `<div class="st-audio"><p class="note">Sound file only: there is no player to design.</p><audio controls src="${stUrl}"></audio></div>`;
+    q('#stFrame').classList.toggle('wide', !!st.wide); q('#stWide').textContent = st.wide ? 'Phone view' : 'Wide view';
+    q('#stMeta').textContent = `${r.format === 'audio' ? 'Sound file' : 'Player'} · ${size(r.playerFile.size)}${r.audioLabel ? ' · ' + r.audioLabel : ''}${r.playerFile.size <= CHUNK * SINGLE_MAX ? ' · one wallet approval' : ''}`;
+    const cu = r.coverUrl || coverUrl(r); q('#stCover').innerHTML = cu ? `<img src="${cu}" alt="Cover" />` : ICON.doc;
+    q('#stCoverNote').textContent = { file: 'Found in your file', upload: 'Your picture', linked: 'Linked to inscription #' + (r.coverRef && r.coverRef.id), none: S.format === 'artwork' ? 'No artwork yet' : 'This release has no cover' }[r.coverSource] || '';
+    const info = r.artworkInfo, warn = info && info.warnings && info.warnings.length ? ' ' + info.warnings.join(' ') : '';
+    const look = lookOf(x), credits = Object.keys(CREDITS).filter((k) => fieldOf(x, k).trim()).length;
+    const sums = { details: [r.title, r.artist].filter(Boolean).join(' · ') + (r.hasLyrics ? ' · lyrics' : ''), art: (q('#stCoverNote').textContent || '') + (r.coverB64 ? ' · ' + size(Math.round(r.coverB64.length * 0.75)) : '') + warn,
+      look: look.look, extras: look.extras.length ? look.extras.join(', ') : 'None on', credits: credits ? `${credits} filled in` : 'None yet', sound: (r.audioRef ? 'Linked to #' + r.audioRef.id : r.audioLabel || ''), list: `Song ${S.songs.indexOf(x) + 1} of ${S.songs.length}` };
+    for (const [k, v] of Object.entries(sums)) { const el = studio.querySelector(`[data-sum="${k}"]`); if (el) el.textContent = v; }
+    q('#stCoverRef').innerHTML = r.coverRef ? refLine(r.coverRef.id) : ''; q('#stAudioRef').innerHTML = r.audioRef ? refLine(r.audioRef.id) : '';
+    const player = r.format !== 'audio'; for (const k of ['look', 'extras']) { const d = studio.querySelector(`[data-sec="${k}"]`); if (d) d.hidden = !player; }
+    const art = studio.querySelector('[data-sec="art"]'); if (art) art.hidden = !player; q('#stQual').value = S.quality; q('#stForm').value = S.format; } }
+async function studioResize(preset) { const x = st && st.x; if (!x || !preset) return; const A2 = window.XtrataMusicArtwork;
+  try { const src = st.art || (x.r && x.r.coverB64 ? A2.fromBase64(x.r.coverB64, x.r.coverMime) : null); if (!src) return studioSay('Add a picture first.', true); if (!st.art) st.art = src;
+    studioSay('Resizing the picture…'); const out = await A2.optimise(src, preset); const o = { ...x.o, coverB64: await readB64(out.file), coverMime: out.file.type }; delete o.coverInscription; x.o = o; studioApply(); }
+  catch (e) { studioSay('That picture could not be resized: ' + ((e && e.message) || e), true); } }
+// Use an inscription that already exists instead of embedding a copy. The music wizard's checker reads it, identifies it
+// by its first bytes and checks its hash; a read that failed is never reported as "does not exist".
+async function refOwner(id) { let r; try { r = await A().ownerOfChecked(id); } catch { return { state: 'unchecked', owner: null }; }
+  if (!r || !r.ok || !r.owner) return { state: 'unchecked', owner: null }; return { state: S.wallet && r.owner === S.wallet ? 'yours' : 'other', owner: r.owner }; }
+function refLine(id) { const i = S.refs[id]; if (!i) return '';
+  return `<p class="note" style="color:var(--ok);margin:10px 0 0">#${esc(id)} will be linked, not copied · ${size(i.size)}${i.hashChecked ? ' · hash checked' : ''}</p>${(i.warnings || []).map((w) => `<p class="note" style="color:var(--amb);margin:4px 0 0">${esc(w)}</p>`).join('')}`
+    + (i.ownerState === 'yours' ? '<p class="note" style="margin:4px 0 0">It is in your connected wallet.</p>' : `<p class="note" style="margin:4px 0 0">${i.ownerState === 'other' ? `It is held by ${esc(short(i.owner))}${S.wallet ? ', not your connected wallet.' : '. Connect your wallet to see whether it is yours.'}` : 'Who holds it could not be checked just now.'}</p>
+      <label class="check"><input type="checkbox" data-ref="${esc(id)}" ${i.confirmed ? 'checked' : ''} /> I own this, or I have permission to link to it</label>`); }
+async function inspectRef(kind, raw) { const M = window.XtrataMusicSources; if (S.health.net === 'testnet') throw new Error('Linking to existing inscriptions works on mainnet only.');
+  const res = await M.inspect(kind, raw, { base: REF_BASE }); if (!res.ok) throw new Error(res.message);
+  const o = await refOwner(res.id), prev = S.refs[res.id]; S.refs[res.id] = { kind: res.kind, size: res.size, mime: res.mime, hashChecked: res.hashChecked, warnings: res.warnings || [], ownerState: o.state, owner: o.owner, confirmed: !!(prev && prev.confirmed) }; return res; }
+async function studioLink(kind) { const x = st && st.x; if (!x) return; const box = studio.querySelector(kind === 'image' ? '#stCoverId' : '#stAudioId');
+  studioSay(kind === 'image' ? 'Reading and checking the picture…' : 'Reading and checking the sound…');
+  try { const res = await inspectRef(kind, box.value), ref = { id: res.id, mimeType: res.mime, finalHash: res.finalHash }; let all = false;
+    if (kind === 'image') { const o = { ...x.o, coverInscription: ref }; delete o.coverB64; delete o.coverMime; x.o = o; st.art = null; if (S.format !== 'artwork') { S.format = 'artwork'; all = true; } }
+    else { x.file = new File([res.bytes], window.XtrataMusicSources.fileName(res), { type: String(res.mime).split(';')[0] }); x.o = { ...x.o, audioInscription: ref }; if (S.format === 'audio') { S.format = 'details'; all = true; } }
+    box.value = ''; studioApply(all); } catch (e) { studioSay((e && e.message) || String(e), true); } }
+// A linked inscription that is not in the connected wallet needs the person's word that they may link to it.
+const refBlock = () => { for (const x of S.songs) for (const id of ((x.r && x.r.linkedIds) || [])) { const i = S.refs[id]; if (i && i.ownerState !== 'yours' && !i.confirmed) return id; } return null; };
+studio.addEventListener('change', (e) => { const id = e.target && e.target.dataset && e.target.dataset.ref; if (id && S.refs[id]) { S.refs[id].confirmed = e.target.checked; render(); } });
+function studioAll(what) { const x = st && st.x; if (!x) return; const others = S.songs.filter((y) => y !== x);
+  for (const y of others) { if (what === 'look') y.o = { ...y.o, appearance: st.look.get() };
+    else if (what === 'names') y.o = { ...y.o, artist: fieldOf(x, 'artist'), album: fieldOf(x, 'album') };
+    else if (what === 'cover') { const o = { ...y.o }; delete o.coverB64; delete o.coverMime; delete o.coverInscription; if (x.o.coverInscription) o.coverInscription = x.o.coverInscription; else if (x.r && x.r.coverB64) { o.coverB64 = x.r.coverB64; o.coverMime = x.r.coverMime; } y.o = o; } }
+  studioApply(true); studioSay(`Applied to all ${S.songs.length} songs.`); }
+function studioMove(d) { if (!st) return; const i = S.songs.indexOf(st.x), j = i + d; if (i < 0 || j < 0 || j >= S.songs.length) return;
+  [S.songs[i], S.songs[j]] = [S.songs[j], S.songs[i]]; S.files = S.songs.map((x) => x.file); S.thumb = coverUrl(S.songs[0].r); studioPaint(); render(); }
+function studioRemove() { if (!st || S.songs.length < 2) return; const x = st.x; S.songs = S.songs.filter((y) => y !== x); S.files = S.songs.map((y) => y.file); S.thumb = coverUrl(S.songs[0].r); studioDone(); }
+function studioDone() { clearTimeout(stTimer); const x = st && st.x; st = null; if (studio.open) studio.close(); const f = studio.querySelector('iframe, audio'); if (f) f.remove();
+  if (stUrl) { try { URL.revokeObjectURL(stUrl); } catch {} stUrl = null; } if (x && x.state !== 'ready' && x.state !== 'error') buildSongs(null, x); else quote(); render(); }
+studio.addEventListener('cancel', (e) => { e.preventDefault(); studioDone(); });
+// Start from sound that is already inscribed, with no file at all.
+function sheetLinkSong() { openSheet('linksong', `<h2 id="sheetTitle">Use a song already inscribed</h2><p>Its player will point at that inscription instead of holding a second copy of the sound.</p>
+    <label for="lsId">Inscription number</label><input type="text" id="lsId" inputmode="numeric" autocomplete="off" placeholder="For example 8" /><div class="err" id="lsErr"></div>
+    <div class="stack"><button class="btn" data-act="linkSongGo">Make its player</button><button class="btn second" data-act="close">Cancel</button></div>`); }
+async function linkSongGo() { const box = sheet.querySelector('#lsId'), err = sheet.querySelector('#lsErr'), btn = sheet.querySelector('[data-act=linkSongGo]'); btn.disabled = true; err.textContent = ''; btn.innerHTML = '<span class="spin"></span> Reading and checking…';
+  try { await loadMusic(); const res = await inspectRef('audio', box.value), file = new File([res.bytes], window.XtrataMusicSources.fileName(res), { type: String(res.mime).split(';')[0] });
+    closeSheet(); ++S.estRun; S.files = [file]; S.name = ''; S.err = ''; S.est = null; S.thumb = null; if (S.format === 'audio') S.format = 'details';
+    S.songs = [{ file, o: { audioInscription: { id: res.id, mimeType: res.mime, finalHash: res.finalHash } }, r: null, state: 'wait', err: '' }]; render(); buildSongs(null); }
+  catch (e) { err.textContent = (e && e.message) || String(e); btn.disabled = false; btn.textContent = 'Make its player'; } }
+// Once a song is inscribed, hand its small cover to the site so its tile has a picture at once (best effort, as on the wizard).
+function sendThumbs(core, pairs) { try { const T = window.XtrataThumb; if (!T) return; for (const [tok, html] of pairs) if (tok && html && !S.thumbed[tok]) { S.thumbed[tok] = true; T.postSongThumbnail(core, tok, html); } } catch {} }
 let previewUrl = null;
 function sheetPreview(i) { const x = S.songs[i]; if (!x || !x.r) return; if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch {} } previewUrl = URL.createObjectURL(x.r.playerFile);
   // The player runs in a sandbox with scripts only: it cannot reach this page, the wallet or the saved jobs.
@@ -697,7 +853,9 @@ async function sheetJobs() { let jobs = []; try { jobs = await A().listJobs(); }
 function openJob(id) { closeSheet(); startOver(); S.jobId = id; render(); startPoll(); tick(); }
 
 // ---- every press on the page comes through here ----
-const ACT = { signDirect, backToCheck, pick: () => $('#picker').click(), song: (el) => sheetSong(Number(el.dataset.i)), saveSong, preview: (el) => sheetPreview(Number(el.dataset.i)), coverPick: () => { const f = sheet.querySelector('#sCoverFile'); if (f) f.click(); }, begin, pay, sendParent: (el) => sendP(el.dataset.id), askStop: sheetStop, stop: stopJob, carryOn, receipt, again: startOver,
+const ACT = { signDirect, backToCheck, pick: () => { pickAdd = false; $('#picker').click(); }, addSongs: () => { pickAdd = true; $('#picker').click(); }, studioMove: (el) => studioMove(Number(el.dataset.d)), studioRemove, song: (el) => openStudio(Number(el.dataset.i)), preview: (el) => sheetPreview(Number(el.dataset.i)), studioDone, studioAll: (el) => studioAll(el.dataset.what), studioLink: (el) => studioLink(el.dataset.kind), linkSong: sheetLinkSong, linkSongGo,
+  studioCover: () => studio.querySelector('#stCoverFile').click(), studioWide: () => { if (st) { st.wide = !st.wide; studioPaint(); } },
+  studioNoCover: () => { if (!st) return; const o = { ...st.x.o, coverB64: null, coverMime: null }; delete o.coverInscription; st.x.o = o; st.art = null; studioApply(); }, begin, pay, sendParent: (el) => sendP(el.dataset.id), askStop: sheetStop, stop: stopJob, carryOn, receipt, again: startOver,
   parent: () => { sheetParent(); if (S.parents.length && !Object.keys(S.owners).length) checkOwners(); }, options: sheetOptions, saveOptions, price: sheetPrice, how: sheetHow, manual: sheetManual, jobs: sheetJobs, openJob: (el) => openJob(el.dataset.id), close: closeSheet,
   noParent: () => { S.parents = []; S.owners = {}; closeSheet(); quote(); render(); },
   wallet: () => { if (!S.wallet) return connect(); openSheet('wallet', `<h2 id="sheetTitle">Your wallet</h2><div class="copy"><span class="mono">${esc(S.wallet)}</span><button data-act="copy" data-text="${esc(S.wallet)}">Copy</button></div><div class="stack"><button class="btn" data-act="close">Done</button><button class="btn second" data-act="disconnect">Disconnect</button></div>`); },
@@ -705,7 +863,8 @@ const ACT = { signDirect, backToCheck, pick: () => $('#picker').click(), song: (
   copy: async (el) => { try { await navigator.clipboard.writeText(el.dataset.text); el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'Copy'; }, 1200); } catch {} },
   diag: (el) => { try { window.XtrataUI.copyDiagnostics(S.jobId, el); } catch {} } };
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el); } });
-$('#picker').onchange = (e) => { takeFiles(e.target.files); e.target.value = ''; };
+let pickAdd = false;
+$('#picker').onchange = (e) => { takeFiles(e.target.files, pickAdd); pickAdd = false; e.target.value = ''; };
 ['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.remove('over'); if (ev === 'drop') takeFiles(e.dataTransfer && e.dataTransfer.files); }));
 
