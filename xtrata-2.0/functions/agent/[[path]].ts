@@ -476,14 +476,37 @@ const handleInscribe = async (
 
   // Ledger first. If the broadcast lands and we then crash, the spend is already
   // counted; the reverse order could let an agent spend without limit.
+  //
+  // The reservation is also where the caps are enforced, atomically. The
+  // checkSpend above read the ledger some round trips ago and any number of
+  // other requests may have reserved since; this insert only lands if the caps
+  // still hold at the moment it is written.
   const ledgerId = await reserveSpend({
     env,
     agent: agent.id,
+    limits,
     costMicroStx: prepared.totalCostMicroStx,
     bytes: prepared.storedBytes,
     codec: prepared.codec,
     now
   });
+  if (!ledgerId) {
+    // Lost a race, or the ledger could not confirm the write. Read again so the
+    // refusal names the cap that is actually full now.
+    const current = checkSpend({
+      limits,
+      state: await readSpendState(env, agent.id, now),
+      costMicroStx: prepared.totalCostMicroStx,
+      bytes: prepared.storedBytes
+    });
+    return current.ok
+      ? fail(
+          'RESERVATION_REFUSED',
+          'the spend could not be reserved against the caps, so nothing was signed. Nothing was spent; try again.',
+          503
+        )
+      : fail(current.code, current.message, 429);
+  }
 
   try {
     // Built through a closure because the fee is part of what gets signed and

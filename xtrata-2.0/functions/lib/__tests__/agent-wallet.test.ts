@@ -10,6 +10,7 @@ import {
   decodeInscribed,
   encodeForInscription,
   isAgentCodec,
+  reserveSpend,
   resolveAgent,
   resolveLimits,
   walletDisabled,
@@ -277,5 +278,78 @@ describe('buildCodecSpec', () => {
     const encoded = await encodeForInscription(spec, 'raw');
     expect(encoded.mime).toBe(MIME_RAW);
     expect(JSON.parse(await decodeInscribed(encoded.bytes, encoded.mime))).toBeTruthy();
+  });
+});
+
+describe('reserveSpend', () => {
+  /**
+   * A stand-in for D1 that records what it was asked and answers with a chosen
+   * change count. The SQL's own behaviour (the caps actually holding under
+   * simultaneous writers, failed rows not counting, the boundary being
+   * inclusive) was checked against real SQLite when this was written; what is
+   * pinned here is the contract around it.
+   */
+  const fakeDb = (meta: Record<string, unknown> | undefined) => {
+    const calls: Array<{ sql: string; binds: unknown[] }> = [];
+    const statement = (sql: string, binds: unknown[] = []) => ({
+      bind: (...next: unknown[]) => statement(sql, next),
+      run: async () => {
+        calls.push({ sql, binds });
+        return /^\s*INSERT/.test(sql) ? { success: true, meta } : { success: true, meta: {} };
+      },
+      all: async () => ({ results: [] })
+    });
+    return { calls, DB: { prepare: (sql: string) => statement(sql) } };
+  };
+
+  const limits = resolveLimits(env());
+  const args = (db: ReturnType<typeof fakeDb>) => ({
+    env: env({ DB: db.DB }),
+    agent: 'boardy',
+    limits,
+    costMicroStx: 16_000n,
+    bytes: 400,
+    codec: 'raw',
+    now: 1_800_000_000_000
+  });
+
+  it('returns the ledger id when the row was written', async () => {
+    const db = fakeDb({ changes: 1 });
+    expect(await reserveSpend(args(db))).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  it('returns null when the caps stopped the insert', async () => {
+    expect(await reserveSpend(args(fakeDb({ changes: 0 })))).toBeNull();
+  });
+
+  it('fails closed when the database does not say a row was written', async () => {
+    // "Probably fine" is the wrong default on the one call that authorises a
+    // signature: an unconfirmed reservation is no reservation.
+    expect(await reserveSpend(args(fakeDb(undefined)))).toBeNull();
+    expect(await reserveSpend(args(fakeDb({})))).toBeNull();
+  });
+
+  it('enforces the caps inside the insert itself, not in a separate read', async () => {
+    const db = fakeDb({ changes: 1 });
+    await reserveSpend(args(db));
+    const insert = db.calls.find((call) => /^\s*INSERT/.test(call.sql));
+    expect(insert).toBeDefined();
+    // One statement, conditional on all three caps, counting every row that is
+    // not explicitly failed. A plain VALUES insert here is the old race.
+    expect(insert!.sql).not.toMatch(/VALUES/i);
+    expect(insert!.sql.match(/status != 'failed'/g)).toHaveLength(3);
+    const now = 1_800_000_000_000;
+    expect(insert!.binds.slice(6)).toEqual([
+      'boardy',
+      16_000,
+      Number(limits.lifetimeMicroStx),
+      'boardy',
+      now - 24 * 60 * 60 * 1000,
+      16_000,
+      Number(limits.dailyMicroStx),
+      'boardy',
+      now - 60 * 60 * 1000,
+      limits.ratePerHour
+    ]);
   });
 });

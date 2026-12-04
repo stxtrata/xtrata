@@ -20,22 +20,23 @@
  * HOW A MESSAGE IS JUDGED
  * -----------------------
  * 1. Kill switch. 2. Sender allowlist, failing closed on a blank list.
- * 3. Size. 4. Plain text extracted, refusing shapes it cannot read.
- * 5. The XTRATA-INSCRIBE block parsed, refusing unknown fields.
+ * 3. Size. 4. A DKIM signature from the From domain itself, verified here.
+ * 5. Plain text extracted, refusing shapes it cannot read.
+ * 6. The XTRATA-INSCRIBE block parsed, refusing unknown fields.
  * Only then does anything cost money.
  *
- * Cloudflare rejects inbound mail that fails both SPF and DKIM before it reaches
- * here, so the allowlist is checked against an envelope sender that has already
- * passed authentication. That is not proof of identity: a sender sharing a
- * provider with the allowlisted address could in principle pass the same domain
- * checks. The spend caps on the endpoint, not this allowlist, are what actually
- * bounds the damage.
+ * Step 4 is the one that authenticates. Cloudflare rejects only mail failing
+ * BOTH SPF and DKIM, and its DKIM pass can be for any domain, so the allowlist
+ * on its own compared two strings the sender chose. See dkim.ts for what the
+ * check requires and, as importantly, what it still does not prove: a genuine
+ * signature says the mail left that domain, not that the sender meant it.
  *
  * Setup, secrets and testing: workers/agent-email/README.md
  */
 import { EmailMessage } from 'cloudflare:email';
+import { verifyDkim } from './dkim';
 import { extractPlainText } from './mime';
-import { isAllowedSender, parseEmailPayload } from './parse';
+import { extractAddress, isAllowedSender, parseEmailPayload } from './parse';
 import {
   alreadyInscribedBody,
   buildReplyRaw,
@@ -157,12 +158,30 @@ export default {
       return;
     }
 
+    let rawBytes: Uint8Array;
     let rawText: string;
     try {
-      // raw is a single-use stream: read it exactly once.
-      rawText = await new Response(message.raw).text();
+      // raw is a single-use stream: read it exactly once. Bytes first, because
+      // DKIM hashes octets and a text decode is not guaranteed to round-trip.
+      rawBytes = new Uint8Array(await new Response(message.raw).arrayBuffer());
+      rawText = new TextDecoder().decode(rawBytes);
     } catch {
       await handOver(message, env);
+      return;
+    }
+
+    // The allowlist above matched an address the sender wrote. This is the part
+    // they cannot write: a signature that verifies against the key published
+    // under that address's own domain. Rejected rather than replied to, since a
+    // reply to a forged sender is mail to someone who never wrote to us.
+    const fromDomain = extractAddress(senderIdentity.headerFrom).split('@').slice(1).pop() ?? '';
+    const dkim = await verifyDkim(rawBytes, { domain: fromDomain });
+    if (!dkim.ok) {
+      console.warn('agent-email: DKIM check refused a message', {
+        reason: dkim.reason,
+        fromDomain
+      });
+      message.setReject(`Sender could not be verified: ${dkim.reason}.`);
       return;
     }
 
