@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { extractAddress, isAllowedSender, parseEmailPayload } from '../parse';
 
-const ok = (body: string) => {
+// The end marker is required, and most tests here are about something else, so
+// ok() and fail() close the body for them. A test that is about the ending
+// itself uses okExact() or failExact() and writes every line out.
+const closed = (body: string) =>
+  /^\s*XTRATA-END\s*$/m.test(body) ? body : `${body}\nXTRATA-END`;
+const okExact = (body: string) => {
   const result = parseEmailPayload(body);
   if (!result.ok) throw new Error(`expected success, got: ${result.reason}`);
   return result.payload;
 };
-const fail = (body: string) => {
+const failExact = (body: string) => {
   const result = parseEmailPayload(body);
   if (result.ok) throw new Error('expected failure');
   return result.reason;
 };
+const ok = (body: string) => okExact(closed(body));
+const fail = (body: string) => failExact(closed(body));
 
 describe('parseEmailPayload', () => {
   it('reads the simplest valid message', () => {
@@ -43,34 +50,71 @@ describe('parseEmailPayload', () => {
     });
   });
 
-  it('stops at a quoted reply rather than inscribing the thread', () => {
+  it('inscribes only what is above the end marker, not the quoted thread below it', () => {
+    const body = [
+      'XTRATA-INSCRIBE',
+      '',
+      'the only line I meant',
+      'XTRATA-END',
+      '',
+      'On Tue, 2 Dec 2026, Jim wrote:',
+      '> XTRATA-INSCRIBE',
+      '> something I already inscribed',
+      '> XTRATA-END'
+    ].join('\n');
+    expect(okExact(body)).toEqual({ text: 'the only line I meant' });
+  });
+
+  it('is not fooled by a quoted marker into inscribing twice', () => {
+    // A reply chain quotes the earlier request as "> XTRATA-INSCRIBE", which is
+    // not an exact line match, so the only marker found is the real one.
+    const body = 'XTRATA-INSCRIBE\n\nnew entry\nXTRATA-END\n\n> XTRATA-INSCRIBE\n> old entry\n> XTRATA-END';
+    expect(okExact(body).text).toBe('new entry');
+  });
+
+  it('ignores a signature and a mobile footer below the end marker', () => {
+    expect(
+      okExact('XTRATA-INSCRIBE\n\nkeep this\nXTRATA-END\n\n-- \nBoardy\nSent from my iPhone').text
+    ).toBe('keep this');
+  });
+
+  it('refuses a reply with no end marker rather than guessing where it stops', () => {
+    // This used to inscribe 'the only line I meant' by stopping at the quote.
+    // A guess that happens to be right is still a guess about permanent data.
     const body = [
       'XTRATA-INSCRIBE',
       '',
       'the only line I meant',
       '',
       'On Tue, 2 Dec 2026, Jim wrote:',
-      '> XTRATA-INSCRIBE',
-      '> something I already inscribed'
+      '> something earlier'
     ].join('\n');
-    expect(ok(body)).toEqual({ text: 'the only line I meant' });
+    expect(failExact(body)).toMatch(/no XTRATA-END line found/);
   });
 
-  it('is not fooled by a quoted marker into inscribing twice', () => {
-    // A reply chain quotes the earlier request as "> XTRATA-INSCRIBE", which is
-    // not an exact line match, so the only marker found is the real one.
-    const body = 'XTRATA-INSCRIBE\n\nnew entry\n\n> XTRATA-INSCRIBE\n> old entry';
-    expect(ok(body).text).toBe('new entry');
+  it('refuses a stop line inside the content instead of cutting the entry there', () => {
+    // Each of these used to end the content silently and report success. A
+    // field note with "From: the field team" in it lost everything after it.
+    const cases = [
+      'From: the field team',
+      '> a quoted remark',
+      'On Tuesday the builder wrote:',
+      'Sent from my notes',
+      '____________',
+      '--',
+      '-- '
+    ];
+    for (const line of cases) {
+      const reason = failExact(`XTRATA-INSCRIBE\n\nfirst half\n${line}\nsecond half\nXTRATA-END`);
+      expect(reason).toMatch(/reads as the start of a signature or a quoted message/);
+      expect(reason).toContain(line.trim());
+    }
   });
 
-  it('stops at a signature delimiter', () => {
-    expect(ok('XTRATA-INSCRIBE\n\nkeep this\n\n-- \nBoardy\nAI networking agent').text).toBe(
-      'keep this'
-    );
-  });
-
-  it('stops at a mobile footer', () => {
-    expect(ok('XTRATA-INSCRIBE\n\nkeep this\nSent from my iPhone').text).toBe('keep this');
+  it('keeps lines that only resemble a stop line', () => {
+    // Three or forty hyphens are content, as is "from" mid-sentence.
+    const text = 'a rule:\n---\n----------------------------------------\nheard from: nobody';
+    expect(okExact(`XTRATA-INSCRIBE\n\n${text}\nXTRATA-END`).text).toBe(text);
   });
 
   it('keeps internal blank lines but trims the edges', () => {
@@ -109,7 +153,7 @@ describe('parseEmailPayload', () => {
   });
 
   it('refuses an empty message', () => {
-    expect(fail('   \n  ')).toMatch(/empty/);
+    expect(failExact('   \n  ')).toMatch(/empty/);
   });
 
   it('accepts tokenUri written as token-uri', () => {
@@ -245,9 +289,36 @@ describe('XTRATA-END', () => {
     expect(payload.text).not.toContain('utm_source');
   });
 
-  it('is optional', () => {
-    const payload = ok(['XTRATA-INSCRIBE', '', 'no end marker here'].join('\n'));
-    expect(payload.text).toBe('no end marker here');
+  it('is required', () => {
+    const reason = failExact(['XTRATA-INSCRIBE', '', 'no end marker here'].join('\n'));
+    expect(reason).toMatch(/no XTRATA-END line found/);
+  });
+
+  it('must be a line of its own', () => {
+    // Mentioned mid-sentence it is content, and the message still has no end.
+    const reason = failExact('XTRATA-INSCRIBE\n\nI will finish with XTRATA-END next time');
+    expect(reason).toMatch(/no XTRATA-END line found/);
+  });
+
+  it('keeps a sign-off and a recipient-bearing footer off the chain', () => {
+    // The shape of a real single-recipient mail: a sign-off the sender adds by
+    // habit, then a platform footer whose links carry the recipient's address.
+    // Without the marker all of it was content.
+    const payload = okExact(
+      [
+        'XTRATA-INSCRIBE',
+        'parents: 6353',
+        '',
+        'Section 1: the entry',
+        'XTRATA-END',
+        '',
+        'Cheers,',
+        'Boardy',
+        '',
+        'iMessage: https://boardy.ai/?message=1&email=someone%40example.com'
+      ].join('\n')
+    );
+    expect(payload).toEqual({ text: 'Section 1: the entry', parents: ['6353'] });
   });
 
   it('refuses a message whose only content is below the end marker', () => {

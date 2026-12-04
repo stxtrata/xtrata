@@ -26,16 +26,24 @@ spend is a second place to get the caps wrong.
     dependencies: 6347
 
     the content to inscribe
+    XTRATA-END
 
-`XTRATA-INSCRIBE` must be a line of its own, matched exactly. Anything above it
-is ignored, so a greeting is fine. Fields are optional; a blank line ends them
-and the content follows. `codec` is `raw`, `deflate` or `glyph`. `parents` and
-`dependencies` take inscription ids.
+`XTRATA-INSCRIBE` and `XTRATA-END` must each be a line of its own, matched
+exactly, and **both are required**. Anything above the first is ignored, so a
+greeting is fine. Fields are optional; a blank line ends them. `codec` is `raw`,
+`deflate` or `glyph`. `parents` and `dependencies` take inscription ids.
 
-Content stops at the first quoted-reply marker or signature delimiter, so a
-reply does not inscribe the thread. Because the marker must match exactly, a
-quoted `> XTRATA-INSCRIBE` from an earlier message is inert: a reply chain
-cannot re-inscribe something already written.
+What is inscribed is exactly what sits between that blank line and
+`XTRATA-END`. A message without the end marker is refused: mail arrives with a
+sign-off, a platform footer and sometimes the recipient's own address after the
+text, and the parser no longer guesses where the sender meant to stop.
+
+A line inside the content that reads as the start of a quoted reply or a
+signature (`>`, `From: `, `On ... wrote:`, `Sent from my `, a run of
+underscores, `--` alone) is also a refusal, quoting the line. It used to end the
+content silently there. Because the marker must match exactly, a quoted
+`> XTRATA-INSCRIBE` from an earlier message is still inert: a reply chain cannot
+re-inscribe something already written.
 
 Unknown fields are **refused, not ignored**. A misspelled `parent:` that was
 silently dropped would permanently inscribe an orphan entry and report success.
@@ -100,7 +108,7 @@ silently dropped would permanently inscribe an orphan entry and report success.
       --url-query 'from=boardy@example.com' \
       --url-query 'to=inscribe@xtrata.xyz' \
       --header 'Content-Type: application/json' \
-      --data-binary $'Content-Type: text/plain\r\n\r\nXTRATA-INSCRIBE\r\n\r\nhello from a test'
+      --data-binary $'Content-Type: text/plain\r\n\r\nXTRATA-INSCRIBE\r\n\r\nhello from a test\r\nXTRATA-END'
 
 Point `AGENT_INSCRIBE_URL` at a preview deployment first so a test does not
 spend against production caps.
