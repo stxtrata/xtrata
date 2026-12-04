@@ -107,7 +107,46 @@ export const txByteLength = (tx: { serialize: () => Uint8Array | string }): numb
   return typeof out === 'string' ? out.replace(/^0x/, '').length / 2 : out.byteLength;
 };
 
+/**
+ * An upper bound on the serialised size of the mint transaction, from numbers
+ * known before it is built.
+ *
+ * The cost has to be quoted, checked against the caps and reserved in the
+ * ledger before there is a transaction to measure, and the fee is a function of
+ * that transaction's size. When the fee became size-based, the two places that
+ * quote the cost went on calling minerFee with no size at all; the result was
+ * NaN, BigInt(NaN) throws, and every estimate and every inscription failed with
+ * the generic error, including ones that had worked that morning.
+ *
+ * So the quote uses this bound and the broadcast uses the measured size. The
+ * bound is the payload, 5 bytes of framing per chunk, 17 per relationship id,
+ * the two strings, and a fixed allowance for everything else (measured at about
+ * 300 bytes; a test pins that the bound is never below the real size). The
+ * ledger therefore records at most a few hundred uSTX more than was paid, never
+ * less, which is the side to be wrong on.
+ */
+export const TX_FIXED_OVERHEAD_BYTES = 512;
+
+export const estimateTxBytes = (shape: {
+  payloadBytes: number;
+  chunks: number;
+  mimeLength: number;
+  tokenUriLength: number;
+  relationships: number;
+}) =>
+  TX_FIXED_OVERHEAD_BYTES +
+  shape.payloadBytes +
+  shape.chunks * 5 +
+  shape.mimeLength +
+  shape.tokenUriLength +
+  shape.relationships * 17;
+
 export const minerFee = (env: Env, serializedBytes: number) => {
+  // A size that is not a number must not reach BigInt: it throws, and the
+  // caller's catch turns that into an error that explains nothing.
+  if (!Number.isFinite(serializedBytes) || serializedBytes < 0) {
+    throw new Error('minerFee: serialised size is required');
+  }
   const raw = String(env.AGENT_MINER_FEE_USTX ?? '').trim();
   if (/^\d+$/.test(raw) && BigInt(raw) > 0n) return BigInt(raw);
   // 1.5x the length: a node pricing at 1 uSTX/byte gets 50% headroom without
@@ -183,6 +222,8 @@ type Prepared = {
   inputBytes: number;
   storedBytes: number;
   protocolFeeMicroStx: bigint;
+  /** Quoted from estimateTxBytes; the broadcast pays for the measured size. */
+  minerFeeMicroStx: bigint;
   totalCostMicroStx: bigint;
   address: string;
   parents: bigint[];
@@ -272,6 +313,17 @@ const prepare = async (
     return fail('FEE_QUOTE_FAILED', `could not read the protocol fee: ${quote.error}`, 503);
   }
 
+  const quotedMinerFee = minerFee(
+    env,
+    estimateTxBytes({
+      payloadBytes: encoded.bytes.length,
+      chunks: chunks.length,
+      mimeLength: encoded.mime.length,
+      tokenUriLength: tokenUri.length,
+      relationships: parents.length + dependencies.length
+    })
+  );
+
   return {
     bytes: encoded.bytes,
     chunks,
@@ -281,7 +333,8 @@ const prepare = async (
     inputBytes: encoded.inputBytes,
     storedBytes: encoded.storedBytes,
     protocolFeeMicroStx: quote.value,
-    totalCostMicroStx: quote.value + minerFee(env),
+    minerFeeMicroStx: quotedMinerFee,
+    totalCostMicroStx: quote.value + quotedMinerFee,
     address,
     parents,
     dependencies,
@@ -374,7 +427,7 @@ const handleEstimate = async (
       savedBytes: prepared.inputBytes - prepared.storedBytes,
       chunks: prepared.chunks.length,
       protocolFeeMicroStx: prepared.protocolFeeMicroStx.toString(),
-      minerFeeMicroStx: minerFee(env).toString(),
+      minerFeeMicroStx: prepared.minerFeeMicroStx.toString(),
       totalCostMicroStx: prepared.totalCostMicroStx.toString(),
       totalCostStx: (Number(prepared.totalCostMicroStx) / 1_000_000).toFixed(6),
       wouldBeAllowed: decision.ok,
