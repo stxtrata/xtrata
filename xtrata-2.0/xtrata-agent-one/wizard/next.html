@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- Unlisted while it is being tested beside the current wizard (/wizard/). Not linked from anywhere. -->
+<meta name="robots" content="noindex,nofollow" />
+<title>Xtrata Inscribe</title>
+<link rel="icon" type="image/svg+xml" href="/wizard/favicon.svg" />
+<link rel="apple-touch-icon" href="/favicons/xtrata-apple-touch-icon.png" />
+<style>
+  :root{ color-scheme:dark; --bg:#0a0e16; --pan:#121826; --pan2:#171e2c; --line:#243046; --ink:#f3efe6; --mut:#a9b3c1; --soft:#c9d1dc;
+    --teal:#7dd9ec; --amb:#ffc46b; --ok:#5ee08a; --bad:#ff8f8f; --dim:#2a3852; --on:#06131a; }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  a{color:var(--teal)} button{font:inherit;color:inherit;cursor:pointer} button:disabled{cursor:default;opacity:.45}
+  :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+  [hidden]{display:none!important}
+
+  /* One screen, no page scroll: the bar, the steps, the task, then the action pinned at the bottom. */
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:14px;max-width:460px;margin:0 auto;
+    padding:calc(12px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+  .top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font-size:17px;font-weight:700}
+  .brand img{width:30px;height:30px;border-radius:7px;display:block} .brand i{font-style:normal;color:var(--teal)}
+  .wallet{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan2);font-size:13.5px;font-weight:600}
+  .wallet .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+  .strip{flex:none;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .strip li{display:flex;flex-direction:column;gap:6px;font-size:11.5px;font-weight:500;color:var(--mut);white-space:nowrap}
+  .strip li::before{content:"";height:4px;border-radius:999px;background:var(--dim)}
+  .strip li.done{color:var(--soft)} .strip li.done::before,.strip li.on::before{background:var(--teal)}
+  .strip li.on{color:var(--ink);font-weight:700}
+  .strip li.you::before{background:var(--amb)}
+  #rail{display:none}
+  .mid{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;margin:0 -4px;padding:0 4px 2px}
+  #main,#side{display:flex;flex-direction:column;gap:14px}
+  #main{flex:1 0 auto}
+  #foot{flex:none;display:flex;flex-direction:column;gap:8px;position:sticky;bottom:0;background:var(--bg);padding-top:6px}
+  @media (max-width:959px){.ctx{display:none!important}}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  h1{margin:0;font-size:27px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+  .sub{margin:6px 0 0;font-size:15px;color:var(--soft)}
+  .card{padding:14px 16px;border-radius:16px;background:var(--pan);border:1px solid var(--line)}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:0 18px;border-radius:999px;border:0;background:var(--teal);color:var(--on);font-size:17px;font-weight:800;text-decoration:none}
+  .btn.second{background:var(--pan2);color:var(--ink);border:1px solid var(--line)}
+  .btn.warn{background:transparent;color:var(--amb);border:1px solid var(--amb)}
+  .btn.small{min-height:50px;font-size:16px}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .links{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+  .link{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--teal);font-size:14px;font-weight:600;text-decoration:none}
+  .link.amb{color:var(--amb)} .link.center{justify-content:center;width:100%;font-size:15px}
+  .err{color:var(--bad);font-size:14px} .note{font-size:13.5px;color:var(--mut)}
+  .spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--dim);border-top-color:var(--teal);animation:sp 1s linear infinite;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}.bar i{transition:none!important}}
+
+  .drop{flex:1;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:22px;border:2px dashed #3a4a66;background:var(--pan);color:var(--ink);text-align:center;padding:20px;width:100%}
+  .drop.over{border-color:var(--teal);background:var(--pan2)} .drop b{font-size:20px;font-weight:800} .drop span{font-size:14.5px;color:var(--mut)}
+  .file{display:flex;gap:14px;align-items:center;padding:12px}
+  .thumb{flex:none;width:96px;height:96px;border-radius:12px;object-fit:cover;background:var(--pan2);display:flex;align-items:center;justify-content:center;color:var(--teal);overflow:hidden}
+  .thumb.sm{width:64px;height:64px;border-radius:10px}
+  .file b{display:block;font-size:16px;font-weight:700;overflow-wrap:anywhere} .file .k{font-size:14px;color:var(--mut)}
+  .files{list-style:none;margin:0;padding:0;max-height:168px;overflow-y:auto}
+  .files li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px}
+  .files li:last-child{border-bottom:0} .files li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .files li span:last-child{flex:none;color:var(--mut);font-size:13.5px}
+  .price{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;text-align:left}
+  .price b{font-size:30px;font-weight:800;letter-spacing:-.02em}
+  button.card{width:100%;text-align:left;display:block}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 16px;border-radius:14px;background:var(--pan);border:1px solid var(--line);font-size:15.5px;font-weight:600;text-align:left}
+  .row span:last-child{color:var(--mut);font-weight:500;font-size:14px;text-align:right}
+  .row.set span:last-child{color:var(--teal);font-weight:700}
+
+  /* The checklist: what is needed from you is amber and carries its own button. */
+  .todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .todo li{padding:12px 16px;border-radius:16px;background:var(--pan);border:1px solid var(--line)}
+  .todo li.you{border-color:var(--amb)}
+  .todo .hd{display:flex;align-items:center;gap:12px}
+  .ring{flex:none;width:26px;height:26px;border-radius:50%;border:3px solid #3a4a66;display:flex;align-items:center;justify-content:center}
+  .you .ring{border-color:var(--amb)} .wait .ring{border-color:var(--teal)} .done .ring{border:0;background:var(--ok);color:var(--on)}
+  .todo .tx{flex:1;min-width:0} .todo .t{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .todo b{font-size:16.5px;font-weight:700} .todo .done b{color:var(--soft)}
+  .todo .s{font-size:13.5px;color:var(--mut);margin-top:2px}
+  .tag{flex:none;font-size:12px;font-weight:600;color:var(--mut)} .wait .tag{color:var(--teal);font-weight:700}
+  .you .tag{padding:3px 9px;border-radius:999px;background:var(--amb);color:#1a1206;font-size:11px;font-weight:800;letter-spacing:.06em}
+  .todo .btn{margin-top:12px}
+  .track .cap{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+  .track ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .track li{display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.25;color:var(--mut)}
+  .track li::before{content:"";height:6px;border-radius:999px;background:var(--dim)}
+  .track li.past::before,.track li.on::before{background:var(--teal)} .track li.on{color:var(--ink);font-weight:700}
+  .track p{margin:10px 0 0;font-size:13px;color:var(--mut)}
+  @media (max-width:959px){.track p{display:none} .track{padding:12px 16px}}
+  .prog .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .prog .hd b{font-size:18px;font-weight:700} .prog .hd span{font-size:14px;color:var(--mut)}
+  .bar{height:12px;border-radius:999px;background:var(--dim);overflow:hidden} .bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--teal);transition:width .5s linear}
+  .prog .step{margin-top:10px;font-size:13.5px;color:var(--mut);overflow-wrap:anywhere}
+  .hero{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding-top:4px}
+  .hero .thumb{width:132px;height:132px;border-radius:18px;border:1px solid var(--line)}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--ok);color:var(--on);font-size:13px;font-weight:800}
+  .hero h1{font-size:34px;font-weight:900}
+  .kv{padding:4px 16px} .kv div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;border-bottom:1px solid var(--line);font-size:15px}
+  .kv div:last-child{border-bottom:0} .kv span{color:var(--soft)} .kv b{font-weight:700;text-align:right;overflow-wrap:anywhere}
+
+  dialog{width:min(460px,100vw);max-width:100vw;max-height:88dvh;margin:auto auto 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;background:var(--pan);color:var(--ink);overflow-y:auto}
+  dialog::backdrop{background:rgba(3,6,12,.72)}
+  dialog h2{margin:0 0 6px;font-size:21px;font-weight:800} dialog p{margin:0 0 12px;font-size:14.5px;color:var(--soft)}
+  dialog .stack{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+  input[type=text]{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+  .check{display:flex;align-items:center;gap:12px;min-height:50px;font-size:15px;font-weight:600;margin:6px 0 0}
+  .check input{width:22px;height:22px;accent-color:var(--teal)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;overflow-wrap:anywhere}
+  .copy{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+  .copy button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan2);font-size:14px;font-weight:700}
+  .how{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+  .how li{display:flex;gap:12px;font-size:14.5px;color:var(--soft)} .how li b{color:var(--ink)}
+  .how .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--teal)}
+
+  /* A computer: the steps down the left, the task in the middle, the file and parent on the right. */
+  @media (min-width:960px){
+    #app{max-width:1200px;padding:20px 40px 28px;gap:24px}
+    .strip{display:none}
+    .mid{display:grid;grid-template-columns:280px minmax(0,1fr) 340px;grid-template-areas:"rail main side" "rail foot side";grid-template-rows:auto 1fr;column-gap:32px;row-gap:18px;align-content:start;overflow-y:auto}
+    #rail{display:block;grid-area:rail} #main{grid-area:main;max-width:520px;flex:none} #side{grid-area:side} #foot{grid-area:foot;max-width:520px;align-self:start;position:static;padding-top:0}
+    #rail ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+    #rail li{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border-radius:14px;border:1px solid transparent;color:var(--mut)}
+    #rail li b{display:block;font-size:16px;font-weight:500} #rail li small{font-size:13px;color:var(--mut)}
+    #rail li .ring{width:24px;height:24px}
+    #rail li.done b,#rail li.on b{color:var(--ink);font-weight:700}
+    #rail li.done .ring{border:0;background:var(--ok);color:var(--on)}
+    #rail li.on{background:var(--pan);border-color:var(--line)} #rail li.on .ring{border-color:var(--teal)}
+    #rail li.you{border-color:var(--amb)} #rail li.you .ring{border-color:var(--amb)}
+    h1{font-size:34px} .sub{font-size:16px;margin-top:8px}
+    .drop{min-height:300px}
+    dialog{margin:auto;border-bottom:1px solid var(--line);border-radius:22px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <a class="brand" href="/" title="Xtrata home"><img src="/wizard/favicon.svg" alt="" />Xtrata <i>Inscribe</i></a>
+    <button class="wallet" id="walletBtn" data-act="wallet">Connect wallet</button>
+  </header>
+  <ol class="strip" id="strip" aria-label="Steps"></ol>
+  <div class="mid">
+    <nav id="rail" aria-label="Steps"></nav>
+    <main id="main" aria-live="polite"></main>
+    <aside id="side"></aside>
+    <footer id="foot"></footer>
+  </div>
+</div>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<input type="file" id="picker" multiple hidden />
+
+<!-- The same engine as the current wizard, untouched. Keep this version in step with /wizard/index.html. -->
+<script src="/wizard/agent-one.js?v=2026-11-10.1"></script>
+<script>
+// =====================================================================================================================
+// Xtrata Inscribe (unlisted, in testing): one page for inscribing a file or several, with or without a parent.
+// It drives the same in-browser engine as /wizard/ (window.XtrataAgent, window.XtrataWallet) and shares its saved jobs,
+// so a job started on either page shows on both. This page only decides what is on screen:
+//   File  ->  Check  ->  Your turn  ->  Inscribing  ->  Done
+// Rules it keeps: the steps are always visible; whatever is needed from the person is amber and carries its own button;
+// nothing they must press is ever below the fold; payment first, then the parent, one at a time.
+// =====================================================================================================================
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const A = () => { const a = window.XtrataAgent; if (!a) throw new Error('The inscribing engine did not load. Refresh the page.'); return a; };
+const W = () => window.XtrataWallet || null;
+const stx = (u) => { const n = Number(u) / 1e6; return (n >= 100 ? n.toFixed(1) : n.toFixed(n < 0.1 ? 3 : 2)).replace(/\.?0+$/, '') + ' STX'; };
+const size = (b) => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const short = (a) => a ? a.slice(0, 5) + '…' + a.slice(-4) : '';
+const ADDR = /^S[PM][0-9A-HJKMNP-Z]{37,41}$/;
+const ids = (v) => String(v || '').split(/[\s,#]+/).map((s) => s.trim()).filter(Boolean);
+const plural = (n, one, many) => n === 1 ? one : (many || one + 's');
+const TICK = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const ICON = { up: '<svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>',
+  doc: '<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h6"/></svg>' };
+
+// ---- what kind of file it is (same table as the current wizard, so names and types come out identical) ----
+const TYPES = { weba: ['audio', 'audio/webm; codecs=opus'], opus: ['audio', 'audio/ogg; codecs=opus'], mp3: ['audio', 'audio/mpeg'], wav: ['audio', 'audio/wav'], ogg: ['audio', 'audio/ogg'], oga: ['audio', 'audio/ogg'],
+  mp4: ['video', 'video/mp4'], m4v: ['video', 'video/mp4'], webm: ['video', 'video/webm'], mov: ['video', 'video/quicktime'],
+  png: ['image', 'image/png'], jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], gif: ['image', 'image/gif'], svg: ['image', 'image/svg+xml'], webp: ['image', 'image/webp'],
+  pdf: ['document', 'application/pdf'], html: ['document', 'text/html'], htm: ['document', 'text/html'], md: ['document', 'text/markdown'], txt: ['document', 'text/plain'],
+  json: ['data', 'application/json'], bin: ['data', 'application/octet-stream'] };
+const ext = (name) => (name.split('.').pop() || '').toLowerCase();
+const cat = (name) => (TYPES[ext(name)] || ['data'])[0];
+const mime = (f) => (TYPES[ext(f.name)] || [])[1] || f.type || 'application/octet-stream';
+const kind = (name) => ({ image: 'Picture', audio: 'Sound', video: 'Video', data: 'Data' }[cat(name)] || ({ txt: 'Text', md: 'Text', pdf: 'PDF', html: 'Web page', htm: 'Web page' }[ext(name)] || 'Document'));
+const slug = (s) => (s.toLowerCase().replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)) || 'asset';
+const uriFor = (f) => `xtrata:${cat(f.name)}/${slug(f.name)}`;
+
+// ---- state ----
+const RECEIPT_KEY = 'xao-onchain-receipt';            // shared with the current wizard
+const S = { wallet: null, files: [], thumb: null, est: null, estErr: '', estRun: 0,
+  parents: [], owners: {}, ownRun: 0, deps: [], name: '', recipient: '', receipt: localStorage.getItem(RECEIPT_KEY) === '1',
+  jobId: null, job: null, status: null, pinfo: null, pinfoAt: 0, arrived: {}, sent: {}, payAsked: 0, msg: '', err: '', busy: false, health: {} };
+const TERMINAL = ['COMPLETE', 'COMPLETE_WITH_SKIPS', 'CANCELLED', 'EXPIRED'];
+const WORKING = ['FUNDED', 'INSCRIBING', 'INSCRIBED', 'DELIVERING', 'FEE_WAITING', 'RECOVERING'];
+
+function screen() {
+  if (S.jobId && S.job) { const st = S.job.status;
+    if (st === 'COMPLETE' || st === 'COMPLETE_WITH_SKIPS') return 'done';
+    if (st === 'CANCELLED' || st === 'EXPIRED') return 'stopped';
+    if (st === 'NEEDS_FUNDS' && S.job.refundedUstx != null) return 'stopped';   // stopped part-way: refunded, the uploaded parts kept
+    if (st === 'NEEDS_FUNDS' || st === 'NEEDS_RECOVERY') return 'problem';
+    if (st === 'AWAITING_DEPOSIT' || st === 'AWAITING_PARENT') return S.job.cancelRequested ? 'working' : 'turn';
+    return 'working'; }
+  if (S.jobId) return 'loading';
+  return S.files.length ? 'check' : 'file';
+}
+
+// ---- wallet ----
+function setWallet(addr) { S.wallet = addr || null; if (S.parents.length) checkOwners(); render(); }
+async function connect() { const w = W(); if (!w || !w.connect) { S.err = 'No wallet was found in this browser. Install Leather or Xverse, then refresh.'; render(); return null; }
+  try { const a = await w.connect(); if (a) { S.err = ''; setWallet(a); return a; } S.err = 'The wallet connected but gave no address.'; } catch (e) { S.err = 'The wallet did not connect: ' + ((e && e.message) || e); }
+  render(); return null; }
+async function disconnect() { try { const w = W(); if (w && w.disconnect) await w.disconnect(); } catch {} setWallet(null); }
+// The two things only a wallet can do. Kept on window, as on the current wizard, so they can be swapped in tests.
+async function openWallet(addr, ustx) { const w = W(); if (!w || !w.pay) throw new Error('No wallet was found in this browser.');
+  await w.pay({ recipient: addr, amount: String(ustx), network: S.health.net === 'testnet' ? 'testnet' : 'mainnet' }); }
+async function sendParent(jobId, pid) { const w = W(); if (!w || !w.sendInscription) throw new Error('This wallet cannot send an inscription from here.');
+  const core = String((S.pinfo && S.pinfo.core) || '').split('.');
+  // The recipient is always this job's own address. It is never typed or editable, so a parent cannot be sent to the wrong place.
+  return w.sendInscription({ contractAddress: core[0] || 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X', contractName: core[1] || 'xtrata-v3-2-3',
+    tokenId: pid, sender: S.wallet, recipient: S.job.depositAddress, network: S.health.net || 'mainnet' }); }
+window.setWallet = setWallet; window.openWallet = openWallet; window.sendParent = sendParent;
+
+// ---- step 1: the file ----
+function takeFiles(list) { const fs = Array.from(list || []).filter((f) => f && f.size > 0); if (!fs.length) return;
+  S.files = fs; S.name = ''; S.err = ''; S.est = null;
+  if (S.thumb) { try { URL.revokeObjectURL(S.thumb); } catch {} } S.thumb = (fs.length === 1 && cat(fs[0].name) === 'image') ? URL.createObjectURL(fs[0]) : null;
+  render(); quote(); }
+function startOver() { S.files = []; S.est = null; S.estErr = ''; S.parents = []; S.owners = {}; S.deps = []; S.name = ''; S.recipient = '';
+  S.jobId = null; S.job = null; S.status = null; S.pinfo = null; S.arrived = {}; S.sent = {}; S.payAsked = 0; S.msg = ''; S.err = ''; S.busy = false; BAR.pct = BAR.floor = BAR.ceil = 0;
+  if (S.thumb) { try { URL.revokeObjectURL(S.thumb); } catch {} S.thumb = null; } stopPoll(); render(); }
+
+// ---- step 2: the price, the parent, the options ----
+async function quote() { if (!S.files.length) return; const run = ++S.estRun; S.estErr = '';
+  try { const a = A(), many = S.files.length > 1;
+    const e = many ? await a.estimateBatch({ itemsBytes: S.files.map((f) => f.size), parentCount: S.parents.length, marginUstx: '0', receipt: S.receipt })
+      : await a.estimate({ bytes: S.files[0].size, marginUstx: '0', parentCount: S.parents.length, receipt: S.receipt });
+    if (run !== S.estRun) return; S.est = e; } catch (e) { if (run !== S.estRun) return; S.est = null; S.estErr = (e && e.message) || String(e); }
+  render(); }
+async function checkOwners() { const run = ++S.ownRun; const list = [...S.parents];
+  for (const id of list) { if (!S.owners[id] || S.owners[id].state !== 'checking') S.owners[id] = { state: 'checking' }; }
+  render();
+  for (const id of list) { let r = null; try { r = await A().ownerOfChecked(id); } catch { r = { ok: false }; }
+    if (run !== S.ownRun) return;
+    // A read that failed says nothing either way: only a read that worked can call a parent missing or someone else's.
+    S.owners[id] = !r.ok ? { state: 'unknown' } : !r.owner ? { state: 'none' } : (S.wallet && r.owner === S.wallet) ? { state: 'mine' } : { state: S.wallet ? 'other' : 'connect', owner: r.owner }; }
+  render(); if (sheetKind === 'parent') sheetParent(); }
+const parentBlock = () => S.parents.find((id) => ['none', 'other'].includes((S.owners[id] || {}).state));
+
+async function begin() { // Check -> Your turn: make the job. Nothing is paid here.
+  if (S.busy) return; S.err = '';
+  if (!S.wallet) { const a = await connect(); if (!a) return; if (S.parents.length) await checkOwners(); }
+  const bad = parentBlock(); if (bad) { S.err = `Parent #${bad} is not in the wallet you connected.`; render(); return; }
+  if (S.recipient && !ADDR.test(S.recipient)) { S.err = 'The wallet address to send it to does not look right.'; render(); return; }
+  S.busy = true; render();
+  try { const many = S.files.length > 1, to = S.recipient || S.wallet;
+    const base = { marginUstx: '0', fastTrack: true, receipt: S.receipt, user: S.wallet, recipient: to, expectedFunder: S.wallet };
+    const body = many ? { ...base, items: S.files.map((f) => ({ file: f, uri: uriFor(f), mime: mime(f), deps: S.deps, parents: [] })), parents: S.parents, strict: false }
+      : { ...base, file: S.files[0], uri: S.name.trim() || uriFor(S.files[0]), mime: mime(S.files[0]), deps: S.deps, parents: S.parents };
+    const job = await A().createJob(body);
+    S.jobId = job.jobId; S.job = job; S.status = null; S.payAsked = 0; S.sent = {}; S.arrived = {};
+    startPoll(); await tick(); } catch (e) { S.err = (e && e.message) || String(e); }
+  S.busy = false; render(); }
+
+// ---- steps 3 to 5: one steady poll of the job, exactly as the current wizard does ----
+let pollTimer = null;
+function startPoll() { stopPoll(); pollTimer = setInterval(tick, 3000); }
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+async function tick() { if (!S.jobId) return;
+  try { const r = await A().getJob(S.jobId); S.job = r.job; S.status = r.status;
+    const ps = (r.status && r.status.parents) || null; if (ps) (ps.held || []).forEach((p) => { S.arrived[String(p)] = true; });
+    if ((S.job.parents || []).length && !TERMINAL.includes(S.job.status) && Date.now() - S.pinfoAt > 10000) { S.pinfoAt = Date.now();
+      A().parentInfo(S.jobId).then((p) => { S.pinfo = p; (p.parents || []).forEach((x) => { if (x.owner && x.owner === S.job.depositAddress) S.arrived[String(x.id)] = true; }); render(); }).catch(() => {}); }
+    if (TERMINAL.includes(S.job.status)) stopPoll();
+    barSync(); render();
+  } catch (e) { /* a read that failed mid-write: keep polling */ } }
+
+async function pay(el) { S.msg = ''; S.payAsked = Date.now(); render();
+  try { await window.openWallet(S.job.depositAddress, (el && el.dataset && el.dataset.ustx) || (S.status && S.status.requiredUstx) || S.job.requiredUstx); }
+  catch (e) { S.payAsked = 0; S.msg = 'The wallet did not open: ' + ((e && e.message) || e); render(); } }
+async function sendP(pid) { S.msg = ''; if (!S.wallet) { await connect(); return; }
+  S.sent[pid] = 'asking'; render();
+  try { await window.sendParent(S.jobId, pid); S.sent[pid] = 'sent'; S.pinfoAt = 0; }
+  catch (e) { delete S.sent[pid]; S.msg = `Parent #${pid} was not sent: ` + ((e && e.message) || e); }
+  render(); }
+async function stopJob() { closeSheet(); S.msg = '';
+  try { await A().cancelJob(S.jobId); await tick(); startPoll(); } catch (e) { S.msg = (e && e.message) || String(e); render(); } }
+async function carryOn() { S.msg = ''; try { const r = await (S.job.status === 'NEEDS_RECOVERY' ? A().recoverJob(S.jobId) : A().runJob(S.jobId)); if (r && r.error) S.msg = r.error; startPoll(); await tick(); } catch (e) { S.msg = (e && e.message) || String(e); render(); } }
+function receipt() { try { const html = A().getReceiptHtml(S.jobId); if (!html) { S.msg = 'The receipt is not ready yet.'; render(); return; }
+  const w = window.open('', '_blank'); if (w) { w.document.open(); w.document.write(html); w.document.close(); } else window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); } catch (e) { S.msg = 'The receipt did not open.'; render(); } }
+
+// ---- progress bar: a steady creep inside each stage, so a slow confirmation never looks frozen (as on the current wizard) ----
+const BAR = { pct: 0, floor: 0, ceil: 0, at: 0 };
+function barSync() { const j = S.job; if (!j) return; const st = j.status, m = /(\d+)\s*\/\s*(\d+)/.exec(j.progress || '');
+  let b = [BAR.floor, BAR.ceil];
+  if (st === 'FUNDED') b = [6, 14];
+  else if (st === 'INSCRIBING') { if (m) { const f = Math.max(0, Math.min(1, (+m[1]) / ((+m[2]) || 1))); const lo = 16 + 52 * f; b = [lo, Math.min(70, lo + 6)]; } else b = [16, 70]; }
+  else if (st === 'INSCRIBED') b = [70, 76]; else if (st === 'DELIVERING') b = [76, 97]; else if (st === 'RECOVERING') b = [55, 95];
+  else if (st === 'COMPLETE' || st === 'COMPLETE_WITH_SKIPS') b = [100, 100];
+  if (b[0] > BAR.floor || b[1] !== BAR.ceil) BAR.at = Date.now(); BAR.floor = b[0]; BAR.ceil = b[1]; if (BAR.pct < b[0]) BAR.pct = b[0]; }
+setInterval(() => { const el = document.getElementById('barFill'); if (!el) return;
+  const span = Math.max(0, BAR.ceil - BAR.floor), t = Math.min(1, (Date.now() - BAR.at) / 40000);
+  BAR.pct = Math.max(BAR.pct, Math.min(BAR.ceil - 0.5, BAR.floor + span * (1 - Math.pow(1 - t, 2)) * 0.92), BAR.floor); if (BAR.ceil >= 100) BAR.pct = 100;
+  el.style.width = BAR.pct.toFixed(1) + '%'; el.parentElement.setAttribute('aria-valuenow', String(Math.round(BAR.pct))); }, 500);
+// Countdowns are filled in each second without redrawing the screen.
+setInterval(() => { document.querySelectorAll('[data-until]').forEach((el) => { const r = Number(el.dataset.until) - Date.now();
+  el.textContent = r > 0 ? Math.floor(r / 60000) + ':' + String(Math.floor(r / 1000) % 60).padStart(2, '0') : '0:00'; }); }, 1000);
+// The engine is this tab: closing it mid-job stops the work until the page is opened again.
+window.addEventListener('beforeunload', (e) => { if (S.job && (WORKING.includes(S.job.status) || S.job.status === 'AWAITING_PARENT')) { e.preventDefault(); e.returnValue = ''; return ''; } });
+
+// =====================================================================================================================
+// Drawing. One function builds the whole screen from the state; the page is only touched when something changed.
+// =====================================================================================================================
+const STEPS = ['File', 'Check', 'Your turn', 'Inscribing', 'Done'];
+const todo = (state, title, sub, tag, button) => `<li class="${state}"><div class="hd"><span class="ring">${state === 'done' ? TICK : ''}</span><div class="tx"><div class="t"><b>${title}</b>${tag ? `<span class="tag">${tag}</span>` : ''}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div></div>${button || ''}</li>`;
+const fileName = () => { const j = S.job; if (S.files.length === 1) return S.files[0].name; if (S.files.length > 1) return S.files.length + ' files'; if (j && j.items) return j.items.length + ' files'; return (j && j.file) || 'Your file'; };
+const thumbHtml = (cls = '') => S.thumb ? `<img class="thumb ${cls}" src="${S.thumb}" alt="Preview of ${esc(fileName())}" />` : `<span class="thumb ${cls}">${ICON.doc}</span>`;
+function fileCard(small) { const j = S.job, n = S.files.length || (j && j.items ? j.items.length : 1); const bytes = S.files.length ? S.files.reduce((a, f) => a + f.size, 0) : (j ? j.bytes : 0);
+  const k = n > 1 ? `${n} files · ${size(bytes)}` : `${S.files.length ? kind(S.files[0].name) : kind((j && j.file) || '')} · ${size(bytes)}`;
+  return `<div class="card file${small ? ' ctx' : ''}">${thumbHtml(small ? 'sm' : '')}<div><b>${esc(fileName())}</b><span class="k">${k}</span>${small ? '' : '<div><button class="link" data-act="pick">Change file</button></div>'}</div></div>`; }
+function parentTrack(stage) { const ps = S.job ? (S.job.parents || []) : S.parents; if (!ps.length) return '';
+  const names = ['In your wallet', 'Held for this job', 'Back in your wallet'];
+  return `<div class="card track"><div class="cap">Your ${plural(ps.length, 'parent')} #${ps.map(esc).join(', #')}</div><ol>${names.map((n, i) => `<li class="${i === stage ? 'on' : i < stage ? 'past' : ''}">${n}</li>`).join('')}</ol><p>Borrowed for the inscription only. ${ps.length > 1 ? 'They always come' : 'It always comes'} back to you.</p></div>`; }
+
+function view() { const sc = screen(), j = S.job, st = S.status || {};
+  const v = { at: 0, you: false, title: '', sub: '', main: '', side: '', foot: '', hint: ['', '', '', '', ''] };
+  const links = (stop) => `<div class="links"><button class="link" data-act="how">How this works</button>${stop ? '<button class="link amb" data-act="askStop">Stop and refund</button>' : '<button class="link" data-act="jobs">Past jobs</button>'}</div>`;
+  const msg = (S.msg ? `<div class="err" role="alert">${esc(S.msg)}</div>` : '') + (S.err ? `<div class="err" role="alert">${esc(S.err)}</div>` : '');
+
+  if (sc === 'file' || sc === 'loading') { v.at = 0; v.title = 'What do you want to inscribe?'; v.sub = 'Pictures, text, documents, sound. One file or several.';
+    v.main = sc === 'loading' ? '<div class="card"><span class="spin"></span> Opening your job…</div>' : `<button class="drop" id="drop" data-act="pick"><span style="color:var(--teal)">${ICON.up}</span><b>Choose a file</b><span>or drop it here</span></button>`;
+    v.foot = msg + links(false); return v; }
+
+  if (sc === 'check') { v.at = 1; v.title = 'Check it over'; v.sub = 'This exact file goes on-chain. It cannot be changed afterwards.';
+    const many = S.files.length > 1, e = S.est;
+    const price = e ? `<button class="card" data-act="price" aria-label="Price, ${stx(e.requiredUstx)}. See what is in it."><span class="price"><span style="font-size:15px;color:var(--soft)">Price</span><b>${stx(e.requiredUstx)}</b></span><span class="note" style="display:block;text-align:right;margin-top:4px">What isn't used comes back to you</span></button>`
+      : `<div class="card">${S.estErr ? `<span class="err">${esc(S.estErr)}</span>` : '<span class="spin"></span> Working out the price…'}</div>`;
+    const pState = S.parents.length ? (parentBlock() ? 'Not in your wallet' : '#' + S.parents.join(', #')) : 'Optional';
+    const oSet = [S.name && 'name', S.recipient && 'another wallet', S.receipt && 'receipt', S.deps.length && 'links'].filter(Boolean);
+    v.main = (many ? `<div class="card"><ul class="files">${S.files.map((f) => `<li><span>${esc(f.name)}</span><span>${size(f.size)}</span></li>`).join('')}</ul><button class="link" data-act="pick">Change files</button></div>` : fileCard(false)) + price
+      + `<button class="row${S.parents.length ? ' set' : ''}" data-act="parent"><span>Link a parent</span><span${parentBlock() ? ' style="color:var(--bad)"' : ''}>${esc(pState)}</span></button>`
+      + `<button class="row${oSet.length ? ' set' : ''}" data-act="options"><span>More options</span><span>${oSet.length ? esc(oSet.join(', ')) : (many ? 'Receipt, wallet…' : 'Name, receipt…')}</span></button>`;
+    v.side = '';
+    v.foot = msg + `<button class="btn" data-act="begin" ${(!e || S.busy) ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span> One moment…' : S.wallet ? 'Continue' : 'Connect wallet to continue'}</button>`;
+    v.hint[0] = esc(fileName()); return v; }
+
+  // From here on there is a job.
+  const parents = (j.parents || []).map(String), need = st.requiredUstx || j.requiredUstx;
+  const paid = !!(st.funded || j.depositReceivedUstx || j.fundedAt || (j.status !== 'AWAITING_DEPOSIT'));
+  const held = (p) => !!S.arrived[p];
+  // Part of the payment arrived (sent short, or in two goes): say so, and ask only for the rest.
+  const got = paid ? 0n : BigInt(st.balanceUstx || '0'), rest = got > 0n && got < BigInt(need) ? (BigInt(need) - got).toString() : need;
+  v.hint[0] = esc(fileName()); v.hint[1] = stx(j.requiredUstx);
+  const payItem = () => paid ? todo('done', `Paid ${stx(j.depositReceivedUstx || need)}`, 'Arrived')
+    : st.pending ? todo('wait', `Pay ${stx(need)}`, 'Seen. Waiting for the network to confirm it.', 'Confirming…')
+    : got > 0n ? todo('you', `Pay ${stx(rest)} more`, `${stx(got)} has arrived. The rest is still needed.`, 'YOUR TURN', `<button class="btn small" data-act="pay" data-ustx="${esc(rest)}">Open wallet to pay the rest</button>`)
+    : todo('you', `Pay ${stx(need)}`, S.payAsked ? 'Approve it in your wallet. This updates by itself.' : `From your wallet ${esc(short(j.expectedFunder || S.wallet))}`, 'YOUR TURN', `<button class="btn small" data-act="pay">${S.payAsked ? 'Open wallet again' : 'Open wallet to pay'}</button>`);
+  const parentItem = (p, working) => { const own = S.pinfo && (S.pinfo.parents || []).find((x) => String(x.id) === p); const owner = own && own.owner;
+    if (held(p) || working) return todo('done', `Parent #${esc(p)} sent`, working && j.status !== 'DELIVERING' ? 'Held for this job' : 'Held for this job');
+    if (!paid) return todo('later', `Send parent #${esc(p)}`, 'After your payment arrives', 'Next');
+    if (S.sent[p] === 'sent') return todo('wait', `Send parent #${esc(p)}`, 'Sent. Waiting for the network to confirm it.', 'Confirming…');
+    const left = j.fundedAt && S.health.parentWindowMs ? `If it has not arrived in <b data-until="${Date.parse(j.fundedAt) + S.health.parentWindowMs}"></b>, everything is returned.` : 'To this job, from your wallet.';
+    if (owner && S.wallet && owner !== S.wallet) return todo('you', `Send parent #${esc(p)}`, `It is in another wallet (${esc(short(owner))}). Connect that wallet to send it.`, 'YOUR TURN', '<button class="btn small second" data-act="wallet">Change wallet</button>');
+    return todo('you', `Send parent #${esc(p)}`, S.sent[p] === 'asking' ? 'Approve it in your wallet.' : left, 'YOUR TURN', `<button class="btn small" data-act="sendParent" data-id="${esc(p)}" ${S.sent[p] === 'asking' ? 'disabled' : ''}>Send #${esc(p)} now</button>`); };
+  const weItem = (state) => todo(state, 'We inscribe it', state === 'wait' ? 'Your browser is doing the work' : state === 'done' ? 'Finished' : 'Nothing for you to do', state === 'wait' ? 'Working…' : state === 'later' ? 'Next' : '');
+
+  if (sc === 'turn') { v.at = 2; v.you = true;
+    const left = (paid ? 0 : 1) + parents.filter((p) => !held(p)).length;
+    const waiting = (!paid && st.pending) || (paid && parents.every((p) => held(p) || S.sent[p] === 'sent'));
+    v.title = waiting ? 'Waiting for the network' : left > 1 ? `${left === 2 ? 'Two' : left === 3 ? 'Three' : left} things needed from you` : paid ? 'One more thing from you' : 'One thing needed from you';
+    v.sub = waiting ? 'Nothing to do. This moves on by itself.' : paid ? 'Your payment has arrived.' : left > 1 ? 'One at a time. Then we do the rest.' : 'Then we do the rest.';
+    const closes = j.createdAt && S.health.windowMs ? Date.parse(j.createdAt) + S.health.windowMs * 12 : 0;
+    const until = (!paid && closes && closes - Date.now() < 600000) ? `<p class="note" style="margin:0">Nothing sent yet? This job closes itself in <b data-until="${closes}"></b>.</p>` : '';
+    v.main = `<ul class="todo">${payItem()}${parents.map((p) => parentItem(p, false)).join('')}${weItem('later')}</ul>` + until;
+    v.side = fileCard(true) + parentTrack(parents.length && parents.every(held) ? 1 : 0);
+    v.foot = msg + `<div class="links"><button class="link" data-act="${paid ? 'how' : 'manual'}">${paid ? 'How this works' : 'Pay another way'}</button><button class="link amb" data-act="askStop">${paid || st.pending || got > 0n ? 'Stop and refund' : 'Cancel this job'}</button></div>`;
+    v.hint[2] = waiting ? 'Confirming' : `${left} ${plural(left, 'thing')} needed`; return v; }
+
+  if (sc === 'working') { v.at = 3; const stopping = !!j.cancelRequested || j.status === 'RECOVERING';
+    const m = /(\d+)\s*\/\s*(\d+)/.exec(j.progress || ''), bi = st.batch && st.batch.items && st.batch.items.length ? st.batch : null;
+    const head = stopping ? 'Stopping' : (j.status === 'DELIVERING' || j.status === 'INSCRIBED') ? (bi ? 'Sending them to you' : 'Sending it to you') : bi ? `File ${Math.min(bi.total, bi.items.filter((i) => i.tokenId).length + 1)} of ${bi.total}` : (j.status === 'INSCRIBING' && m && +m[2] > 1) ? `Part ${m[1]} of ${m[2]}` : j.status === 'DELIVERING' || j.status === 'INSCRIBED' ? 'Sending it to you' : j.status === 'FUNDED' ? 'Starting' : 'Inscribing';
+    v.title = stopping ? 'Stopping and refunding' : 'Inscribing'; v.sub = 'Keep this tab open until it finishes.';
+    const la = window.XtrataUI && window.XtrataUI.lastActivity ? window.XtrataUI.lastActivity(j) : null;
+    v.main = `<div class="card prog"><div class="hd"><b>${esc(head)}</b><span>${la && la.stalled ? 'Slower than usual' : ''}</span></div><div class="bar" role="progressbar" aria-label="${stopping ? 'Stopping' : 'Inscribing'}" aria-valuemin="0" aria-valuemax="100"><i id="barFill"></i></div>${j.progress && !/deposit received/i.test(j.progress) && j.status !== 'AWAITING_PARENT' && j.status !== 'FUNDED' ? `<div class="step">${esc(j.progress.charAt(0).toUpperCase() + j.progress.slice(1))}</div>` : ''}</div>`
+      + (stopping ? '' : `<ul class="todo">${todo('done', `Paid ${stx(j.depositReceivedUstx || need)}`, 'Arrived')}${parents.map((p) => parentItem(p, true)).join('')}${weItem('wait')}</ul>`)
+      + (j.error ? `<div class="err">${esc(j.error)}</div>` : '');
+    v.side = fileCard(true) + parentTrack(stopping ? 1 : (j.parentReturnTxs && j.parentReturnTxs.length ? 2 : 1));
+    const canStop = !stopping && ['FUNDED', 'INSCRIBING'].includes(j.status) && !j.tokenId && !(j.items || []).some((i) => i.tokenId);
+    v.foot = msg + links(canStop); v.hint[2] = 'All done'; v.hint[3] = esc(head); return v; }
+
+  if (sc === 'done') { v.at = 5; const toks = j.items ? j.items.filter((i) => i.tokenId).map((i) => String(i.tokenId)) : (j.tokenId ? [String(j.tokenId)] : []);
+    const skipped = j.items ? j.items.length - toks.length : 0, away = j.recipient && j.user && j.recipient !== j.user;
+    v.title = ''; v.main = `<div class="hero">${thumbHtml()}<span class="pill">${TICK} Inscribed</span><h1>${toks.length > 3 ? `${toks.length} inscriptions` : '#' + toks.map(esc).join(' · #')}</h1></div>`
+      + `<div class="card kv"><div><span>Your ${plural(toks.length, 'inscription')}</span><b>${away ? 'Sent to ' + esc(short(j.recipient)) : 'In your wallet'}</b></div>`
+      + (toks.length > 3 ? `<div><span>Numbers</span><b>#${esc(toks[0])} to #${esc(toks[toks.length - 1])}</b></div>` : '')
+      + (parents.length ? `<div><span>${plural(parents.length, 'Parent')} #${parents.map(esc).join(', #')}</span><b>Back in your wallet</b></div>` : '')
+      + (skipped ? `<div><span>Not inscribed</span><b>${skipped} ${plural(skipped, 'file')}, cost returned</b></div>` : '')
+      + (j.refundedUstx != null ? `<div><span>Returned to you</span><b>${stx(j.refundedUstx || '0')}</b></div>` : '') + '</div>';
+    v.side = parentTrack(2);
+    v.foot = msg + `<div class="two">${toks.length ? `<a class="btn" href="/x/${esc(toks[0])}" target="_blank" rel="noopener">View it</a>` : ''}<button class="btn second" data-act="receipt">Receipt</button></div><button class="link center" data-act="again">Inscribe another</button>`;
+    v.hint[2] = 'All done'; return v; }
+
+  if (sc === 'stopped') { v.at = 2; const got = BigInt(j.depositReceivedUstx || '0') > 0n || BigInt(st.balanceUstx || '0') > 0n, part = j.status === 'NEEDS_FUNDS', back = part || j.recoveryCompletedAt || !j.hasKey;
+    const pu = (j.partialUpload || [])[0];
+    v.title = 'Stopped'; v.sub = 'Nothing was inscribed.';
+    v.main = `<ul class="todo">${todo(back ? 'done' : 'wait', back ? 'Everything is back with you' : got ? 'Sending everything back' : 'Nothing had arrived', back ? (parents.length ? 'Your payment and your parent, to the wallet they came from' : 'To the wallet it came from')
+        : got ? 'Keep this tab open until this is ticked' : 'If a payment lands late, this page sends it straight back', back ? '' : got ? 'Working…' : '')}</ul>`
+      + (j.refundedUstx != null ? `<div class="card kv"><div><span>Returned to you</span><b>${stx(j.refundedUstx || '0')}</b></div></div>` : '') + (j.recoveryWarning ? `<p class="note">${esc(j.recoveryWarning)}</p>` : '')
+      + (part ? `<p class="note" style="margin:0">${pu && pu.total ? `${esc(pu.uploaded)} of ${esc(pu.total)} parts` : 'Part'} of this file ${pu && pu.total ? 'are' : 'is'} already on-chain and paid for. To finish it later instead of starting again, open <a href="/wizard/" target="_blank" rel="noopener">the full job list</a>.</p>` : '');
+    v.side = fileCard(true) + parentTrack(back ? 2 : 1);
+    v.foot = msg + `<button class="btn" data-act="again">Start again</button>` + links(false); return v; }
+
+  // problem: the job is paused and needs the person. The current wizard keeps the full set of repair tools.
+  v.at = 2; v.you = true; const funds = j.status === 'NEEDS_FUNDS';
+  v.title = funds ? 'It needs a little more' : 'This job needs finishing'; v.sub = funds ? 'Network fees went up while it was working. Nothing is lost.' : 'Everything is safe on this job\'s own address. Bring it back with one press.';
+  v.main = `<ul class="todo">${todo('done', `Paid ${stx(j.depositReceivedUstx || need)}`, 'Arrived')}`
+    + (funds ? todo('you', 'Top up this job', esc(j.keepKeyReason || 'Send a little more STX to the address below, then carry on.'), 'YOUR TURN', `<div class="copy" style="margin-top:12px"><span class="mono">${esc(j.depositAddress)}</span><button data-act="copy" data-text="${esc(j.depositAddress)}">Copy</button></div><button class="btn small" data-act="carryOn">I've topped it up. Carry on</button>`)
+      : todo('you', 'Return everything to me', esc(j.keepKeyReason || 'Sends back any inscriptions first, then the STX.'), 'YOUR TURN', `<button class="btn small" data-act="carryOn">Return it now</button>`)) + '</ul>'
+    + (j.error ? `<div class="err">${esc(j.error)}</div>` : '');
+  v.side = fileCard(true) + parentTrack(1);
+  v.foot = msg + `<div class="links"><a class="link" href="/wizard/" target="_blank" rel="noopener">More tools for this job</a>${funds ? '<button class="link amb" data-act="askStop">Stop and refund</button>' : ''}</div>`;
+  v.hint[2] = 'Needs you'; return v; }
+
+let lastHtml = {};
+function put(id, html) { if (lastHtml[id] === html) return; lastHtml[id] = html; $(id).innerHTML = html; }
+function render() { const v = view();
+  const cls = (i) => i < v.at ? 'done' : i === v.at ? ('on' + (v.you ? ' you' : '')) : '';
+  put('#strip', STEPS.map((n, i) => `<li class="${cls(i)}"${i === v.at ? ' aria-current="step"' : ''}>${n}${i < v.at ? '<span class="vh"> done</span>' : ''}</li>`).join(''));
+  put('#rail', `<ol>${STEPS.map((n, i) => `<li class="${cls(i)}"${i === v.at ? ' aria-current="step"' : ''}><span class="ring">${i < v.at ? TICK : ''}</span><span><b>${n}</b>${v.hint[i] ? `<small>${v.hint[i]}</small>` : ''}</span></li>`).join('')}</ol>`);
+  put('#main', (v.title ? `<div><h1>${v.title}</h1>${v.sub ? `<p class="sub">${v.sub}</p>` : ''}</div>` : '') + v.main);
+  const before = lastHtml['#main']; put('#side', v.side); put('#foot', v.foot);
+  if (before !== undefined && before !== lastHtml['#main']) { const y = document.querySelector('#main .you .btn') || document.querySelector('#main h1'); if (y && y.scrollIntoView) y.scrollIntoView({ block: 'nearest' }); }
+  $('#walletBtn').innerHTML = S.wallet ? `<span class="dot" aria-hidden="true"></span>${esc(short(S.wallet))}` : 'Connect wallet';
+  const el = document.getElementById('barFill'); if (el && !el.style.width) el.style.width = BAR.pct.toFixed(1) + '%';
+  document.title = (screen() === 'turn' ? 'Your turn · ' : screen() === 'working' ? 'Inscribing · ' : screen() === 'done' ? 'Done · ' : '') + 'Xtrata Inscribe'; }
+
+// =====================================================================================================================
+// Sheets: the few things that are optional or rare live here, so the main screen stays short.
+// =====================================================================================================================
+const sheet = $('#sheet'); let sheetKind = '';
+function openSheet(k, html) { sheetKind = k; sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+function closeSheet() { sheetKind = ''; if (sheet.open) sheet.close(); }
+sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+sheet.addEventListener('close', () => { sheetKind = ''; });
+const doneBtn = '<div class="stack"><button class="btn" data-act="close">Done</button></div>';
+function sheetParent() { const keep = sheet.querySelector('#pIn') ? sheet.querySelector('#pIn').value : S.parents.join(', ');
+  const line = (id) => { const o = S.owners[id] || { state: 'checking' };
+    return `<div class="note" style="margin-top:8px;color:${{ mine: 'var(--ok)', none: 'var(--bad)', other: 'var(--bad)' }[o.state] || 'var(--mut)'}">#${esc(id)}: ${{ checking: 'checking…', mine: 'in your wallet ✓', none: 'no such inscription', other: `in another wallet (${esc(short(o.owner))})`, connect: 'connect your wallet to check it is yours', unknown: 'could not be checked just now. It is checked again before you pay.' }[o.state]}</div>`; };
+  openSheet('parent', `<h2 id="sheetTitle">Link a parent</h2><p>A parent is an inscription you own that this one belongs under. It is borrowed while this is inscribed, then comes straight back.</p>
+    <label for="pIn">Parent number</label><input type="text" id="pIn" inputmode="numeric" autocomplete="off" placeholder="134" value="${esc(keep)}" />
+    <div id="pState">${S.parents.map(line).join('')}</div>
+    <div class="stack"><button class="btn" data-act="close">Done</button>${S.parents.length ? '<button class="btn second" data-act="noParent">Remove parent</button>' : ''}</div>`);
+  const input = sheet.querySelector('#pIn'); let t = null;
+  input.oninput = () => { clearTimeout(t); t = setTimeout(() => { const list = [...new Set(ids(input.value))];
+    if (!list.every((d) => /^\d+$/.test(d))) { sheet.querySelector('#pState').innerHTML = '<div class="err" style="margin-top:8px">Numbers only, like 134.</div>'; return; }
+    if (list.join() === S.parents.join()) return; S.parents = list; S.owners = {}; quote(); if (list.length) checkOwners(); else { render(); sheetParent(); } }, 500); }; }
+function sheetOptions() { const many = S.files.length > 1;
+  openSheet('options', `<h2 id="sheetTitle">More options</h2><p>All optional. Leave them alone and it simply comes to your wallet.</p>
+    ${many ? '' : `<label for="oName">Name on-chain</label><input type="text" id="oName" autocomplete="off" value="${esc(S.name || uriFor(S.files[0]))}" />`}
+    <label for="oTo">Send it to a different wallet</label><input type="text" id="oTo" autocomplete="off" placeholder="SP… (leave empty for your own)" value="${esc(S.recipient)}" />
+    <label for="oDeps">Built from other inscriptions</label><input type="text" id="oDeps" inputmode="numeric" autocomplete="off" placeholder="Their numbers, if any" value="${esc(S.deps.join(', '))}" />
+    <label class="check"><input type="checkbox" id="oRec" ${S.receipt ? 'checked' : ''} /> Also inscribe the receipt (costs a little more)</label>
+    <div class="err" id="oErr"></div>${'<div class="stack"><button class="btn" data-act="saveOptions">Done</button></div>'}`); }
+function saveOptions() { const g = (id) => sheet.querySelector(id), to = g('#oTo').value.trim(), deps = [...new Set(ids(g('#oDeps').value))];
+  if (to && !ADDR.test(to)) { g('#oErr').textContent = 'That wallet address does not look right.'; return; }
+  if (!deps.every((d) => /^\d+$/.test(d))) { g('#oErr').textContent = 'Inscription numbers only, like 134.'; return; }
+  if (g('#oName')) { const n = g('#oName').value.trim(); S.name = n === uriFor(S.files[0]) ? '' : n; }
+  S.recipient = to; S.deps = deps; const rec = g('#oRec').checked; if (rec !== S.receipt) { S.receipt = rec; localStorage.setItem(RECEIPT_KEY, rec ? '1' : '0'); quote(); }
+  closeSheet(); render(); }
+function sheetPrice() { const e = S.est; if (!e) return; const big = (...k) => k.reduce((a, x) => a + BigInt(e[x] || '0'), 0n).toString();
+  const proto = big(e.items ? 'sumProtocol' : 'protocolFee', 'receiptProtocol'), net = (BigInt(e.requiredUstx) - BigInt(proto) - BigInt(e.agentFeeUstx || '0')).toString();
+  openSheet('price', `<h2 id="sheetTitle">What is in the price</h2><p>You pay once. Network fees are set aside in full, and whatever is not used is sent back to you when it finishes.</p>
+    <div class="card kv" style="background:var(--bg)"><div><span>Xtrata fee</span><b>${stx(proto)}</b></div><div><span>Set aside for network fees</span><b>${stx(net)}</b></div><div><span>Wizard fee (${esc(e.agentFeePct)}%)</span><b>${stx(e.agentFeeUstx || '0')}</b></div><div><span>You pay</span><b>${stx(e.requiredUstx)}</b></div></div>${doneBtn}`); }
+function sheetHow() { openSheet('how', `<h2 id="sheetTitle">How this works</h2><ol class="how">
+    <li><span class="n">1</span><span><b>You pay once</b>, to an address your own browser makes just for this job. Only this browser can use it. Xtrata cannot.</span></li>
+    <li><span class="n">2</span><span><b>Your browser inscribes the file</b> from that address. That is why this tab stays open.</span></li>
+    <li><span class="n">3</span><span><b>Everything comes to your wallet:</b> the inscription, your parent if you linked one, and whatever was not spent.</span></li>
+    <li><span class="n">4</span><span><b>You can stop</b> before it is inscribed and get back what is left.</span></li></ol>
+    ${S.jobId ? `<p class="note" style="margin-top:14px">Stuck? <button class="link" style="min-height:0;display:inline" data-act="diag">Copy the details for support</button>. They never include a key.</p>` : ''}${doneBtn}`); }
+function sheetStop() { const p = (S.job.parents || []).length, st = S.status || {};
+  if (S.job.status === 'AWAITING_DEPOSIT' && !st.funded && !st.pending && !(BigInt(st.balanceUstx || '0') > 0n)) return openSheet('stop', `<h2 id="sheetTitle">Cancel this job?</h2><p>Nothing has been paid, so there is nothing to return. If you have already approved a payment in your wallet, it is sent straight back when it lands.</p>
+    <div class="stack"><button class="btn warn" data-act="stop">Cancel this job</button><button class="btn second" data-act="close">Keep going</button></div>`);
+  openSheet('stop', `<h2 id="sheetTitle">Stop and get everything back?</h2><p>It stops at the next safe point. Whatever is left${p ? ', and your parent,' : ''} goes back to the wallet that paid. Nothing is inscribed. Keep this tab open until it says Stopped.</p>
+    <div class="stack"><button class="btn warn" data-act="stop">Stop and refund me</button><button class="btn second" data-act="close">Keep going</button></div>`); }
+function sheetManual() { const j = S.job, need = (S.status && S.status.requiredUstx) || j.requiredUstx;
+  openSheet('manual', `<h2 id="sheetTitle">Pay another way</h2><p>Send exactly this amount to this job's address, from the wallet you connected (${esc(short(j.expectedFunder))}). A payment from any other wallet is sent back.</p>
+    <label>Amount</label><div class="copy"><b>${stx(need)}</b><button data-act="copy" data-text="${esc((Number(need) / 1e6).toString())}">Copy</button></div>
+    <label>Address</label><div class="copy"><span class="mono">${esc(j.depositAddress)}</span><button data-act="copy" data-text="${esc(j.depositAddress)}">Copy</button></div>${doneBtn}`); }
+async function sheetJobs() { let jobs = []; try { jobs = await A().listJobs(); } catch {}
+  const word = (s) => ({ COMPLETE: 'Done', COMPLETE_WITH_SKIPS: 'Done', CANCELLED: 'Stopped', EXPIRED: 'Stopped', AWAITING_DEPOSIT: 'Waiting for payment', AWAITING_PARENT: 'Waiting for parent', NEEDS_FUNDS: 'Needs you', NEEDS_RECOVERY: 'Needs you' }[s] || 'Working');
+  openSheet('jobs', `<h2 id="sheetTitle">Past jobs</h2><p>Kept in this browser only.</p>${jobs.length ? `<div class="card kv" style="background:var(--bg)">${jobs.slice(0, 30).map((j) => `<div><span>${esc(j.items ? j.items.length + ' files' : (j.file || j.uri || 'File'))}${j.tokenId ? ' · #' + esc(j.tokenId) : ''}</span><b><button class="link" style="min-height:44px" data-act="openJob" data-id="${esc(j.jobId)}">${word(j.status)}</button></b></div>`).join('')}</div>` : '<p class="note">Nothing yet.</p>'}
+    <div class="stack"><button class="btn" data-act="close">Done</button><a class="link center" href="/wizard/" target="_blank" rel="noopener">Open the full job list</a></div>`); }
+function openJob(id) { closeSheet(); startOver(); S.jobId = id; render(); startPoll(); tick(); }
+
+// ---- every press on the page comes through here ----
+const ACT = { pick: () => $('#picker').click(), begin, pay, sendParent: (el) => sendP(el.dataset.id), askStop: sheetStop, stop: stopJob, carryOn, receipt, again: startOver,
+  parent: () => { sheetParent(); if (S.parents.length && !Object.keys(S.owners).length) checkOwners(); }, options: sheetOptions, saveOptions, price: sheetPrice, how: sheetHow, manual: sheetManual, jobs: sheetJobs, openJob: (el) => openJob(el.dataset.id), close: closeSheet,
+  noParent: () => { S.parents = []; S.owners = {}; closeSheet(); quote(); render(); },
+  wallet: () => { if (!S.wallet) return connect(); openSheet('wallet', `<h2 id="sheetTitle">Your wallet</h2><div class="copy"><span class="mono">${esc(S.wallet)}</span><button data-act="copy" data-text="${esc(S.wallet)}">Copy</button></div><div class="stack"><button class="btn" data-act="close">Done</button><button class="btn second" data-act="disconnect">Disconnect</button></div>`); },
+  disconnect: () => { closeSheet(); disconnect(); },
+  copy: async (el) => { try { await navigator.clipboard.writeText(el.dataset.text); el.textContent = 'Copied'; setTimeout(() => { el.textContent = 'Copy'; }, 1200); } catch {} },
+  diag: (el) => { try { window.XtrataUI.copyDiagnostics(S.jobId, el); } catch {} } };
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el); } });
+$('#picker').onchange = (e) => { takeFiles(e.target.files); e.target.value = ''; };
+['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.remove('over'); if (ev === 'drop') takeFiles(e.dataTransfer && e.dataTransfer.files); }));
+
+// ---- start: restore the wallet, and go straight back into a job that was left unfinished here ----
+(async () => { render();
+  try { S.health = await A().health(); } catch (e) { S.err = (e && e.message) || String(e); }
+  try { const w = W(), a = w && w.getAddress && w.getAddress(); if (a) S.wallet = a; } catch {}
+  try { const open = (await A().listJobs()).filter((j) => !TERMINAL.includes(j.status) && (j.origin || 'wizard') === 'wizard' && !j.sunoPlayer);
+    // A job nobody paid for is not worth being dragged back into; one that holds a payment or a parent always is.
+    const live = open.find((j) => j.status !== 'AWAITING_DEPOSIT' && !(j.status === 'NEEDS_FUNDS' && j.refundedUstx != null)) || null;
+    if (live) { S.jobId = live.jobId; startPoll(); tick(); } } catch {}
+  render(); })();
+</script>
+</body>
+</html>
