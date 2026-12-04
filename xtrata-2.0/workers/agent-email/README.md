@@ -67,12 +67,17 @@ silently dropped would permanently inscribe an orphan entry and report success.
    a From of `boardy@boardy.ai`), so allowlisting the envelope would reject the
    sender and tell their platform the address does not accept mail.
 
-   The Worker still reads the envelope: it requires the two to share an
-   organisational domain, which is relaxed DMARC alignment done by hand. A From
-   header on its own is forgeable, and Cloudflare's gate rejects only mail that
-   fails **both** SPF and DKIM, so it will pass a message whose DKIM is valid for
-   some unrelated domain. That alignment check is ours to make, it is not full
-   DMARC, and the spend caps remain what actually bounds the damage.
+   The Worker still reads the envelope and requires the two to share an
+   organisational domain, but that is a filter and not the authentication. A
+   From header on its own is forgeable, and Cloudflare's gate rejects only mail
+   that fails **both** SPF and DKIM, so it passes a message whose DKIM is valid
+   for some unrelated domain.
+
+   What authenticates is `dkim.ts`: the Worker verifies the message itself and
+   requires a DKIM signature whose `d=` is exactly the From address's domain,
+   covering the From header and the whole body, against the key in that domain's
+   DNS. A sender whose mail is not signed by their own From domain cannot use
+   this address, and there is no setting to relax that.
 
 4. **`AGENT_EMAIL_FORWARD_TO`** is the mailbox anything unacted-on goes to. It
    must be a verified destination address, meaning the mailbox Email Routing
@@ -104,15 +109,17 @@ The parsing is unit tested without the runtime: `npx vitest run workers/agent-em
 
 ## What bounds the damage
 
-The allowlist is not proof of identity. Cloudflare rejects inbound mail failing
-both SPF and DKIM before it reaches this Worker, so the envelope sender has
-passed authentication for its domain, but a sender sharing a provider with the
-allowlisted address could in principle pass the same checks.
+A message has to be on the allowlist and carry a valid DKIM signature from its
+own From domain (`dkim.ts`). That establishes that the mail left that domain's
+mail system with this body. It does not establish that the sender meant it: an
+agent that will email whatever a third party talks it into produces a genuine
+signature over someone else's content.
 
-So the allowlist is a filter, not a guarantee. What actually bounds the damage
-is the spend caps on `/agent/inscribe`: 0.1 STX per inscription, 1 STX a day,
-5 STX lifetime, 20 an hour, 16384 bytes. Worst case is a stranger burning the
-lifetime cap, not the wallet.
+So the spend caps on `/agent/inscribe` still bound the cost: 0.1 STX per
+inscription, 1 STX a day, 5 STX lifetime, 20 an hour, 16384 bytes. They do not
+bound what gets written. Each of those inscriptions is permanent and comes from
+a wallet with a name attached, so the worst case is not a spent cap, it is up to
+a lifetime cap's worth of content nobody can remove.
 
 Two kill switches: `AGENT_EMAIL_DISABLED = "1"` on this Worker stops the email
 path; `AGENT_WALLET_DISABLED = "1"` on the Pages project stops everything.

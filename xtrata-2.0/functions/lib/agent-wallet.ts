@@ -451,29 +451,69 @@ export const checkSpend = (params: {
   return { ok: true, state };
 };
 
+/**
+ * Reserve a spend, or return null if a cap would be crossed.
+ *
+ * The caps are enforced HERE, inside the insert, and not by the checkSpend that
+ * runs earlier. That earlier check reads the ledger and this used to write to
+ * it several network round trips later, with nothing joining the two: twenty
+ * requests arriving together all read the same totals, all passed, and all
+ * reserved. checkSpend is still worth running first, because it refuses cheaply
+ * and says why, but it is advice. This statement is the rule.
+ *
+ * One INSERT ... SELECT ... WHERE is a single SQLite statement, so the sums it
+ * reads and the row it writes cannot be separated by another writer. The same
+ * rows count as in readSpendState: everything not explicitly 'failed'.
+ *
+ * Fails closed: if the database does not report that a row was written, the
+ * answer is null and nothing is signed.
+ */
 export const reserveSpend = async (params: {
   env: Env;
   agent: string;
+  limits: AgentLimits;
   costMicroStx: bigint;
   bytes: number;
   codec: string;
   now: number;
-}) => {
+}): Promise<string | null> => {
+  await ensureLedger(params.env);
   const id = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
-  await run(
+  const cost = Number(params.costMicroStx);
+  const dayFrom = params.now - 24 * 60 * 60 * 1000;
+  const hourFrom = params.now - 60 * 60 * 1000;
+  const result = await run(
     params.env,
     `INSERT INTO agent_wallet_ledger(id, agent, created_at, cost_ustx, bytes, codec, status)
-     VALUES(?,?,?,?,?,?,'reserved')`,
+     SELECT ?,?,?,?,?,?,'reserved'
+     WHERE (SELECT COALESCE(SUM(cost_ustx), 0) FROM agent_wallet_ledger
+             WHERE agent = ? AND status != 'failed') + ? <= ?
+       AND (SELECT COALESCE(SUM(cost_ustx), 0) FROM agent_wallet_ledger
+             WHERE agent = ? AND status != 'failed' AND created_at >= ?) + ? <= ?
+       AND (SELECT COUNT(*) FROM agent_wallet_ledger
+             WHERE agent = ? AND status != 'failed' AND created_at >= ?) < ?`,
     [
       id,
       params.agent,
       params.now,
-      Number(params.costMicroStx),
+      cost,
       params.bytes,
-      params.codec
+      params.codec,
+      params.agent,
+      cost,
+      Number(params.limits.lifetimeMicroStx),
+      params.agent,
+      dayFrom,
+      cost,
+      Number(params.limits.dailyMicroStx),
+      params.agent,
+      hourFrom,
+      params.limits.ratePerHour
     ]
   );
-  return id;
+  const meta = (result as { meta?: { changes?: number; rows_written?: number } } | null)?.meta;
+  const written = Number(meta?.changes ?? meta?.rows_written ?? 0);
+  return written >= 1 ? id : null;
 };
 
 export const settleSpend = async (params: {

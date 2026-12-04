@@ -70,15 +70,53 @@ const [CORE_ADDRESS, CORE_NAME] = AGENT_CORE_CONTRACT.split('.');
 
 const NO_STORE = { 'Cache-Control': 'private, no-store' };
 
+/** Floor, and what every inscription paid before the fee scaled with size. */
+export const MINER_FEE_FLOOR = 5_000n;
 /**
- * The miner fee is fixed rather than estimated. An estimate can spike with
- * mempool conditions, and a wallet whose per-transaction cost moves underneath
- * its own cap is a wallet whose caps do not mean anything. A fixed fee that is
- * occasionally too low delays a transaction; an unbounded one drains funds.
+ * Ceiling. The original worry still stands: an unbounded fee drains the wallet,
+ * and the caps do not police the miner fee because costMicroStx only tracks the
+ * protocol fee. 60k covers roughly 40 KB of transaction, comfortably over the
+ * 16 KB default maxBytes, and a test pins that relationship so raising maxBytes
+ * without revisiting this is caught here rather than by a FeeTooLow in
+ * production.
  */
-const minerFee = (env: Env) => {
+export const MINER_FEE_CEILING = 60_000n;
+
+/**
+ * The miner fee, scaled to the size of the transaction.
+ *
+ * It used to be a flat 5,000 uSTX, on the reasoning that an estimate can spike
+ * with mempool conditions and a wallet whose per-transaction cost moves
+ * underneath its own cap is a wallet whose caps mean nothing. That reasoning is
+ * still right about estimates and was wrong about flatness: Stacks nodes price
+ * mempool admission by transaction LENGTH, at roughly 1 uSTX per byte. A flat
+ * fee silently capped this wallet at about 5 KB while the contract accepts 32
+ * chunks, and the first 8.5 KB inscription was rejected with FeeTooLow.
+ *
+ * So it scales with the serialised length, with a floor and a hard ceiling. Not
+ * an estimate: a function of a number we already know before signing, which
+ * keeps the cost predictable in the way the caps need.
+ */
+/**
+ * Serialised length of a built transaction. The library has returned a hex
+ * string in some versions and a Uint8Array in others, and getting this wrong
+ * would double or halve the fee silently.
+ */
+export const txByteLength = (tx: { serialize: () => Uint8Array | string }): number => {
+  const out = tx.serialize();
+  return typeof out === 'string' ? out.replace(/^0x/, '').length / 2 : out.byteLength;
+};
+
+export const minerFee = (env: Env, serializedBytes: number) => {
   const raw = String(env.AGENT_MINER_FEE_USTX ?? '').trim();
-  return /^\d+$/.test(raw) && BigInt(raw) > 0n ? BigInt(raw) : 5_000n;
+  if (/^\d+$/.test(raw) && BigInt(raw) > 0n) return BigInt(raw);
+  // 1.5x the length: a node pricing at 1 uSTX/byte gets 50% headroom without
+  // the fee tracking mempool spikes. No flat addition, so everything under
+  // ~3.3 KB still pays the floor and nothing that already worked gets dearer.
+  const scaled = BigInt(Math.ceil(serializedBytes * 1.5));
+  if (scaled < MINER_FEE_FLOOR) return MINER_FEE_FLOOR;
+  if (scaled > MINER_FEE_CEILING) return MINER_FEE_CEILING;
+  return scaled;
 };
 
 const normalizePrivateKey = (value: unknown) => {
@@ -438,17 +476,44 @@ const handleInscribe = async (
 
   // Ledger first. If the broadcast lands and we then crash, the spend is already
   // counted; the reverse order could let an agent spend without limit.
+  //
+  // The reservation is also where the caps are enforced, atomically. The
+  // checkSpend above read the ledger some round trips ago and any number of
+  // other requests may have reserved since; this insert only lands if the caps
+  // still hold at the moment it is written.
   const ledgerId = await reserveSpend({
     env,
     agent: agent.id,
+    limits,
     costMicroStx: prepared.totalCostMicroStx,
     bytes: prepared.storedBytes,
     codec: prepared.codec,
     now
   });
+  if (!ledgerId) {
+    // Lost a race, or the ledger could not confirm the write. Read again so the
+    // refusal names the cap that is actually full now.
+    const current = checkSpend({
+      limits,
+      state: await readSpendState(env, agent.id, now),
+      costMicroStx: prepared.totalCostMicroStx,
+      bytes: prepared.storedBytes
+    });
+    return current.ok
+      ? fail(
+          'RESERVATION_REFUSED',
+          'the spend could not be reserved against the caps, so nothing was signed. Nothing was spent; try again.',
+          503
+        )
+      : fail(current.code, current.message, 429);
+  }
 
   try {
-    const transaction = await makeContractCall({
+    // Built through a closure because the fee is part of what gets signed and
+    // cannot be edited afterwards without invalidating the signature. So: build
+    // once at the floor to learn the serialised length, then build again at a
+    // fee the mempool will actually accept.
+    const buildTransaction = (fee: bigint) => makeContractCall({
       contractAddress: CORE_ADDRESS,
       contractName: CORE_NAME,
       functionName: AGENT_ALLOWED_FUNCTION,
@@ -476,16 +541,32 @@ const handleInscribe = async (
           prepared.protocolFeeMicroStx * 2n
         )
       ],
-      fee: minerFee(env),
+      fee,
       nonce: account.value.nonce
     });
 
+    const probe = await buildTransaction(MINER_FEE_FLOOR);
+    const fee = minerFee(env, txByteLength(probe));
+    const transaction = fee === MINER_FEE_FLOOR ? probe : await buildTransaction(fee);
+
     const result = await broadcastTransaction(transaction, network(env));
     const txid = (result as { txid?: string }).txid ?? null;
-    const rejectReason =
-      (result as { error?: string; reason?: string }).error ??
-      (result as { reason?: string }).reason ??
-      null;
+    // reason first, then error. A node answers {error: 'transaction rejected',
+    // reason: 'FeeTooLow', reason_data: {...}}, so reading error first masks the
+    // only field that says what went wrong. That cost a round trip once, with
+    // the ledger recording a rejection it could not explain.
+    const rejection = result as {
+      error?: string;
+      reason?: string;
+      reason_data?: unknown;
+    };
+    const rejectReason = [
+      rejection.reason,
+      rejection.error,
+      rejection.reason_data ? JSON.stringify(rejection.reason_data) : null
+    ]
+      .filter(Boolean)
+      .join(' / ') || null;
 
     if (!txid || rejectReason) {
       await settleSpend({

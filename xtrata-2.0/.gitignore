@@ -109,3 +109,8 @@ tools/*/shots/
 # Reproducible inscribable runtime, built from beta-pro source with bundled notices.
 /public/audionaut-beta/chain-runtime/
 /public/audionaut-beta-pro/chain-runtime/
+
+# Raw email. A delivered message carries the recipient's address in transit
+# headers and in encoded provider headers a text search does not find. Two
+# commits put one on a public branch before this line existed.
+*.eml
