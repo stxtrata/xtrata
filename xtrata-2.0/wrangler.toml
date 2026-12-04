@@ -58,6 +58,14 @@ bucket_name = "xtrata-runtime-content-cache"
 binding = "THUMBNAILS"
 bucket_name = "xtrata-thumbnails"
 
+# The how-to library: walkthrough videos, posters, step screenshots and catalogue.json
+# (functions/music/help/media/[[path]].ts, served at /music/help/media/). Filled by
+# scripts/howto-recorder/upload-library.mjs. If the binding is ever missing the How-to
+# page says the videos are unavailable; nothing else is affected.
+[[r2_buckets]]
+binding = "HOWTO_MEDIA"
+bucket_name = "xtrata-howto-media"
+
 # Preview deployments (branch builds) mirror production bindings exactly, so
 # every branch URL runs against the same D1 and R2 as the live site. Secrets
 # (SPONSOR_KEY, HIRO_API_KEY, TELEMETRY_SALT, DEBUG_VIEW_KEY) are NOT in this
@@ -88,6 +96,10 @@ bucket_name = "xtrata-runtime-content-cache"
 [[env.preview.r2_buckets]]
 binding = "THUMBNAILS"
 bucket_name = "xtrata-thumbnails"
+
+[[env.preview.r2_buckets]]
+binding = "HOWTO_MEDIA"
+bucket_name = "xtrata-howto-media"
 
 # Casino room (docs/plans/CASINO-PRESENCE-PLAN.md, workers/casino-room/README.md).
 # The room itself is a Durable Object that lives in its own Worker, "xtrata-casino-room". Deploy THAT Worker first
