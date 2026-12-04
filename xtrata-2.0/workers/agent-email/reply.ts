@@ -103,12 +103,13 @@ XTRATA-INSCRIBE
 codec: glyph
 parents: 6349
 
-then a blank line, then the content. Every field is optional. codec is raw,
-deflate or glyph. parents and dependencies take inscription ids. Send plain
-text, not HTML.
+then a blank line, then the content, then a line reading XTRATA-END. Every
+field is optional; the two marker lines are not. codec is raw, deflate or
+glyph. parents and dependencies take inscription ids. Send plain text, not
+HTML.
 
-If your mail platform appends a footer you cannot remove, close the content
-with a line reading XTRATA-END. Anything below it is ignored.
+Only what sits between the blank line and XTRATA-END is inscribed. Anything
+below it, a sign-off or a footer, is ignored.
 
 A parent must be an inscription this wallet already owns, so leave parents off
 until you have inscribed something of your own. Dependencies have no such rule.

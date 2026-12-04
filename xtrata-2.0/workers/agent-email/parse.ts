@@ -15,11 +15,18 @@
  *     parents: 6349
  *
  *     the content to inscribe
+ *     XTRATA-END
  *
  * The marker must be a line of its own, matched exactly. That is what makes a
  * quoted copy harmless: a client quoting an earlier request renders it as
  * "> XTRATA-INSCRIBE", which is not a match, so a reply chain cannot cause a
  * second inscription of something already written.
+ *
+ * The end marker is REQUIRED, and nothing between the two markers may look like
+ * the start of a signature or a quoted message. Both rules exist for the same
+ * reason: this parser used to guess where the content ended, and a wrong guess
+ * is stored for ever and reported as success. Now it either reads exactly what
+ * sits between the markers or it refuses and says why.
  */
 
 export type EmailPayload = {
@@ -37,13 +44,15 @@ export type ParseResult =
 export const MARKER = 'XTRATA-INSCRIBE';
 
 /**
- * Optional terminator. Content stops here when it appears.
+ * Required terminator. Content is what sits between the two markers.
  *
- * A sender on a mail platform cannot remove the footer that platform appends,
- * and those footers carry no RFC 3676 "-- " delimiter, so nothing below could
- * detect one. Boardy's Postmark footer is four lines of tracking URLs. Without
- * a way to say "the content ends here", those URLs are inscribed permanently as
- * part of the message.
+ * It began as optional, for senders whose mail platform appends a footer with
+ * no RFC 3676 "-- " delimiter. Then two test mails showed how much arrives that
+ * the sender never typed or never thinks of as content: a sign-off, four lines
+ * of tracking URLs, and, when the mail has a single recipient, that recipient's
+ * own address inside those URLs. Run through this parser without the marker,
+ * every one of those was content. An optional guard protects only the sender
+ * who remembers it, so it is no longer optional.
  */
 export const END_MARKER = 'XTRATA-END';
 
@@ -53,9 +62,12 @@ const KNOWN_FIELDS = new Set(['codec', 'parents', 'dependencies', 'tokenuri']);
 const CODECS = new Set(['raw', 'deflate', 'glyph']);
 
 /**
- * Lines that mean "everything below is the previous message". Content stops at
- * the first of these, so a reply that adds two lines above the quote inscribes
- * two lines, not the entire thread.
+ * Lines that mean "everything below is the previous message".
+ *
+ * Content used to stop quietly at the first of these. That made an entry
+ * containing an innocent "From: the field team" lose everything after it, with
+ * a success reply. One of these inside the markers is now a refusal that quotes
+ * the line, so the sender rewords it and nothing is cut without their knowing.
  */
 const QUOTE_STARTERS: RegExp[] = [
   /^>/,
@@ -124,15 +136,32 @@ export const parseEmailPayload = (body: string): ParseResult => {
     fields[key] = match[2].trim();
   }
 
-  // Content runs to the end marker, the first quote marker, or a signature
-  // delimiter, whichever comes first.
-  const content: string[] = [];
-  for (; cursor < lines.length; cursor += 1) {
-    const line = lines[cursor];
-    if (line.trim() === END_MARKER) break;
-    if (isSignatureDelimiter(line)) break;
-    if (QUOTE_STARTERS.some((pattern) => pattern.test(line))) break;
-    content.push(line);
+  // Content is exactly what sits between here and the end marker. No end
+  // marker, no inscription: guessing where the sender meant to stop is how a
+  // sign-off, a footer or a recipient's address ends up on chain.
+  let endIndex = -1;
+  for (let i = cursor; i < lines.length; i += 1) {
+    if (lines[i].trim() === END_MARKER) {
+      endIndex = i;
+      break;
+    }
+  }
+  if (endIndex === -1) {
+    return {
+      ok: false,
+      reason: `no ${END_MARKER} line found. End the content with ${END_MARKER} on a line of its own. It is required: mail arrives with sign-offs and footers after the text, and without the marker those would be inscribed with it.`
+    };
+  }
+
+  const content = lines.slice(cursor, endIndex);
+  const cut = content.find(
+    (line) => isSignatureDelimiter(line) || QUOTE_STARTERS.some((pattern) => pattern.test(line))
+  );
+  if (cut !== undefined) {
+    return {
+      ok: false,
+      reason: `the content has a line that reads as the start of a signature or a quoted message: "${cut.trim().slice(0, 60)}". Nothing was inscribed, because stopping there would store less than you wrote. Reword that line. Lines to avoid at the start: ">", "From: ", "On ... wrote:", "Sent from my ", a run of underscores, or "--" on its own.`
+    };
   }
 
   const text = content.join('\n').trim();

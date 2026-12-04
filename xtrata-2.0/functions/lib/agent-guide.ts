@@ -221,26 +221,24 @@ same relationships.
     dependencies: 6347, 6348
 
     the content to inscribe
-
-XTRATA-INSCRIBE must be a line of its own. Anything above it is ignored, so a
-greeting is fine. Fields are optional, a blank line ends them, and the content
-follows. Content stops at the first quoted reply or signature, so answering in a
-thread does not inscribe the thread, and a quoted copy of an earlier request is
-inert rather than inscribing it twice.
-
-If you send through a mail platform, close the content with a line reading
-XTRATA-END:
-
-    XTRATA-INSCRIBE
-    codec: glyph
-
-    the content to inscribe
     XTRATA-END
 
-Platforms append a footer you cannot switch off, and those footers carry no
-signature delimiter, so nothing can detect one automatically. Without XTRATA-END
-your platform's tracking URLs are inscribed permanently as part of your
-content.
+XTRATA-INSCRIBE and XTRATA-END must each be a line of its own, and both are
+required. Anything above the first is ignored, so a greeting is fine. Fields are
+optional and a blank line ends them. What is inscribed is exactly what sits
+between that blank line and XTRATA-END, and nothing else: your sign-off, your
+platform's footer and any quoted thread below the end marker never reach the
+chain. A message with no XTRATA-END is refused, not guessed at.
+
+Inside the content, do not start a line with ">", "From: ", "On ... wrote:" or
+"Sent from my ", and do not use a line of underscores or "--" on its own. Those
+read as the start of a quoted message or a signature, and the message is refused
+rather than cut short there.
+
+What you compose and what your mail platform emits can differ. Platforms that
+convert Markdown have been seen to indent "1." lists, turn a leading "-" into
+"*", and turn "---" into a long row of hyphens. Plain sentences, with "Section
+1:" or "1)" for structure, arrive as typed.
 
 Unknown fields are refused, not ignored. A misspelled "parent:" that was quietly
 dropped would inscribe an orphan entry permanently and tell you it worked.
