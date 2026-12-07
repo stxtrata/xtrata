@@ -334,34 +334,37 @@ describe('dependencies per song', () => {
   });
 });
 
-describe('permission gate for linked sources', () => {
+describe('holding gate for linked sources', () => {
   const linkedRow = (ids: string[], status = 'ready') =>
     row('x.mp3', { linkedIds: ids }, { status });
 
-  it('blocks until a source not held by the wallet is confirmed', () => {
-    const refs: any = { 8: { ownerState: 'other', confirmed: false } };
-    expect(B.linkedBlocking([linkedRow(['8'])], refs)).toBe('Confirm you may link inscription #8');
-    refs[8].confirmed = true;
-    expect(B.linkedBlocking([linkedRow(['8'])], refs)).toBe('');
+  it('blocks a source held by another wallet, and no tick-box lifts it', () => {
+    const refs: any = { 8: { ownerState: 'other', confirmed: true } };
+    expect(B.linkedBlocking([linkedRow(['8'])], refs)).toBe('Inscription #8 is not in your wallet');
+    expect(B.linkedBlocking([linkedRow(['8'])], refs, true)).toBe(
+      'Inscription #8 is not in your wallet'
+    );
   });
 
-  it('does not ask about sources the connected wallet holds', () => {
-    expect(
-      B.linkedBlocking([linkedRow(['8'])], { 8: { ownerState: 'yours', confirmed: false } })
-    ).toBe('');
+  it('allows sources the connected wallet holds', () => {
+    expect(B.linkedBlocking([linkedRow(['8'])], { 8: { ownerState: 'yours' } })).toBe('');
   });
 
-  it('treats an unchecked owner as unconfirmed, and a missing check as blocking', () => {
-    expect(
-      B.linkedBlocking([linkedRow(['8'])], { 8: { ownerState: 'unchecked', confirmed: false } })
-    ).toMatch(/#8/);
-    expect(B.linkedBlocking([linkedRow(['9'])], {})).toBe('Confirm you may link inscription #9');
+  it('treats an unchecked holder, and a missing check, as not held', () => {
+    const refs: any = { 8: { ownerState: 'unchecked', confirmed: true } };
+    expect(B.linkedBlocking([linkedRow(['8'])], refs)).toMatch(/#8/);
+    expect(B.linkedBlocking([linkedRow(['9'])], {})).toBe('Inscription #9 is not in your wallet');
+    expect(B.linkedBlocking([linkedRow(['9'])], {}, true)).toMatch(/#9/);
   });
 
-  it('reports the first unconfirmed link across songs and ignores songs that are not ready', () => {
-    const refs: any = { 8: { ownerState: 'yours' }, 9: { ownerState: 'other', confirmed: false } };
+  it('lets an unchecked holder through only in mock mode', () => {
+    expect(B.linkedBlocking([linkedRow(['8'])], { 8: { ownerState: 'unchecked' } }, true)).toBe('');
+  });
+
+  it('reports the first link not held across songs and ignores songs that are not ready', () => {
+    const refs: any = { 8: { ownerState: 'yours' }, 9: { ownerState: 'other' } };
     expect(B.linkedBlocking([linkedRow(['8']), linkedRow(['8', '9'])], refs)).toBe(
-      'Confirm you may link inscription #9'
+      'Inscription #9 is not in your wallet'
     );
     expect(B.linkedBlocking([linkedRow(['9'], 'error')], refs)).toBe('');
     expect(B.linkedBlocking([row('plain.mp3')], {})).toBe('');
