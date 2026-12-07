@@ -1,0 +1,7 @@
+node_modules
+dist
+test/fixtures
+test/*.png
+test/*.log
+__pycache__
+test/test
