@@ -8,6 +8,8 @@ const FOREVER_TWINS_INTERNAL_DIRS = new Set(['ft-harness', 'ops', 'strategy', 'c
 
 const staticApps = [
   { source: 'music', target: 'dist/music' },
+  // The main site's help page (/help). Its videos come from the same library as /music/help.
+  { source: 'help', target: 'dist/help' },
   {
     source: 'opus-file-generator',
     target: 'dist/opus-file-generator'

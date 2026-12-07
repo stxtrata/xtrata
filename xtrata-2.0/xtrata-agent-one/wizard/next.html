@@ -210,7 +210,7 @@
 <div id="app">
   <header class="top">
     <a class="brand" href="/" title="Xtrata home"><img src="/wizard/favicon.svg" alt="" />Xtrata <i>Inscribe</i></a>
-    <nav class="site" aria-label="Xtrata"><a href="/xplorer">Xplorer</a><a href="/my-wallet">My wallet</a><a href="/music/lounge">Music</a></nav>
+    <nav class="site" aria-label="Xtrata"><a href="/xplorer">Xplorer</a><a href="/my-wallet">My wallet</a><a href="/music/lounge">Music</a><a href="/help/">Help</a></nav>
     <button class="wallet" id="walletBtn" data-act="wallet">Connect wallet</button>
   </header>
   <ol class="strip" id="strip" aria-label="Steps"></ol>
@@ -884,12 +884,12 @@ function sheetHow() { if (S.direct || (!S.jobId && isDirect())) return openSheet
     <li><span class="n">1</span><span><b>Your wallet inscribes it</b> in one transaction. A file of 512 KB or less fits.</span></li>
     <li><span class="n">2</span><span><b>You pay the Xtrata fee and the network fee</b>, both shown in your wallet before you approve.</span></li>
     <li><span class="n">3</span><span><b>A parent is only named</b>, never moved. The contract checks it is in the wallet that signs.</span></li>
-    <li><span class="n">4</span><span><b>Bigger files</b>, and several files at once, take many transactions, so they use a job address your browser makes and pays from.</span></li></ol>${doneBtn}`);
+    <li><span class="n">4</span><span><b>Bigger files</b>, and several files at once, take many transactions, so they use a job address your browser makes and pays from.</span></li></ol><p class="note" style="margin-top:14px">Rather watch it done? <a href="/help/" target="_blank" rel="noopener">Short videos of every step</a>.</p>${doneBtn}`);
   openSheet('how', `<h2 id="sheetTitle">How this works</h2><ol class="how">
     <li><span class="n">1</span><span><b>You pay once</b>, to an address your own browser makes just for this job. Only this browser can use it. Xtrata cannot.</span></li>
     <li><span class="n">2</span><span><b>Your browser inscribes the file</b> from that address. That is why this tab stays open.</span></li>
     <li><span class="n">3</span><span><b>Everything comes to your wallet:</b> the inscription, your parent if you linked one, and whatever was not spent.</span></li>
-    <li><span class="n">4</span><span><b>You can stop</b> before it is inscribed and get back what is left.</span></li></ol>
+    <li><span class="n">4</span><span><b>You can stop</b> before it is inscribed and get back what is left.</span></li></ol><p class="note" style="margin-top:14px">Rather watch it done? <a href="/help/" target="_blank" rel="noopener">Short videos of every step</a>.</p>
     ${S.jobId ? `<p class="note" style="margin-top:14px">Stuck? <button class="link" style="min-height:0;display:inline" data-act="diag">Copy the details for support</button>. They never include a key.</p>` : ''}${doneBtn}`); }
 function sheetStop() { const p = (S.job.parents || []).length, st = S.status || {};
   if (S.job.status === 'AWAITING_DEPOSIT' && !st.funded && !st.pending && !(BigInt(st.balanceUstx || '0') > 0n)) return openSheet('stop', `<h2 id="sheetTitle">Cancel this job?</h2><p>Nothing has been paid, so there is nothing to return. If you have already approved a payment in your wallet, it is sent straight back when it lands.</p>

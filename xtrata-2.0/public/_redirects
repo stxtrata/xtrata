@@ -90,6 +90,7 @@
 /bounty/zdao/tracker/1 /bounty/zdao/tracker/1/ 301
 
 /music /music/ 301
+/help /help/ 301
 # Music referral links: /m/<partner-slug> opens the inscribe page, set for music, with ?ref=<slug>.
 # The page only ever reads the slug; the payout address comes from music-partners.json.
 /m /inscribe?for=music 302
