@@ -187,8 +187,18 @@ describe('homepage content configuration', () => {
 
   it('keeps Claim and Collect navigation inside the SPA', () => {
     expect(homeMainSource).toContain(
-      "['inscribe', 'my-wallet', 'wallet', 'xplorer', 'x', 'drops', 'market', 'create-wizard'].includes(seg)"
+      "['inscribe-classic', 'my-wallet', 'wallet', 'xplorer', 'x', 'drops', 'market', 'create-wizard'].includes(seg)"
     );
+  });
+
+  it('lets /inscribe leave the SPA, because it is the step-by-step page now', () => {
+    // /inscribe is served from the wizard folder (see public/_redirects). If the shell still treated it as one
+    // of its own pages, the Inscribe links would switch panels in place and never reach it.
+    expect(homeMainSource).not.toContain("seg === 'inscribe' ||");
+    expect(homeMainSource).toContain("seg === 'inscribe-classic' || params.has('handoff')");
+    expect(homeMainSource).toContain("window.location.assign('/inscribe');");
+    expect(homeMainSource).not.toContain("window.history.pushState(null, '', '/inscribe');");
+    expect(indexHtml).toContain("seg === 'inscribe-classic' || opusHandoff");
   });
 
   it('renders PDFs from immutable runtime URLs without sandboxing the browser PDF viewer', () => {

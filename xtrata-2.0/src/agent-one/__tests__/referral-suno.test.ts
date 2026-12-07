@@ -221,10 +221,10 @@ describe('page and link wiring', () => {
     expect(rules.find((x) => x[0] === '/s/')).toEqual(['/s/', '/wizard/suno', '302']);
     expect(rules.filter((x) => x[0] === '/s' || x[0].startsWith('/s/')).length).toBe(3);
   });
-  it('no catch-all rule sits before the /s rules, and the /m rules are unchanged', () => {
+  it('no catch-all rule sits before the /s rules, and the /m rule still carries only the slug', () => {
     const first = rules.findIndex((x) => x[0] === '/s/:slug');
     expect(rules.slice(0, first).some((x) => /^\/(:\w+|\*)/.test(x[0]))).toBe(false);
-    expect(rules.find((x) => x[0] === '/m/:slug')).toEqual(['/m/:slug', '/music/?ref=:slug', '302']);
+    expect(rules.find((x) => x[0] === '/m/:slug')).toEqual(['/m/:slug', '/inscribe?for=music&ref=:slug', '302']);
   });
   it('the Suno page reads the slug exactly the way the music page does, and passes it to the agent', () => {
     const grab = (page: string) => /function referralSlug\(\)\{[\s\S]*?\n\}\n/.exec(page)?.[0].replace(/\s+/g, ' ').replace(/^\/\/.*$/gm, '');

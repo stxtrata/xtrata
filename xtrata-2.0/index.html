@@ -15,7 +15,9 @@
     // Page-mode router: one shell, four pages. Classifies the URL before first
     // paint so CSS can show only the panels that belong to this page.
     //   /            → home (landing: intro, mode cards, docs)
-    //   /inscribe    → inscribe panel only (also ?handoff= from the Opus tool)
+    //   /inscribe-classic → the previous inscribe panel (also ?handoff= from the Opus tool, on any path).
+    //                  /inscribe itself is now the step-by-step page (xtrata-agent-one/wizard/next.html,
+    //                  see public/_redirects), so links to it here are ordinary navigations.
     //   /xplorer /x/ → explorer (existing explorer-mode behaviour)
     //   /my-wallet   → wallet inscriptions panel (lookup, grid, transfers)
     (() => {
@@ -32,7 +34,7 @@
       const publicView =
         params.has('wallet') || params.has('showcase') || params.has('gallery');
       let page = 'home';
-      if (seg === 'inscribe' || opusHandoff) {
+      if (seg === 'inscribe-classic' || opusHandoff) {
         page = 'inscribe';
       } else if (seg === 'my-wallet' || seg === 'wallet') {
         page = 'my-wallet';

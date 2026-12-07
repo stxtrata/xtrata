@@ -15801,7 +15801,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
 
     const classifyPath = (pathname, params) => {
       const seg = (pathname.split('/').filter(Boolean)[0] || '').toLowerCase();
-      if (seg === 'inscribe' || params.has('handoff') || params.has('handoffId')) {
+      if (seg === 'inscribe-classic' || params.has('handoff') || params.has('handoffId')) {
         return 'inscribe';
       }
       if (seg === 'my-wallet' || seg === 'wallet') {
@@ -15895,8 +15895,8 @@ const openCuratedGallery = async (galleryId, options = {}) => {
     dom.introConnectButton?.addEventListener('click', connectWallet);
     dom.introPrepareButton?.addEventListener('click', () => {
       if (PAGE_MODE !== 'inscribe') {
-        window.history.pushState(null, '', '/inscribe');
-        void switchToPage('inscribe');
+        // /inscribe is the step-by-step page now, a page of its own, so this is a real navigation.
+        window.location.assign('/inscribe');
         return;
       }
       document.getElementById('inscribeTitle')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -16726,7 +16726,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
       const seg = (url.pathname.split('/').filter(Boolean)[0] || '').toLowerCase();
       const isSitePagePath =
         url.pathname === '/' ||
-        ['inscribe', 'my-wallet', 'wallet', 'xplorer', 'x', 'drops', 'market', 'create-wizard'].includes(seg);
+        ['inscribe-classic', 'my-wallet', 'wallet', 'xplorer', 'x', 'drops', 'market', 'create-wizard'].includes(seg);
       if (!isSitePagePath) {
         return; // /wizard, /g/…, docs, static apps → real navigation
       }

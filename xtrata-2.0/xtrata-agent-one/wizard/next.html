@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<!-- Unlisted while it is being tested beside the current wizard (/wizard/). Not linked from anywhere. -->
-<meta name="robots" content="noindex,nofollow" />
-<title>Xtrata Inscribe</title>
+<!-- The site's inscribe page, served at /inscribe (and still at /wizard/next). The panel it replaced is at /inscribe-classic. -->
+<meta name="description" content="Inscribe a picture, text, a document or your music on Xtrata, in a few guided steps." />
+<link rel="canonical" href="https://xtrata.xyz/inscribe" />
+<title>Inscribe — Xtrata</title>
 <link rel="icon" type="image/svg+xml" href="/wizard/favicon.svg" />
 <link rel="apple-touch-icon" href="/favicons/xtrata-apple-touch-icon.png" />
 <style>
@@ -24,6 +25,7 @@
   .top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
   .brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font-size:17px;font-weight:700}
   .brand img{width:30px;height:30px;border-radius:7px;display:block} .brand i{font-style:normal;color:var(--teal)}
+  .site{display:none}
   .wallet{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan2);font-size:13.5px;font-weight:600}
   .wallet .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
   .strip{flex:none;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -57,6 +59,7 @@
 
   .drop{flex:1;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:22px;border:2px dashed #3a4a66;background:var(--pan);color:var(--ink);text-align:center;padding:20px;width:100%}
   .drop.over{border-color:var(--teal);background:var(--pan2)} .drop b{font-size:20px;font-weight:800} .drop span{font-size:14.5px;color:var(--mut)}
+  .quote{max-height:112px;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.45;color:var(--soft)}
   .file{display:flex;gap:14px;align-items:center;padding:12px}
   .thumb{flex:none;width:96px;height:96px;border-radius:12px;object-fit:cover;background:var(--pan2);display:flex;align-items:center;justify-content:center;color:var(--teal);overflow:hidden}
   .thumb.sm{width:64px;height:64px;border-radius:10px}
@@ -186,6 +189,7 @@
   @media (min-width:960px){
     #app{max-width:1200px;padding:20px 40px 28px;gap:24px}
     .strip{display:none}
+    .site{display:flex;gap:26px;margin:0 auto 0 34px} .site a{color:var(--soft);text-decoration:none;font-size:15px;font-weight:600} .site a:hover{color:var(--ink)}
     .mid{display:grid;grid-template-columns:280px minmax(0,1fr) 340px;grid-template-areas:"rail main side" "rail foot side";grid-template-rows:auto 1fr;column-gap:32px;row-gap:18px;align-content:start;overflow-y:auto}
     #rail{display:block;grid-area:rail} #main{grid-area:main;max-width:520px;flex:none} #side{grid-area:side} #foot{grid-area:foot;max-width:520px;align-self:start;position:static;padding-top:0}
     #rail ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
@@ -206,6 +210,7 @@
 <div id="app">
   <header class="top">
     <a class="brand" href="/" title="Xtrata home"><img src="/wizard/favicon.svg" alt="" />Xtrata <i>Inscribe</i></a>
+    <nav class="site" aria-label="Xtrata"><a href="/xplorer">Xplorer</a><a href="/my-wallet">My wallet</a><a href="/music/lounge">Music</a></nav>
     <button class="wallet" id="walletBtn" data-act="wallet">Connect wallet</button>
   </header>
   <ol class="strip" id="strip" aria-label="Steps"></ol>
@@ -272,7 +277,7 @@ const uriFor = (f) => `xtrata:${cat(f.name)}/${slug(f.name)}`;
 const RECEIPT_KEY = 'xao-onchain-receipt';            // shared with the current wizard
 const S = { wallet: null, files: [], thumb: null, est: null, estErr: '', estRun: 0,
   parents: [], owners: {}, ownRun: 0, deps: [], name: '', recipient: '', receipt: localStorage.getItem(RECEIPT_KEY) === '1',
-  direct: null, refs: {}, thumbed: {},
+  direct: null, refs: {}, thumbed: {}, partner: null, text: null, reply: '', forMusic: false,
   songs: [], quality: 'optimised', format: 'artwork', buildRun: 0, buildMsg: '',
   jobId: null, job: null, status: null, pinfo: null, pinfoAt: 0, arrived: {}, sent: {}, payAsked: 0, msg: '', err: '', busy: false, health: {} };
 const TERMINAL = ['COMPLETE', 'COMPLETE_WITH_SKIPS', 'CANCELLED', 'EXPIRED'];
@@ -287,7 +292,7 @@ function screen() {
     if (st === 'NEEDS_FUNDS' || st === 'NEEDS_RECOVERY') return 'problem';
     if (st === 'AWAITING_DEPOSIT' || st === 'AWAITING_PARENT') return S.job.cancelRequested ? 'working' : 'turn';
     return 'working'; }
-  if (S.jobId) return 'loading';
+  if (S.jobId || S.loadMsg) return 'loading';
   return S.files.length ? 'check' : 'file';
 }
 
@@ -321,7 +326,7 @@ function takeFiles(list, add) { const fs = Array.from(list || []).filter((f) => 
     if (big) { S.err = `"${big.name}" is over 128 MB, which is too big to prepare in a browser.`; render(); return; }
     if (audio.length > SONGS_MAX) { S.err = `Up to ${SONGS_MAX} songs at a time. You chose ${audio.length}.`; render(); return; }
     if (cover && cover.size > COVER_MAX) { S.err = 'That cover picture is over 4 MB. Choose a smaller one.'; render(); return; } }
-  S.files = asMusic ? audio : fs; S.name = ''; S.err = ''; S.est = null; S.estErr = ''; ++S.estRun;
+  S.files = asMusic ? audio : fs; S.name = ''; S.err = ''; S.est = null; S.estErr = ''; ++S.estRun; S.text = null; S.reply = '';
   if (S.thumb && S.thumb.startsWith('blob:')) { try { URL.revokeObjectURL(S.thumb); } catch {} }
   S.thumb = (!asMusic && fs.length === 1 && cat(fs[0].name) === 'image') ? URL.createObjectURL(fs[0]) : null;
   S.songs = asMusic ? audio.map((file) => ({ file, o: {}, r: null, state: 'wait', err: '' })) : [];
@@ -356,11 +361,49 @@ async function buildSongs(cover, only) { const run = ++S.buildRun; S.est = null;
 function referralSlug() { const ok = (v) => typeof v === 'string' && /^[a-z0-9](?:[a-z0-9-]{0,21}[a-z0-9])?$/.test(v.trim().toLowerCase()) ? v.trim().toLowerCase() : null;
   let fromUrl = null; try { fromUrl = ok(new URLSearchParams(location.search).get('ref')); } catch {}
   try { if (fromUrl) sessionStorage.setItem('xtrata-music-ref', fromUrl); } catch {}
-  if (fromUrl) return fromUrl; try { return ok(sessionStorage.getItem('xtrata-music-ref')); } catch { return null; } }
+  if (fromUrl) return fromUrl; try { return ok(sessionStorage.getItem('xtrata-music-ref')); } catch { return null; }
+}
 referralSlug();
-function startOver() { S.direct = null; saveDirect(); if (directTimer) { clearInterval(directTimer); directTimer = null; } ++S.buildRun; S.songs = []; S.buildMsg = ''; S.files = []; S.est = null; S.estErr = ''; S.parents = []; S.owners = {}; S.deps = []; S.name = ''; S.recipient = '';
+// Is the remembered partner name a real, active partner? Only then does it change the route. If the list cannot be read,
+// assume it is: the engine then records what is owed rather than losing it.
+async function checkPartner() { const slug = referralSlug(); if (!slug) return;
+  try { const r = await fetch('/music-partners.json', { cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); const p = ((await r.json()).partners || []).find((x) => x && x.slug === slug && x.active !== false); S.partner = p ? { slug, name: p.name || slug } : null; }
+  catch { S.partner = { slug, name: slug }; } render(); }
+function startOver() { S.text = null; S.reply = ''; S.direct = null; saveDirect(); if (directTimer) { clearInterval(directTimer); directTimer = null; } ++S.buildRun; S.songs = []; S.buildMsg = ''; S.files = []; S.est = null; S.estErr = ''; S.parents = []; S.owners = {}; S.deps = []; S.name = ''; S.recipient = '';
   S.jobId = null; S.job = null; S.status = null; S.pinfo = null; S.arrived = {}; S.sent = {}; S.payAsked = 0; S.msg = ''; S.err = ''; S.busy = false; BAR.pct = BAR.floor = BAR.ceil = 0;
   if (S.thumb) { if (S.thumb.startsWith('blob:')) { try { URL.revokeObjectURL(S.thumb); } catch {} } S.thumb = null; } stopPoll(); render(); }
+
+// ---- typed text, and replies ----
+// Text typed here becomes a plain text file and follows the same path as any small file: one approval in the wallet.
+// A reply names the inscription it answers as something it is built from. Nothing about that inscription is checked
+// except that it exists: anyone may reply to anything, exactly as on the previous inscribe panel.
+const bytesOf = (t) => new TextEncoder().encode(t).length;
+const allDeps = () => [...new Set([...S.deps, ...(S.reply ? [S.reply] : [])])];
+function sheetWrite(replyTo) { const text = S.text || '', reply = replyTo != null ? String(replyTo) : S.reply;
+  openSheet('write', `<h2 id="sheetTitle">${reply ? 'Write a reply' : 'Write text'}</h2>
+    <label for="wText">Your text</label><textarea id="wText" rows="8" spellcheck="true" placeholder="Type or paste it here">${esc(text)}</textarea>
+    <div class="note" id="wCount" style="margin-top:6px"></div>
+    <label for="wReply">Reply to an inscription</label><input type="text" id="wReply" inputmode="numeric" autocomplete="off" placeholder="Its number, if this is a reply" value="${esc(reply)}" />
+    <div class="note" style="margin-top:6px">Optional. Anyone can reply to any inscription.</div><div class="err" id="wErr"></div>
+    <div class="stack"><button class="btn" data-act="saveText">Done</button><button class="btn second" data-act="close">Cancel</button></div>`);
+  const box = sheet.querySelector('#wText'), count = () => { const n = bytesOf(box.value); sheet.querySelector('#wCount').textContent = n ? `${box.value.length.toLocaleString()} ${plural(box.value.length, 'character')} · ${size(n)}` : ''; };
+  box.oninput = count; count(); box.focus(); }
+async function saveText() { const box = sheet.querySelector('#wText'), err = sheet.querySelector('#wErr'), btn = sheet.querySelector('[data-act=saveText]'), text = box.value, reply = sheet.querySelector('#wReply').value.trim().replace(/^#/, '');
+  if (!text.trim()) { err.textContent = 'Write something first.'; return; }
+  if (reply && !/^\d+$/.test(reply)) { err.textContent = 'The inscription number is digits only, like 2745.'; return; }
+  if (reply) { btn.disabled = true; let r = null; try { r = await A().ownerOfChecked(reply); } catch {} btn.disabled = false;
+    if (r && r.ok && !r.owner) { err.textContent = `There is no inscription #${reply} to reply to.`; return; } }   // a read that failed says nothing: the contract checks again
+  closeSheet(); takeFiles([new File([text], reply ? `reply-to-${reply}.txt` : 'text.txt', { type: 'text/plain' })]); S.text = text; S.reply = reply; render(); }
+
+// ---- files handed over from elsewhere on the site (the Audionaut studio, the home page): /inscribe?handoff=create-selection ----
+async function takeHandoff() { const q = new URLSearchParams(location.search); if (q.get('handoff') !== 'create-selection' || !q.get('handoffId')) return false;
+  S.loadMsg = 'Fetching your file…'; render();
+  try { const m = await import('/create-routing.js'), h = await m.takeCreateHandoff(q.get('handoffId'));
+    if (!h || !h.files || !h.files.length) throw new Error('That file was held for 30 minutes and has gone. Choose it again.');
+    S.loadMsg = ''; takeFiles(h.files); }
+  catch (e) { S.loadMsg = ''; S.err = (e && e.message) || String(e); render(); }
+  for (const k of ['handoff', 'handoffId', 'from']) q.delete(k); const rest = q.toString(); history.replaceState(null, '', location.pathname + (rest ? '?' + rest : ''));
+  return true; }
 
 // ---- step 2: the price, the parent, the options ----
 async function quote() { if (!S.files.length || (music() && !songsReady())) return; const run = ++S.estRun; S.estErr = ''; S.est = null; render();
@@ -399,7 +442,9 @@ async function readCore(fn, args) { const r = await fetch(`${HIRO}/v2/contracts/
 const idByHash = async (hashHex) => { const r = await readCore('get-id-by-hash', [cvBuff(Uint8Array.from(hashHex.match(/../g), (x) => parseInt(x, 16)))]); return r.startsWith('0a01') ? BigInt('0x' + r.slice(4, 36)).toString() : null; };
 // The direct route applies to one file that fits one transaction. Sending it to another wallet, or inscribing the
 // receipt too, are things only the wizard route does, so choosing either keeps the job on the wizard.
-const isDirect = () => outs().length === 1 && !!S.est && S.est.single === true && !S.recipient && !S.receipt && !(window.XAO_CONFIG && window.XAO_CONFIG.mock);
+// A song that arrived through a partner link also stays on the wizard route however small it is: the partner's share is
+// part of the wizard fee, and a direct mint has no wizard fee to share.
+const isDirect = () => outs().length === 1 && !!S.est && S.est.single === true && !S.recipient && !S.receipt && !(music() && S.partner) && !(window.XAO_CONFIG && window.XAO_CONFIG.mock);
 const directFee = () => (S.est && S.est.protocolFee) || '0';
 window.inscribeDirect = (call) => { const w = W(); if (!w || !w.callContract) throw new Error('This wallet cannot approve an inscription from here.'); return w.callContract(call); };
 function saveDirect() { try { const d = S.direct; if (d && d.state === 'pending') localStorage.setItem(DIRECT_KEY, JSON.stringify({ ...d, call: undefined })); else localStorage.removeItem(DIRECT_KEY); } catch {} }
@@ -412,7 +457,7 @@ async function beginDirect() { S.busy = true; render();
     const hashHex = hex(h), already = await idByHash(hashHex);
     if (already) throw new Error(`This exact file is already inscribed, as #${already}. The same file cannot be inscribed twice.`);
     await quote(); if (!isDirect()) throw new Error('The price changed. Check it and continue again.');
-    const deps = [...new Set([...S.deps, ...((x && x.r && x.r.linkedIds) || [])])], uri = x ? 'xtrata:audio/' + songSlug(x) : (S.name.trim() || uriFor(f)), type = x ? f.type : mime(f);
+    const deps = [...new Set([...allDeps(), ...((x && x.r && x.r.linkedIds) || [])])], uri = x ? 'xtrata:audio/' + songSlug(x) : (S.name.trim() || uriFor(f)), type = x ? f.type : mime(f);
     const fn = S.parents.length ? 'mint-single-tx-with-relationships' : deps.length ? 'mint-single-tx-recursive' : 'mint-single-tx';
     const args = [cvBuff(h), cvAscii(type), cvUint(data.length), cvList(chunks.map(cvBuff)), cvAscii(uri)];
     if (S.parents.length) args.push(cvList(deps.map(cvUint)), cvList(S.parents.map(cvUint))); else if (deps.length) args.push(cvList(deps.map(cvUint)));
@@ -440,7 +485,7 @@ async function directTick() { const d = S.direct; if (!d || d.state !== 'pending
 // What the music wizard sends, field for field: the built player as the file, marked as a music job, with the partner name if any.
 function musicBody() { const base = { parents: S.parents, fastTrack: true, origin: 'music', receipt: S.receipt, feeMode: 'standard', user: S.wallet, expectedFunder: S.wallet, referral: referralSlug() };
   if (S.recipient) base.recipient = S.recipient;
-  const deps = (x) => [...new Set([...S.deps, ...((x.r && x.r.linkedIds) || [])])];
+  const deps = (x) => [...new Set([...allDeps(), ...((x.r && x.r.linkedIds) || [])])];
   if (S.songs.length === 1) { const x = S.songs[0]; return { ...base, file: x.r.playerFile, uri: 'xtrata:audio/' + songSlug(x), mime: x.r.playerFile.type, deps: deps(x) }; }
   return { ...base, marginUstx: '0', strict: false, items: S.songs.map((x) => { const it = { file: x.r.playerFile, uri: 'xtrata:song/' + songSlug(x), mime: x.r.playerFile.type }; const d = deps(x); if (d.length) it.deps = d; return it; }) }; }
 const songSlug = (x) => (songName(x).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)) || 'track';
@@ -454,8 +499,8 @@ async function begin() { // Check -> Your turn: make the job. Nothing is paid he
   S.busy = true; render();
   try { const many = S.files.length > 1, to = S.recipient || S.wallet;
     const base = { marginUstx: '0', fastTrack: true, receipt: S.receipt, user: S.wallet, recipient: to, expectedFunder: S.wallet };
-    const body = many ? { ...base, items: S.files.map((f) => ({ file: f, uri: uriFor(f), mime: mime(f), deps: S.deps, parents: [] })), parents: S.parents, strict: false }
-      : { ...base, file: S.files[0], uri: S.name.trim() || uriFor(S.files[0]), mime: mime(S.files[0]), deps: S.deps, parents: S.parents };
+    const body = many ? { ...base, items: S.files.map((f) => ({ file: f, uri: uriFor(f), mime: mime(f), deps: allDeps(), parents: [] })), parents: S.parents, strict: false }
+      : { ...base, file: S.files[0], uri: S.name.trim() || uriFor(S.files[0]), mime: mime(S.files[0]), deps: allDeps(), parents: S.parents };
     const job = await A().createJob(music() ? musicBody() : body);
     S.jobId = job.jobId; S.job = job; S.status = null; S.payAsked = 0; S.sent = {}; S.arrived = {};
     startPoll(); await tick(); } catch (e) { S.err = (e && e.message) || String(e); }
@@ -514,7 +559,7 @@ window.addEventListener('beforeunload', (e) => { if (S.job && (WORKING.includes(
 // =====================================================================================================================
 const STEPS = ['File', 'Check', 'Your turn', 'Inscribing', 'Done'];
 const todo = (state, title, sub, tag, button) => `<li class="${state}"><div class="hd"><span class="ring">${state === 'done' ? TICK : ''}</span><div class="tx"><div class="t"><b>${title}</b>${tag ? `<span class="tag">${tag}</span>` : ''}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div></div>${button || ''}</li>`;
-const fileName = () => { const j = S.job; if (music()) return S.songs.length === 1 ? songName(S.songs[0]) : S.songs.length + ' songs'; if (S.files.length === 1) return S.files[0].name; if (S.files.length > 1) return S.files.length + ' files'; if (j && j.items) return j.items.length + (j.origin === 'music' ? ' songs' : ' files'); return ((j && j.file) || 'Your file').replace(/\.music\.html$/i, ''); };
+const fileName = () => { const j = S.job; if (S.text != null) return S.reply ? `Reply to #${S.reply}` : 'Your text'; if (music()) return S.songs.length === 1 ? songName(S.songs[0]) : S.songs.length + ' songs'; if (S.files.length === 1) return S.files[0].name; if (S.files.length > 1) return S.files.length + ' files'; if (j && j.items) return j.items.length + (j.origin === 'music' ? ' songs' : ' files'); return ((j && j.file) || 'Your file').replace(/\.music\.html$/i, ''); };
 const thumbHtml = (cls = '') => S.thumb ? `<img class="thumb ${cls}" src="${S.thumb}" alt="Preview of ${esc(fileName())}" />` : `<span class="thumb ${cls}">${ICON.doc}</span>`;
 function fileCard(small) { const j = S.job, fs = outs(), n = fs.length || (j && j.items ? j.items.length : 1); const bytes = fs.length ? fs.reduce((a, f) => a + f.size, 0) : (j ? j.bytes : 0);
   const k = n > 1 ? `${n} ${music() || (j && j.origin === 'music') ? 'songs' : 'files'} · ${size(bytes)}` : `${fs.length ? kind(fs[0].name) : kind((j && j.file) || '')} · ${size(bytes)}`;
@@ -528,13 +573,15 @@ function view() { const sc = screen(), j = S.job, st = S.status || {};
   const links = (stop) => `<div class="links"><button class="link" data-act="how">How this works</button>${stop ? '<button class="link amb" data-act="askStop">Stop and refund</button>' : '<button class="link" data-act="jobs">Past jobs</button>'}</div>`;
   const msg = (S.msg ? `<div class="err" role="alert">${esc(S.msg)}</div>` : '') + (S.err ? `<div class="err" role="alert">${esc(S.err)}</div>` : '');
 
-  if (sc === 'file' || sc === 'loading') { v.at = 0; v.title = 'What do you want to inscribe?'; v.sub = 'Pictures, text, documents, songs. One file or several.';
-    v.main = sc === 'loading' ? '<div class="card"><span class="spin"></span> Opening your job…</div>' : `<button class="drop" id="drop" data-act="pick"><span style="color:var(--teal)">${ICON.up}</span><b>Choose a file</b><span>or drop it here</span></button>`;
-    v.foot = msg + `<div class="links"><button class="link" data-act="how">How this works</button><button class="link" data-act="linkSong">Use a song already inscribed</button><button class="link" data-act="jobs">Past jobs</button></div>`; return v; }
+  if (sc === 'file' || sc === 'loading') { v.at = 0; const mus = S.forMusic || !!S.partner;   // arrived from a music link: say so
+    v.title = mus ? 'Release your music' : 'What do you want to inscribe?'; v.sub = mus ? 'Choose your songs. Each becomes a player with its cover and credits.' : 'Pictures, text, documents, songs. One file or several.';
+    v.main = sc === 'loading' ? `<div class="card"><span class="spin"></span> ${esc(S.loadMsg || 'Opening your job…')}</div>` : `<button class="drop" id="drop" data-act="pick"><span style="color:var(--teal)">${ICON.up}</span><b>${mus ? 'Choose your songs' : 'Choose a file'}</b><span>or drop ${mus ? 'them' : 'it'} here</span></button>${mus ? '' : '<button class="btn second" data-act="write">Write text instead</button>'}`;
+    v.foot = msg + `<div class="links"><button class="link" data-act="how">How it works</button><button class="link" data-act="linkSong">Use inscribed song</button><button class="link" data-act="jobs">Past jobs</button></div>`; return v; }
 
   if (sc === 'check') { v.at = 1; v.title = 'Check it over'; v.sub = 'This exact file goes on-chain. It cannot be changed afterwards.';
     const many = S.files.length > 1, e = S.est, mu = music(), dir = isDirect(), building = mu && !songsReady() && !S.songs.some((x) => x.state === 'error');
     if (mu) v.sub = many ? 'Each song becomes a player. They cannot be changed afterwards.' : 'Your song becomes a player. It cannot be changed afterwards.';
+    if (S.text != null) v.sub = 'These exact words go on-chain. They cannot be changed afterwards.';
     const price = building ? `<div class="card"><span class="spin"></span> ${esc(S.buildMsg || 'Making your player…')}</div>` : mu && !songsReady() ? '' : e ? `<button class="card" data-act="price" aria-label="Price, ${stx(dir ? directFee() : e.requiredUstx)}. See what is in it."><span class="price"><span style="font-size:15px;color:var(--soft)">Price</span><b>${stx(dir ? directFee() : e.requiredUstx)}</b></span><span class="note" style="display:block;text-align:right;margin-top:4px">${dir ? 'Plus the network fee your wallet shows' : "What isn't used comes back to you"}</span></button>`
       : `<div class="card">${S.estErr ? `<span class="err">${esc(S.estErr)}</span>` : '<span class="spin"></span> Working out the price…'}</div>`;
     const pState = S.parents.length ? (parentBlock() ? 'Not in your wallet' : '#' + S.parents.join(', #')) : 'Optional';
@@ -545,6 +592,7 @@ function view() { const sc = screen(), j = S.job, st = S.status || {};
     const top = mu ? (many ? `<div class="card"><ul class="files">${S.songs.map(songRow).join('')}</ul><div class="pair"><button class="link" data-act="addSongs">Add songs</button><button class="link" data-act="pick">Start a new list</button></div></div>` : songCard())
         + (bad ? `<div class="err" role="alert">${many ? esc(songName(bad)) + ': ' : ''}${esc(bad.err)}</div>` : '')
         + (!many && x0.r ? `<button class="row set" data-act="song" data-i="0"><span>Customise</span><span>${esc(x0.r.format === 'audio' ? 'Sound file only' : lookOf(x0).look || 'Look, artwork, credits')}</span></button>` : '')
+      : S.text != null ? `<div class="card"><div class="quote">${esc(S.text.length > 220 ? S.text.slice(0, 220) + '…' : S.text)}</div><div class="links" style="margin-top:6px"><span class="note">${S.reply ? `Reply to #${esc(S.reply)} · ` : ''}Text · ${size(S.files[0].size)}</span><button class="link" data-act="write">Edit</button></div></div>`
       : (many ? `<div class="card"><ul class="files">${S.files.map((f) => `<li><span>${esc(f.name)}</span><span>${size(f.size)}</span></li>`).join('')}</ul><button class="link" data-act="pick">Change files</button></div>` : fileCard(false));
     v.main = top + price
       + `<button class="row${S.parents.length ? ' set' : ''}" data-act="parent"><span>Link a parent</span><span${parentBlock() ? ' style="color:var(--bad)"' : ''}>${esc(pState)}</span></button>`
@@ -661,7 +709,7 @@ function render() { const v = view();
   if (before !== undefined && before !== lastHtml['#main']) { const y = document.querySelector('#main .you .btn') || document.querySelector('#main h1'); if (y && y.scrollIntoView) y.scrollIntoView({ block: 'nearest' }); }
   $('#walletBtn').innerHTML = S.wallet ? `<span class="dot" aria-hidden="true"></span>${esc(short(S.wallet))}` : 'Connect wallet';
   const el = document.getElementById('barFill'); if (el && !el.style.width) el.style.width = BAR.pct.toFixed(1) + '%';
-  document.title = (screen() === 'turn' ? 'Your turn · ' : screen() === 'working' ? 'Inscribing · ' : screen() === 'done' ? 'Done · ' : '') + 'Xtrata Inscribe'; }
+  document.title = (/turn$/.test(screen()) ? 'Your turn · ' : /work/.test(screen()) ? 'Inscribing · ' : /done$/.test(screen()) ? 'Done · ' : '') + 'Inscribe — Xtrata'; }
 
 // =====================================================================================================================
 // Sheets: the few things that are optional or rare live here, so the main screen stays short.
@@ -689,7 +737,7 @@ function sheetOptions() { const many = S.files.length > 1, mu = music(), opt = (
     <label for="oTo">Send it to a different wallet</label><input type="text" id="oTo" autocomplete="off" placeholder="SP… (leave empty for your own)" value="${esc(S.recipient)}" />
     <label for="oDeps">Built from other inscriptions</label><input type="text" id="oDeps" inputmode="numeric" autocomplete="off" placeholder="Their numbers, if any" value="${esc(S.deps.join(', '))}" />
     <label class="check"><input type="checkbox" id="oRec" ${S.receipt ? 'checked' : ''} /> Also inscribe the receipt (costs a little more)</label>
-    ${!many && S.est && S.est.single ? '<p class="note" style="margin:8px 0 0">Sending to another wallet, or inscribing the receipt, takes more than one transaction, so the price then includes a deposit and the wizard fee.</p>' : ''}
+    ${!many && S.est && S.est.single && !(mu && S.partner) ? '<p class="note" style="margin:8px 0 0">Sending to another wallet, or inscribing the receipt, takes more than one transaction, so the price then includes a deposit and the wizard fee.</p>' : ''}
     <div class="err" id="oErr"></div>${'<div class="stack"><button class="btn" data-act="saveOptions">Done</button></div>'}`); }
 function saveOptions() { const g = (id) => sheet.querySelector(id), to = g('#oTo').value.trim(), deps = [...new Set(ids(g('#oDeps').value))];
   if (to && !ADDR.test(to)) { g('#oErr').textContent = 'That wallet address does not look right.'; return; }
@@ -849,11 +897,12 @@ function sheetManual() { const j = S.job, need = (S.status && S.status.requiredU
 async function sheetJobs() { let jobs = []; try { jobs = await A().listJobs(); } catch {}
   const word = (s) => ({ COMPLETE: 'Done', COMPLETE_WITH_SKIPS: 'Done', CANCELLED: 'Stopped', EXPIRED: 'Stopped', AWAITING_DEPOSIT: 'Waiting for payment', AWAITING_PARENT: 'Waiting for parent', NEEDS_FUNDS: 'Needs you', NEEDS_RECOVERY: 'Needs you' }[s] || 'Working');
   openSheet('jobs', `<h2 id="sheetTitle">Past jobs</h2><p>Kept in this browser only.</p>${jobs.length ? `<div class="card kv" style="background:var(--bg)">${jobs.slice(0, 30).map((j) => `<div><span>${esc(j.items ? j.items.length + ' files' : (j.file || j.uri || 'File'))}${j.tokenId ? ' · #' + esc(j.tokenId) : ''}</span><b><button class="link" style="min-height:44px" data-act="openJob" data-id="${esc(j.jobId)}">${word(j.status)}</button></b></div>`).join('')}</div>` : '<p class="note">Nothing yet.</p>'}
-    <div class="stack"><button class="btn" data-act="close">Done</button><a class="link center" href="/wizard/" target="_blank" rel="noopener">Open the full job list</a></div>`); }
+    <div class="stack"><button class="btn" data-act="close">Done</button><a class="link center" href="/wizard/" target="_blank" rel="noopener">Open the full job list</a><a class="link center" href="/inscribe-classic">Use the previous inscribe panel</a></div>
+    <p class="note" style="margin:10px 0 0">Started an inscription on the previous panel and did not finish it? It is still there, on the previous panel.</p>`); }
 function openJob(id) { closeSheet(); startOver(); S.jobId = id; render(); startPoll(); tick(); }
 
 // ---- every press on the page comes through here ----
-const ACT = { signDirect, backToCheck, pick: () => { pickAdd = false; $('#picker').click(); }, addSongs: () => { pickAdd = true; $('#picker').click(); }, studioMove: (el) => studioMove(Number(el.dataset.d)), studioRemove, song: (el) => openStudio(Number(el.dataset.i)), preview: (el) => sheetPreview(Number(el.dataset.i)), studioDone, studioAll: (el) => studioAll(el.dataset.what), studioLink: (el) => studioLink(el.dataset.kind), linkSong: sheetLinkSong, linkSongGo,
+const ACT = { signDirect, backToCheck, write: () => sheetWrite(), saveText, pick: () => { pickAdd = false; $('#picker').click(); }, addSongs: () => { pickAdd = true; $('#picker').click(); }, studioMove: (el) => studioMove(Number(el.dataset.d)), studioRemove, song: (el) => openStudio(Number(el.dataset.i)), preview: (el) => sheetPreview(Number(el.dataset.i)), studioDone, studioAll: (el) => studioAll(el.dataset.what), studioLink: (el) => studioLink(el.dataset.kind), linkSong: sheetLinkSong, linkSongGo,
   studioCover: () => studio.querySelector('#stCoverFile').click(), studioWide: () => { if (st) { st.wide = !st.wide; studioPaint(); } },
   studioNoCover: () => { if (!st) return; const o = { ...st.x.o, coverB64: null, coverMime: null }; delete o.coverInscription; st.x.o = o; st.art = null; studioApply(); }, begin, pay, sendParent: (el) => sendP(el.dataset.id), askStop: sheetStop, stop: stopJob, carryOn, receipt, again: startOver,
   parent: () => { sheetParent(); if (S.parents.length && !Object.keys(S.owners).length) checkOwners(); }, options: sheetOptions, saveOptions, price: sheetPrice, how: sheetHow, manual: sheetManual, jobs: sheetJobs, openJob: (el) => openJob(el.dataset.id), close: closeSheet,
@@ -869,7 +918,8 @@ $('#picker').onchange = (e) => { takeFiles(e.target.files, pickAdd); pickAdd = f
 ['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.remove('over'); if (ev === 'drop') takeFiles(e.dataTransfer && e.dataTransfer.files); }));
 
 // ---- start: restore the wallet, and go straight back into a job that was left unfinished here ----
-(async () => { render();
+(async () => { const q0 = new URLSearchParams(location.search); S.forMusic = q0.get('for') === 'music';
+  render(); checkPartner();
   try { S.health = await A().health(); } catch (e) { S.err = (e && e.message) || String(e); }
   try { const w = W(), a = w && w.getAddress && w.getAddress(); if (a) S.wallet = a; } catch {}
   try { const d = JSON.parse(localStorage.getItem(DIRECT_KEY) || 'null');   // an approval still waiting on the network when the page was closed
@@ -878,7 +928,9 @@ $('#picker').onchange = (e) => { takeFiles(e.target.files, pickAdd); pickAdd = f
     // A job nobody paid for is not worth being dragged back into; one that holds a payment or a parent always is.
     const live = open.find((j) => j.status !== 'AWAITING_DEPOSIT' && !(j.status === 'NEEDS_FUNDS' && j.refundedUstx != null)) || null;
     if (live) { S.jobId = live.jobId; startPoll(); tick(); } } catch {}
-  render(); })();
+  render();
+  // Arriving with something in hand: a file handed over from elsewhere on the site, or a reply to write.
+  if (!S.jobId && !S.direct) { if (!(await takeHandoff())) { const reply = (q0.get('reply') || '').trim(); if (/^\d+$/.test(reply)) sheetWrite(reply); } } })();
 </script>
 </body>
 </html>
