@@ -1,7 +1,9 @@
 # Music referral partners: onboarding runbook
 
-One wizard serves every partner. A partner is an entry in `public/music-partners.json`: a short name (slug) and a
-payout address. Their link is `https://xtrata.xyz/music/?ref=<slug>` (short form `/m/<slug>`). When a referred
+One inscribe page serves every partner. A partner is an entry in `public/music-partners.json`: a short name (slug) and a
+payout address. Their link is `https://xtrata.xyz/m/<slug>`, which opens `https://xtrata.xyz/inscribe?for=music&ref=<slug>`
+(the older music wizard still takes `https://xtrata.xyz/music/?ref=<slug>`). On the inscribe page a song that arrives through
+a partner link always takes the wizard route, however small, because the partner's share is part of the wizard fee. When a referred
 inscription completes, the partner's share of the wizard's 10% fee is sent to their address with the memo
 `xtrata-ref:<slug>`. The price the user pays does not change.
 

@@ -8,17 +8,26 @@ const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const redirects = read('../../../public/_redirects');
 const headers = read('../../../public/_headers');
 const musicPage = read('../../../music/index.html');
+const inscribePage = read('../../../xtrata-agent-one/wizard/next.html');
 const registry = JSON.parse(read('../../../public/music-partners.json'));
 
 const rules = redirects.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((l) => l.split(/\s+/));
 
 describe('/m/<slug> short links', () => {
-  it('redirects /m/:slug to the music wizard with only the slug', () => {
-    expect(rules.find((x) => x[0] === '/m/:slug')).toEqual(['/m/:slug', '/music/?ref=:slug', '302']);
+  it('redirects /m/:slug to the inscribe page, set for music, with only the slug', () => {
+    expect(rules.find((x) => x[0] === '/m/:slug')).toEqual(['/m/:slug', '/inscribe?for=music&ref=:slug', '302']);
   });
-  it('/m and /m/ go to the normal music page', () => {
-    expect(rules.find((x) => x[0] === '/m')).toEqual(['/m', '/music/', '302']);
-    expect(rules.find((x) => x[0] === '/m/')).toEqual(['/m/', '/music/', '302']);
+  it('/m and /m/ go to the inscribe page, set for music, with no partner', () => {
+    expect(rules.find((x) => x[0] === '/m')).toEqual(['/m', '/inscribe?for=music', '302']);
+    expect(rules.find((x) => x[0] === '/m/')).toEqual(['/m/', '/inscribe?for=music', '302']);
+  });
+  it('/inscribe serves the step-by-step page, and the panel it replaced stays reachable', () => {
+    expect(rules.find((x) => x[0] === '/inscribe')).toEqual(['/inscribe', '/wizard/next', '200']);
+    expect(rules.find((x) => x[0] === '/inscribe/')).toEqual(['/inscribe/', '/wizard/next', '200']);
+    expect(rules.find((x) => x[0] === '/inscribe-classic')).toEqual(['/inscribe-classic', '/', '200']);
+    // The shell must no longer claim /inscribe for itself, or its links would never leave the home page.
+    expect(read('../../../index.html')).toContain("seg === 'inscribe-classic' || opusHandoff");
+    expect(read('../../../index.html')).not.toContain("seg === 'inscribe' ||");
   });
   it('is temporary (302), so a partner can be switched off without a cached 301', () => {
     for (const r of rules.filter((x) => x[0] === '/m' || x[0] === '/m/' || x[0] === '/m/:slug')) expect(r[2]).toBe('302');
@@ -45,9 +54,9 @@ describe('registry hosting', () => {
   });
 });
 
-/** The page's own slug reader, pulled out of music/index.html and run against a fake browser. */
-function pageReader() {
-  const m = /function referralSlug\(\)\{[\s\S]*?\n\}\n/.exec(musicPage);
+/** A page's own slug reader, pulled out of its source and run against a fake browser. */
+function pageReader(source: string = musicPage) {
+  const m = /function referralSlug\(\) ?\{[\s\S]*?\n\}\n/.exec(source);
   expect(m).not.toBeNull();
   return (search: string, session: Record<string, string> = {}, broken = false) => {
     const store: Record<string, string> = { ...session };
@@ -93,7 +102,37 @@ describe('the music page reads ?ref=', () => {
   });
 });
 
-describe('only the music and Suno pages take a referral', () => {
+describe('the inscribe page (/inscribe) reads ?ref= the same way', () => {
+  const page = pageReader(inscribePage);
+  it('accepts a good slug, remembers it for the tab under the same key, and rejects anything else', () => {
+    const a = page('?for=music&ref=Fak-Fun');
+    expect(a.read()).toBe('fak-fun'); expect(a.store['xtrata-music-ref']).toBe('fak-fun');
+    expect(page('', { 'xtrata-music-ref': 'fak-fun' }).read()).toBe('fak-fun');
+    expect(page('?ref=../x', { 'xtrata-music-ref': 'fak-fun' }).read()).toBe('fak-fun');
+    expect(page('?ref=fak-fun', {}, true).read()).toBe('fak-fun');
+    for (const bad of ['', 'a b', '../x', 'a/b', '-a', 'a-', 'x'.repeat(24), '<script>', '%00']) expect(page('?ref=' + encodeURIComponent(bad)).read()).toBeNull();
+  });
+  it('agrees with the agent-side sanitiser on arbitrary input', () => {
+    let seed = 6789; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    const alphabet = 'abcXYZ019-_. /%<>é ';
+    for (let i = 0; i < 4000; i += 1) {
+      const len = Math.floor(rnd() * 28);
+      let s = ''; for (let k = 0; k < len; k += 1) s += alphabet[Math.floor(rnd() * alphabet.length)];
+      expect(page('?ref=' + encodeURIComponent(s)).read()).toBe(sanitizeSlug(s));
+    }
+  });
+  it('sends only the slug, and only with music jobs', () => {
+    expect(inscribePage).toContain("origin: 'music', receipt: S.receipt, feeMode: 'standard', user: S.wallet, expectedFunder: S.wallet, referral: referralSlug() }");
+    expect(inscribePage.match(/referral: referralSlug\(\)/g)).toHaveLength(1);
+  });
+  it('a referred song never takes the direct route, where there is no wizard fee to share', () => {
+    expect(inscribePage).toContain('!(music() && S.partner)');
+    // ...and a name only counts as a partner when the shipped list has it, active.
+    expect(inscribePage).toContain("x.slug === slug && x.active !== false");
+  });
+});
+
+describe('only the music, Suno and inscribe pages take a referral', () => {
   it('no other wizard page mentions it', () => {
     // The general wizard and the manifest page stay out of the referral program on purpose.
     // (Suno joined in 2026-11; its own wiring is covered by referral-suno.test.ts.)

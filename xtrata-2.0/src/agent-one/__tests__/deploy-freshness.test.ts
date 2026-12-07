@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const core = readFileSync(new URL('../agent-core.ts', import.meta.url), 'utf8');
 const headers = readFileSync(new URL('../../../public/_headers', import.meta.url), 'utf8');
-const pages = ['index.html', 'suno.html', 'manifests.html'].map((f) => ({
+const pages = ['index.html', 'suno.html', 'manifests.html', 'next.html'].map((f) => ({
   f, html: readFileSync(new URL(`../../../xtrata-agent-one/wizard/${f}`, import.meta.url), 'utf8')
 }));
 
