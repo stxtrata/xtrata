@@ -493,7 +493,7 @@ async function begin() { // Check -> Your turn: make the job. Nothing is paid he
   if (S.busy || (music() && !songsReady())) return; S.err = '';
   if (!S.wallet) { const a = await connect(); if (!a) return; if (S.parents.length) await checkOwners(); }
   const bad = parentBlock(); if (bad) { S.err = `Parent #${bad} is not in the wallet you connected.`; render(); return; }
-  const ref = refBlock(); if (ref) { S.err = `Confirm you may link inscription #${ref}: open Customise and tick the box under it.`; render(); return; }
+  if (music() && linkedIds().length) { S.busy = true; render(); try { for (const id of linkedIds()) await mustHold(id); } catch (e) { S.busy = false; S.err = (e && e.message) || String(e); render(); return; } S.busy = false; }
   if (isDirect()) return beginDirect();
   if (S.recipient && !ADDR.test(S.recipient)) { S.err = 'The wallet address to send it to does not look right.'; render(); return; }
   S.busy = true; render();
@@ -773,7 +773,7 @@ function openStudio(i) { const x = S.songs[i]; if (!x || !x.r || !window.XtrataM
       ${sec('art', 'Artwork', `<div class="coverpick"><span class="thumb sm" id="stCover"></span><div><button class="btn small second" data-act="studioCover">Choose a picture</button><span class="note" id="stCoverNote"></span></div></div>
         <label for="stArtSize">Picture size in the player</label><select id="stArtSize"><option value="">As it is</option><option value="detailed">Detailed: up to 1024 px, about 200 KB</option><option value="standard">Standard: up to 512 px, about 100 KB</option><option value="small">Small: up to 256 px, about 30 KB</option><option value="tiny">Tiny: up to 128 px, about 12 KB</option></select>
         <p class="note">A smaller picture makes a smaller, cheaper player. Your own file is never changed.</p>
-        <label for="stCoverId">Or use a picture that is already inscribed</label><div class="inline"><input type="text" id="stCoverId" inputmode="numeric" autocomplete="off" placeholder="Its number" /><button class="btn small second" data-act="studioLink" data-kind="image">Use it</button></div><div id="stCoverRef"></div>
+        <label for="stCoverId">Or use a picture you hold that is already inscribed</label><div class="inline"><input type="text" id="stCoverId" inputmode="numeric" autocomplete="off" placeholder="Its number" /><button class="btn small second" data-act="studioLink" data-kind="image">Use it</button></div><div id="stCoverRef"></div>
         <div class="stack"><button class="btn small second" data-act="studioNoCover">Remove the artwork</button>${many ? '<button class="btn small second" data-act="studioAll" data-what="cover">Use this artwork on every song</button>' : ''}</div>
         <input type="file" id="stCoverFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden />`)}
       ${sec('look', 'Player look', `<div id="stLook"></div>${many ? '<div class="stack"><button class="btn small second" data-act="studioAll" data-what="look">Use this look and these extras on every song</button></div>' : ''}`)}
@@ -782,7 +782,7 @@ function openStudio(i) { const x = S.songs[i]; if (!x || !x.r || !window.XtrataM
       ${sec('sound', 'Sound and size', `<label for="stQual">Sound quality</label><select id="stQual">${opt('compact', 'Smallest file', S.quality)}${opt('optimised', 'Balanced (usual choice)', S.quality)}${opt('high', 'High quality', S.quality)}${opt('premium', 'Extra quality', S.quality)}${opt('original', 'Keep my original file, untouched', S.quality)}</select>
         <label for="stForm">What goes on-chain</label><select id="stForm">${opt('artwork', 'A player: sound, cover, credits and lyrics', S.format)}${opt('details', 'A player without a cover', S.format)}${opt('audio', 'The sound file only', S.format)}</select>
         <p class="note">${many ? 'These two apply to every song. ' : ''}A smaller file costs less. Keep your original safe: the smaller versions lose a little quality.</p>
-        <label for="stAudioId">Or link sound that is already inscribed</label><div class="inline"><input type="text" id="stAudioId" inputmode="numeric" autocomplete="off" placeholder="Its number" /><button class="btn small second" data-act="studioLink" data-kind="audio">Use it</button></div>
+        <label for="stAudioId">Or link sound you hold that is already inscribed</label><div class="inline"><input type="text" id="stAudioId" inputmode="numeric" autocomplete="off" placeholder="Its number" /><button class="btn small second" data-act="studioLink" data-kind="audio">Use it</button></div>
         <p class="note">The player then points at that inscription instead of holding a second copy, so it is much smaller.</p><div id="stAudioRef"></div>`)}
       ${many ? sec('list', 'Place in the list', `<p class="note" style="margin-top:0">Songs are inscribed in list order, so their numbers follow it.</p><div class="stack"><div class="two"><button class="btn small second" data-act="studioMove" data-d="-1">Move up</button><button class="btn small second" data-act="studioMove" data-d="1">Move down</button></div><button class="btn small warn" data-act="studioRemove">Take this song off the list</button></div>`) : ''}
     </div></div>`;
@@ -826,21 +826,27 @@ async function studioResize(preset) { const x = st && st.x; if (!x || !preset) r
 async function refOwner(id) { let r; try { r = await A().ownerOfChecked(id); } catch { return { state: 'unchecked', owner: null }; }
   if (!r || !r.ok || !r.owner) return { state: 'unchecked', owner: null }; return { state: S.wallet && r.owner === S.wallet ? 'yours' : 'other', owner: r.owner }; }
 function refLine(id) { const i = S.refs[id]; if (!i) return '';
-  return `<p class="note" style="color:var(--ok);margin:10px 0 0">#${esc(id)} will be linked, not copied · ${size(i.size)}${i.hashChecked ? ' · hash checked' : ''}</p>${(i.warnings || []).map((w) => `<p class="note" style="color:var(--amb);margin:4px 0 0">${esc(w)}</p>`).join('')}`
-    + (i.ownerState === 'yours' ? '<p class="note" style="margin:4px 0 0">It is in your connected wallet.</p>' : `<p class="note" style="margin:4px 0 0">${i.ownerState === 'other' ? `It is held by ${esc(short(i.owner))}${S.wallet ? ', not your connected wallet.' : '. Connect your wallet to see whether it is yours.'}` : 'Who holds it could not be checked just now.'}</p>
-      <label class="check"><input type="checkbox" data-ref="${esc(id)}" ${i.confirmed ? 'checked' : ''} /> I own this, or I have permission to link to it</label>`); }
+  return `<p class="note" style="color:var(--ok);margin:10px 0 0">#${esc(id)} will be linked, not copied · ${size(i.size)}${i.hashChecked ? ' · hash checked' : ''} · in your wallet</p>${(i.warnings || []).map((w) => `<p class="note" style="color:var(--amb);margin:4px 0 0">${esc(w)}</p>`).join('')}`; }
+// A player may only link an inscription that the connected wallet holds. There is no "I have permission" box: this site
+// does not help anyone build a player around a song or a picture that is not theirs. A check that could not be made
+// counts as "not held" (it is tried again when they continue), and holding is checked again at that point because the
+// wallet, or the inscription's holder, can change in between.
+async function mustHold(id) { if (!S.wallet) { const a = await connect(); if (!a) throw new Error('Connect your wallet first. You can only link an inscription that is in it.'); }
+  const o = await refOwner(id);
+  if (o.state === 'other') throw new Error(`#${id} is held by ${short(o.owner)}, not by your connected wallet. You can only link an inscription you hold.`);
+  if (o.state !== 'yours') throw new Error(`Who holds #${id} could not be checked just now. Try again in a moment.`);
+  return o; }
 async function inspectRef(kind, raw) { const M = window.XtrataMusicSources; if (S.health.net === 'testnet') throw new Error('Linking to existing inscriptions works on mainnet only.');
+  const id = String(raw || '').trim().replace(/^#/, ''); if (/^\d+$/.test(id)) await mustHold(id);   // before fetching anything
   const res = await M.inspect(kind, raw, { base: REF_BASE }); if (!res.ok) throw new Error(res.message);
-  const o = await refOwner(res.id), prev = S.refs[res.id]; S.refs[res.id] = { kind: res.kind, size: res.size, mime: res.mime, hashChecked: res.hashChecked, warnings: res.warnings || [], ownerState: o.state, owner: o.owner, confirmed: !!(prev && prev.confirmed) }; return res; }
+  const o = await mustHold(res.id); S.refs[res.id] = { kind: res.kind, size: res.size, mime: res.mime, hashChecked: res.hashChecked, warnings: res.warnings || [], ownerState: o.state, owner: o.owner }; return res; }
 async function studioLink(kind) { const x = st && st.x; if (!x) return; const box = studio.querySelector(kind === 'image' ? '#stCoverId' : '#stAudioId');
   studioSay(kind === 'image' ? 'Reading and checking the picture…' : 'Reading and checking the sound…');
   try { const res = await inspectRef(kind, box.value), ref = { id: res.id, mimeType: res.mime, finalHash: res.finalHash }; let all = false;
     if (kind === 'image') { const o = { ...x.o, coverInscription: ref }; delete o.coverB64; delete o.coverMime; x.o = o; st.art = null; if (S.format !== 'artwork') { S.format = 'artwork'; all = true; } }
     else { x.file = new File([res.bytes], window.XtrataMusicSources.fileName(res), { type: String(res.mime).split(';')[0] }); x.o = { ...x.o, audioInscription: ref }; if (S.format === 'audio') { S.format = 'details'; all = true; } }
     box.value = ''; studioApply(all); } catch (e) { studioSay((e && e.message) || String(e), true); } }
-// A linked inscription that is not in the connected wallet needs the person's word that they may link to it.
-const refBlock = () => { for (const x of S.songs) for (const id of ((x.r && x.r.linkedIds) || [])) { const i = S.refs[id]; if (i && i.ownerState !== 'yours' && !i.confirmed) return id; } return null; };
-studio.addEventListener('change', (e) => { const id = e.target && e.target.dataset && e.target.dataset.ref; if (id && S.refs[id]) { S.refs[id].confirmed = e.target.checked; render(); } });
+const linkedIds = () => [...new Set(S.songs.flatMap((x) => (x.r && x.r.linkedIds) || []).map(String))];
 function studioAll(what) { const x = st && st.x; if (!x) return; const others = S.songs.filter((y) => y !== x);
   for (const y of others) { if (what === 'look') y.o = { ...y.o, appearance: st.look.get() };
     else if (what === 'names') y.o = { ...y.o, artist: fieldOf(x, 'artist'), album: fieldOf(x, 'album') };
@@ -853,7 +859,7 @@ function studioDone() { clearTimeout(stTimer); const x = st && st.x; st = null; 
   if (stUrl) { try { URL.revokeObjectURL(stUrl); } catch {} stUrl = null; } if (x && x.state !== 'ready' && x.state !== 'error') buildSongs(null, x); else quote(); render(); }
 studio.addEventListener('cancel', (e) => { e.preventDefault(); studioDone(); });
 // Start from sound that is already inscribed, with no file at all.
-function sheetLinkSong() { openSheet('linksong', `<h2 id="sheetTitle">Use a song already inscribed</h2><p>Its player will point at that inscription instead of holding a second copy of the sound.</p>
+function sheetLinkSong() { openSheet('linksong', `<h2 id="sheetTitle">Use a song you already inscribed</h2><p>Its player will point at that inscription instead of holding a second copy of the sound. The inscription has to be in your connected wallet.</p>
     <label for="lsId">Inscription number</label><input type="text" id="lsId" inputmode="numeric" autocomplete="off" placeholder="For example 8" /><div class="err" id="lsErr"></div>
     <div class="stack"><button class="btn" data-act="linkSongGo">Make its player</button><button class="btn second" data-act="close">Cancel</button></div>`); }
 async function linkSongGo() { const box = sheet.querySelector('#lsId'), err = sheet.querySelector('#lsErr'), btn = sheet.querySelector('[data-act=linkSongGo]'); btn.disabled = true; err.textContent = ''; btn.innerHTML = '<span class="spin"></span> Reading and checking…';
