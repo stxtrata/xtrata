@@ -573,7 +573,7 @@ function view() { const sc = screen(), j = S.job, st = S.status || {};
   const links = (stop) => `<div class="links"><button class="link" data-act="how">How this works</button>${stop ? '<button class="link amb" data-act="askStop">Stop and refund</button>' : '<button class="link" data-act="jobs">Past jobs</button>'}</div>`;
   const msg = (S.msg ? `<div class="err" role="alert">${esc(S.msg)}</div>` : '') + (S.err ? `<div class="err" role="alert">${esc(S.err)}</div>` : '');
 
-  if (sc === 'file' || sc === 'loading') { v.at = 0; const mus = S.forMusic || !!S.partner;   // arrived from a music link: say so
+  if (sc === 'file' || sc === 'loading') { v.at = 0; const mus = S.forMusic;   // this address asked for music (?for=music, as the partner links do). A partner remembered from earlier in the tab does not change what /inscribe says.
     v.title = mus ? 'Release your music' : 'What do you want to inscribe?'; v.sub = mus ? 'Choose your songs. Each becomes a player with its cover and credits.' : 'Pictures, text, documents, songs. One file or several.';
     v.main = sc === 'loading' ? `<div class="card"><span class="spin"></span> ${esc(S.loadMsg || 'Opening your job…')}</div>` : `<button class="drop" id="drop" data-act="pick"><span style="color:var(--teal)">${ICON.up}</span><b>${mus ? 'Choose your songs' : 'Choose a file'}</b><span>or drop ${mus ? 'them' : 'it'} here</span></button>${mus ? '' : '<button class="btn second" data-act="write">Write text instead</button>'}`;
     v.foot = msg + `<div class="links"><button class="link" data-act="how">How it works</button><button class="link" data-act="linkSong">Use inscribed song</button><button class="link" data-act="jobs">Past jobs</button></div>`; return v; }
