@@ -1,0 +1,2 @@
+# captured 2026-12-03T12:11:00Z from Cloudflare 1.1.1.1
+20240903195129pm._domainkey.boardy.ai. 286 IN TXT "k=rsa;p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQC/GP3k0zkhcybJdx2+fbPnxd1qUFJ93iO9wGZWwBgKfhj0G2uSdlytjnUJ3MhKSy8gp7MKSTTiDicWA+jMmsVb0qedwWGXL6Xph4sJf/Xzy0vRtq+uAlplGDppENYJth7kv2RDOKCMmYzvql8927f3+f4a9r7mECIW5/aZax5SywIDAQAB"
