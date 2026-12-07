@@ -237,15 +237,17 @@
     ...new Set([...(shared || []).map(String), ...((info && info.linkedIds) || []).map(String)])
   ];
 
-  // The first linked inscription the user has neither been shown to hold nor confirmed, or ''.
-  // A source whose check is missing counts as unconfirmed: this fails closed.
-  function linkedBlocking(items, refInfo) {
+  // The first linked inscription the connected wallet is not shown to hold, or ''.
+  // A player may only link inscriptions its maker holds; there is no "I have permission" route.
+  // A missing or failed check counts as not held: this fails closed. `allowUnchecked` is for
+  // the server's mock mode only, where there is no chain to ask.
+  function linkedBlocking(items, refInfo, allowUnchecked) {
     for (const it of items) {
       if (it.status !== 'ready' || !it.info) continue;
       for (const id of it.info.linkedIds || []) {
         const i = refInfo && refInfo[id];
-        if (!i || (i.ownerState !== 'yours' && !i.confirmed))
-          return 'Confirm you may link inscription #' + id;
+        const held = !!i && (i.ownerState === 'yours' || (allowUnchecked === true && i.ownerState === 'unchecked'));
+        if (!held) return 'Inscription #' + id + ' is not in your wallet';
       }
     }
     return '';

@@ -128,7 +128,7 @@
     </div>
     <p class="mx-local muted">Files are prepared on this device and only sent when you approve the inscription.</p>
     <div id="refAudioWrap" style="margin-top:10px">
-      <button id="refAudioToggle" class="btn ghost" type="button" style="width:100%;text-align:center">🔗 Or use an audio inscription you already have ▾</button>
+      <button id="refAudioToggle" class="btn ghost" type="button" style="width:100%;text-align:center">🔗 Or use an audio inscription you hold ▾</button>
       <div id="refAudioPanel" style="display:none;margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px">
         <div class="efield" style="margin-bottom:0">
           <label for="refAudioId">Audio inscription number</label>
@@ -384,7 +384,7 @@
 <script src="music-diagnostics.js?v=1"></script>
 <script src="audio-processing.js?v=3"></script>
 <script src="music-sources.js?v=2"></script>
-<script src="music-batch.js?v=4"></script>
+<script src="music-batch.js?v=5"></script>
 <script src="music-build.js?v=6"></script>
 <script src="optimize-image.js?v=1"></script>
 <script src="agent-one.js?v=2026-11-10.1"></script>
@@ -647,7 +647,7 @@ function parentBlockingMessage(){
    The player points at https://xtrata.xyz/inscription/<id>, the shape the radio already follows.
    Everything is checked in music-sources.js before it is allowed near the player. */
 const REF_BASE=/(^|\.)xtrata\.xyz$/i.test(location.hostname)?'':'https://xtrata.xyz';
-const REF_INFO={};        // inscription id -> what was checked, who holds it, whether the user confirmed
+const REF_INFO={};        // inscription id -> what was checked and who holds it
 let REF_AUDIO=null;       // { id, mimeType, finalHash } while the current file is a linked audio inscription
 let refBusy=false;
 const refErr=(m)=>'<span class="err">'+esc(m)+'</span>';
@@ -659,19 +659,26 @@ async function refOwner(id){
   if(WALLET&&r.owner===WALLET) return {state:'yours',owner:r.owner};
   return {state:'other',owner:r.owner};
 }
+// A player may only link an inscription the connected wallet holds. There is no "I have permission" box: this site
+// does not help anyone build a player around a song or picture that is not theirs. A holder that cannot be read
+// counts as not held. (Server mock mode has no chain to ask, so it is let through there only.)
+const refHeld=(i)=>!!i&&(i.ownerState==='yours'||(SERVER.mock&&i.ownerState==='unchecked'));
+function refWhyNot(id,i){
+  if(!WALLET) return 'Connect your wallet first. You can only link an inscription that is in it.';
+  if(i&&i.ownerState==='other') return '#'+id+' is held by '+shortAddr(i.owner)+', not by your connected wallet. You can only link an inscription you hold.';
+  return 'Who holds #'+id+' could not be checked just now. Try again in a moment.';
+}
 async function refRegister(res){
-  const prev=REF_INFO[res.id], o=await refOwner(res.id);
-  REF_INFO[res.id]={ kind:res.kind, size:res.size, mime:res.mime, hashChecked:res.hashChecked, warnings:res.warnings||[], ownerState:o.state, owner:o.owner, confirmed:!!(prev&&prev.confirmed) };
+  const o=await refOwner(res.id), i={ kind:res.kind, size:res.size, mime:res.mime, hashChecked:res.hashChecked, warnings:res.warnings||[], ownerState:o.state, owner:o.owner };
+  if(!refHeld(i)) throw new Error(refWhyNot(res.id,i));
+  REF_INFO[res.id]=i;
 }
 function refLine(id){
   const i=REF_INFO[id]; if(!i) return '';
   let h='<span class="ok">✓ #'+esc(id)+' will be linked, not copied</span><span class="muted"> · '+(i.size/1048576).toFixed(2)+' MiB · '+esc(String(i.mime).split(';')[0])+(i.hashChecked?' · hash verified':'')+'</span>';
   for(const w of i.warnings) h+='<div style="margin-top:4px;color:var(--warn)">'+esc(w)+'</div>';
   if(i.ownerState==='yours') h+='<div class="ok" style="margin-top:4px">In your connected wallet.</div>';
-  else {
-    h+='<div class="muted" style="margin-top:4px">'+(i.ownerState==='other'?('Held by '+esc(shortAddr(i.owner))+(WALLET?', not your connected wallet.':'. Connect your wallet to see whether it is yours.')):'Could not check who holds it right now.')+'</div>';
-    h+='<label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;cursor:pointer;text-transform:none;letter-spacing:normal;font-weight:400;font-size:12.5px;text-align:left;color:var(--ink)"><input type="checkbox" style="width:auto;flex:none;margin:2px 0 0"'+(i.confirmed?' checked':'')+' onchange="refConfirm(\''+esc(id)+'\',this.checked)" /><span>I own this, or I have permission to link to it in my release.</span></label>';
-  }
+  else if(!refHeld(i)) h+='<div class="err" style="margin-top:4px">'+esc(refWhyNot(id,i))+'</div>';
   return h;
 }
 function refPaint(){
@@ -679,14 +686,12 @@ function refPaint(){
   const c=$('#eCoverInscStatus'); if(c&&COVER_OVERRIDE&&COVER_OVERRIDE.inscription) c.innerHTML=refLine(COVER_OVERRIDE.inscription.id);
   if(SB.active) sbRender();
 }
-function refConfirm(id,on){ if(REF_INFO[id]) REF_INFO[id].confirmed=!!on; updateGo(); }
-window.refConfirm=refConfirm;
 async function refRecheck(){
   for(const id of Object.keys(REF_INFO)){ const o=await refOwner(id), i=REF_INFO[id]; if(i){ i.ownerState=o.state; i.owner=o.owner; } }
   refPaint(); updateGo();
 }
 function refBlockingMessage(){
-  for(const id of ((META&&META.linkedIds)||[])){ const i=REF_INFO[id]; if(i&&i.ownerState!=='yours'&&!i.confirmed) return 'Confirm you may link inscription #'+id; }
+  for(const id of ((META&&META.linkedIds)||[])){ if(!refHeld(REF_INFO[id])) return 'Inscription #'+id+' is not in your wallet'; }
   return null;
 }
 function refRenderDeps(r){
@@ -695,7 +700,7 @@ function refRenderDeps(r){
   box.textContent=parts.length?('Linked automatically from your sources: '+parts.join(', ')+'.'):'';
 }
 $('#refAudioToggle').onclick=()=>{ const p=$('#refAudioPanel'), open=p.style.display==='none'; p.style.display=open?'block':'none';
-  $('#refAudioToggle').textContent=open?'🔗 Use an audio inscription you already have ▴':'🔗 Or use an audio inscription you already have ▾'; };
+  $('#refAudioToggle').textContent=open?'🔗 Use an audio inscription you hold ▴':'🔗 Or use an audio inscription you hold ▾'; };
 $('#refAudioId').addEventListener('keydown',(e)=>{ if(e.key==='Enter'){ e.preventDefault(); $('#refAudioUse').click(); } });
 $('#refAudioUse').onclick=async()=>{
   if(refBusy||building||SB.busy||musicJobActive()) return;
@@ -1413,7 +1418,7 @@ function sbUpdateGo(){
   if(!SERVER.mock&&!WALLET){ b.disabled=true; b.textContent='Connect your wallet to inscribe'; return; }
   const pb=parentBlockingMessage();
   if(pb){ b.disabled=true; b.textContent=pb; return; }
-  const lb=window.XtrataMusicBatch?window.XtrataMusicBatch.linkedBlocking(SB.items,REF_INFO):'';
+  const lb=window.XtrataMusicBatch?window.XtrataMusicBatch.linkedBlocking(SB.items,REF_INFO,SERVER.mock===true):'';
   if(lb){ b.disabled=true; b.textContent=lb; return; }
   b.disabled=!SB.EST; b.textContent = SB.EST? ('Inscribe '+ready+' player'+(ready>1?'s':'')+'  ·  pay '+stx(SB.EST.requiredUstx)) : ('Inscribe '+ready+' player'+(ready>1?'s':''));
 }
@@ -1581,7 +1586,7 @@ async function sbAddInscriptions(raw,say){
       if(SB.items.some(it=>it.overrides&&it.overrides.audioInscription&&it.overrides.audioInscription.id===id)){ notes.push('#'+id+' is already in the batch.'); continue; }
       let res; try{ res=await S.inspect('audio',id,{base:REF_BASE}); }catch(e){ notes.push('#'+id+': '+((e&&e.message)||'could not be checked')); continue; }
       if(!res.ok){ notes.push(res.message); continue; }
-      await refRegister(res);
+      try{ await refRegister(res); }catch(e){ notes.push((e&&e.message)||('#'+id+' could not be checked')); continue; }
       const file=new File([res.bytes],S.fileName(res),{type:String(res.mime).split(';')[0]});
       const overrides={ audioInscription:{ id:res.id, mimeType:res.mime, finalHash:res.finalHash } };
       if($('#musicFormat').value==='audio') overrides.format='details';   // a link needs a player to hold it
