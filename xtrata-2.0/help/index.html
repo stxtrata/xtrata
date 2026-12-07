@@ -275,7 +275,20 @@ footer span{display:flex;gap:22px;flex-wrap:wrap}
     video.controls = true; video.preload = 'none'; video.playsInline = true; video.setAttribute('aria-label', w.title + ' video');
     frame.appendChild(video); left.appendChild(frame);
     var under = el('div', 'under'), which = el('span'), swap = el('button', 'linkbtn'); swap.type = 'button';
-    under.appendChild(which); under.appendChild(swap); left.appendChild(under);
+    // Narration: a video may have a second file with a voice reading each step over the music (its "narrated" entry in
+    // the catalogue). The button swaps between the two files and keeps your place. The choice is remembered on this device.
+    var voice = el('button', 'linkbtn'); voice.type = 'button'; voice.setAttribute('aria-pressed', 'true');
+    var wantVoice = true; try { wantVoice = localStorage.getItem('xtrata-help-narration') !== 'off'; } catch (e) {}
+    function fileFor(v) { return wantVoice && v.narrated ? v.narrated : v.video; }
+    function paintVoice(v) { voice.hidden = !v.narrated; voice.textContent = wantVoice ? 'Narration: on' : 'Narration: off'; voice.setAttribute('aria-pressed', wantVoice ? 'true' : 'false'); }
+    voice.onclick = function () {
+      wantVoice = !wantVoice; try { localStorage.setItem('xtrata-help-narration', wantVoice ? 'on' : 'off'); } catch (e) {}
+      var v = w[size], at = video.currentTime, going = !video.paused && !video.ended;
+      paintVoice(v); video.src = src(w, fileFor(v), cat.updated);
+      video.addEventListener('loadedmetadata', function () { if (at > 0) video.currentTime = at; if (going) video.play().catch(function () {}); }, { once: true });
+      video.load();
+    };
+    under.appendChild(which); under.appendChild(voice); under.appendChild(swap); left.appendChild(under);
     var side = el('div', 'side'), chapBox = el('div'), chapters = el('ol', 'chapters');
     chapBox.appendChild(el('h2', '', 'In this video')); chapBox.appendChild(chapters); side.appendChild(chapBox);
     if (w.doUrl) {
@@ -300,7 +313,7 @@ footer span{display:flex;gap:22px;flex-wrap:wrap}
       size = name; var v = w[size];
       two.classList.toggle('phone', size === 'phone');
       two.classList.toggle('wide', size !== 'phone' && v.width > v.height); // a wide recording of a wide page gets more room
-      video.poster = src(w, v.poster, cat.updated); video.src = src(w, v.video, cat.updated);
+      video.poster = src(w, v.poster, cat.updated); video.src = src(w, fileFor(v), cat.updated); paintVoice(v);
       video.width = v.width; video.height = v.height;
       which.textContent = size === 'phone' ? 'Showing the phone version' : 'Showing the computer version';
       var other = size === 'phone' ? 'desktop' : 'phone';
