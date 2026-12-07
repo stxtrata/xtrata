@@ -105,6 +105,8 @@
 /music/lounge.html /music/lounge 301
 # The 3D record shop is one static file at /music/shop/ (built by record-shop/build.mjs).
 /music/shop /music/shop/ 301
+# The World version of the shop (record-shop-world/build.mjs), on its own test address; the shop above is unchanged.
+/music/shop-world /music/shop-world/ 301
 
 # NFT preservation checker: the page lives at /nftcheck/. Other spellings go there.
 # (The page's own data calls go to /checker/lookup and /checker/requests, which are Pages Functions and are not redirected.)
