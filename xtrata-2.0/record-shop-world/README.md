@@ -9,7 +9,7 @@ Arcade - World project. **The old shop is not touched**: it stays at `/music/sho
 | `src/` | The shop's modules (copied), plus `world.js` (data source, arcade room bridge, links), `registry.js` (catalogue from the registry contract's event log) and `clarity.js` (read-only calls, Clarity decoder, SHA-256) |
 | `template.html` | Page shell and styles (adds the in-arcade layout rule) |
 | `build.mjs` | Writes `dist/Xtrata-Record-Shop-3D.html` and publishes **`../music/shop-world/index.html`** -> `xtrata.xyz/music/shop-world/` |
-| `test/` | The old shop's browser suites, plus `l_room.py` (framed exactly as the hall frames a room) and `registry-chain.test.mjs` (chain source against the draft registry on a simnet) |
+| `test/` | The old shop's browser suites, plus `l_room.py` (framed exactly as the hall frames a room) and `registry-chain.test.mjs` (chain source against the registry contract on a simnet) |
 | `research/` | `p0-song-check.mjs`: the radio's song rules on byte ranges of the live catalogue (P0 proof 3) |
 
 ## What differs from the old shop
@@ -32,7 +32,7 @@ Arcade - World project. **The old shop is not touched**: it stays at `/music/sho
 ## Test (World additions)
 
 ```sh
-node test/registry-chain.test.mjs   # needs npm install in ../contracts/arcade-world (simnet + draft contracts there)
+node test/registry-chain.test.mjs   # needs npm install in ../contracts/arcade-world (the simnet and the music contracts live there)
 python3 test/l_room.py              # after npm run build
 ```
 

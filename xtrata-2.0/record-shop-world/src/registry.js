@@ -47,24 +47,37 @@ export async function readLog({ nodes, contract, fetchImpl, parallel = 4 }) {
   return { count, head: want, events };
 }
 
-/** Fold events into the current songs and releases. */
+/**
+ * Fold events into the current songs and releases: the same rules as the contract, so replaying the log gives the
+ * contract's own state. A song's `data` is what its lister said; what curators say (hidden, extra flags, the
+ * "checked" verdict) is kept apart, survives a re-listing, except the verdict, which a changed listing clears.
+ */
 export function stateOf(events) {
   const songs = new Map(), releases = new Map();
   for (const e of events) {
-    const rec = e.data && e.data.length ? plain(decode(e.data, 0)) : null;
-    if (e.kind === 'song') songs.set(e.id, { ...rec, id: e.id });
-    else if (e.kind === 'listed' || e.kind === 'unlisted') { const s = songs.get(e.id); if (s) s.listed = e.kind === 'listed'; }
-    else if (e.kind === 'curate') { const s = songs.get(e.id); if (s && rec) { s.hidden = rec.hidden; s.flags = rec.flags; } }
-    else if (e.kind === 'release') releases.set(e.id, { ...rec, rid: e.id });
-    else if (e.kind === 'shop-in' || e.kind === 'shop-out') { const r = releases.get(e.id); if (r) r['in-shop'] = e.kind === 'shop-in'; }
+    const d = e.data && e.data.length ? plain(decode(e.data, 0)) : null;
+    const s = songs.get(e.id), r = releases.get(e.id);
+    switch (e.kind) {
+      case 'song': songs.set(e.id, { ...d, id: e.id, listed: true, hidden: s ? s.hidden : false, cflags: s ? s.cflags : 0n, checked: null }); break;
+      case 'listed': case 'unlisted': if (s) s.listed = e.kind === 'listed'; break;
+      case 'curate': if (s && d) { s.hidden = d.hidden; s.cflags = d.flags; } break;
+      case 'checked': if (s && d) s.checked = d.ok; break;
+      case 'release': releases.set(e.id, { ...d, rid: e.id, 'in-shop': false, hidden: false }); break;
+      case 'release-upd': if (r && d) Object.assign(r, d); break;
+      case 'shop-in': case 'shop-out': if (r) r['in-shop'] = e.kind === 'shop-in'; break;
+      case 'curate-rel': if (r && d) r.hidden = d.hidden; break;
+      default: break;   // curator, paused, admin and any later kind: not part of the catalogue
+    }
   }
   return { songs, releases };
 }
+const flagsOf = (s) => BigInt(s.flags) | BigInt(s.cflags || 0n);
 
 const track = (s, n) => {
   const sec = Number(s.seconds), t = { n, id: s.id, seconds: sec > 0 ? sec : ESTIMATED, img: 'i' + s.id, title: clean(s.title) || `Inscription #${s.id}` };
   if (!(sec > 0)) t.est = true;
-  if ((BigInt(s.flags) & F_EXPLICIT) !== 0n) t.explicit = true;
+  if ((flagsOf(s) & F_EXPLICIT) !== 0n) t.explicit = true;
+  if (s.checked === true) t.checked = true;   // a curator's full check passed (the shop may show it; it need not)
   return t;
 };
 const release = (id, artist, title, tracks, trust) => {
@@ -74,12 +87,13 @@ const release = (id, artist, title, tracks, trust) => {
 
 /** Songs and releases -> the site catalogue's shape. Signed releases in the shop come first; their songs leave the automatic grouping. */
 export function catalogueOf({ songs, releases }, now = Date.now()) {
-  const active = new Map([...songs].filter(([, s]) => s.listed !== false && !s.hidden && (BigInt(s.flags) & F_HIDDEN_TRACK) === 0n));
+  // on the shelves: listed, not hidden by a curator, not a hidden track, and not failed by a curator's check
+  const active = new Map([...songs].filter(([, s]) => s.listed !== false && !s.hidden && s.checked !== false && (flagsOf(s) & F_HIDDEN_TRACK) === 0n));
   const used = new Set(), albums = [], singles = [];
   const put = (r) => (r.type === 'single' ? singles : albums).push(r);
   for (const r of [...releases.values()].sort((a, b) => a.rid - b.rid)) {
     if (!r['in-shop'] || r.hidden) continue;
-    const ids = (r.tracks || []).map(Number).filter((id) => active.has(id) && !used.has(id));
+    const ids = [...new Set((r.tracks || []).map(Number))].filter((id) => active.has(id) && !used.has(id));
     if (!ids.length) continue;
     ids.forEach((id) => used.add(id));
     put(release('rel_' + r.rid, clean(r.artist) || 'Unknown artist', clean(r.title) || 'Untitled', ids.map((id, i) => track(active.get(id), i + 1)), 'artist'));
@@ -102,8 +116,19 @@ export function catalogueOf({ songs, releases }, now = Date.now()) {
 
 /** The whole path: log -> checked -> state -> catalogue. */
 export async function catalogueFromChain(opts) {
-  const log = await readLog(opts);
+  const [log, snapshot] = await Promise.all([readLog(opts), readSnapshot(opts)]);
   const cat = catalogueOf(stateOf(log.events));
-  cat.registry = { contract: opts.contract, events: log.count, head: log.head };
+  cat.registry = { contract: opts.contract, events: log.count, head: log.head, snapshot };
   return cat;
+}
+
+/**
+ * The snapshot pointer, or null: { id, hash, n } = an inscription holding the first n events. The pointer is read
+ * here; loading a snapshot (and proving it against get-head-at(n)) comes when the log is long enough to need it.
+ */
+export async function readSnapshot({ nodes, contract, fetchImpl }) {
+  try {
+    const p = plain((await callReadOnly(nodes, contract, 'get-snapshot', [], { fetchImpl })).node);
+    return p ? { id: Number(p.id), hash: toHex(p.hash), n: Number(p.n) } : null;
+  } catch (e) { return null; }
 }

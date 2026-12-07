@@ -52,3 +52,14 @@ epoch = 'latest'
 path = 'contracts/xtrata-screen-v1.clar'
 clarity_version = 4
 epoch = 'latest'
+
+# Xtrata Music (record shop on World): linked wallets, then the song and release registry.
+[contracts.xtrata-listener-links-v1]
+path = 'contracts/xtrata-listener-links-v1.clar'
+clarity_version = 4
+epoch = 'latest'
+
+[contracts.xtrata-music-registry-v1]
+path = 'contracts/xtrata-music-registry-v1.clar'
+clarity_version = 4
+epoch = 'latest'

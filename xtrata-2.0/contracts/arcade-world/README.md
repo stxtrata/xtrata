@@ -69,3 +69,44 @@ Design: Project doc `claude/xtrata-world-standard.md`. **Not deployed. Replaces 
 Codes are listed at the top of `contracts/xtrata-world-v2.clar`. Second-review fixes, finding by finding: `docs/REVIEW-2-FIXES.md`. Tests: `tests/world2-spaces.test.mjs`, `tests/world2-objects.test.mjs`
 (each test boots its own simnet), `integration/real-core.test.mjs` for the real core. `mock-world-owner-v2` is a simnet-only contract that
 acts as a contract-based root owner.
+
+## Xtrata Music: linked wallets and the song registry (not deployed)
+
+For the World version of the record shop (`record-shop-world/`, test address `/music/shop-world/`): a catalogue with no
+server. Plan and review: `claude/record-shop-on-world-plan.md`, `claude/record-shop-contracts-review.md` (Claude project).
+
+| Contract | What it does |
+|---|---|
+| `xtrata-listener-links-v1` (`xtrata-listener-links/1`) | "Your wallets" on chain: Xverse/Leather wallets joined under a passkey player. Verifies the radio's own SIP-018 statements (`src/lib/listening-wallet/listener.ts`): join and main name need both signatures, leave and hide/show either. Standard addresses only. Admin can replay pre-contract statements until `close-migration`, then has no power over links |
+| `xtrata-music-registry-v1` (`xtrata-music-registry/1`) | Songs listed by creator, holder or the holder's player; releases created, updated (same id) and signed into or out of the shop; curators (hide, flags, "checked" verdict, backfill, snapshot pointer); two-step admin; pause for holders' writes; a hash-chained event log |
+
+**Deploy order:** core (exists), `xtrata-listener-links-v1`, then `xtrata-music-registry-v1`. The registry calls the core by
+literal name on lines marked `;; @principal core`; `scripts/make-realcore.mjs` swaps the stand-in for `.xtrata-v3-2-3`
+(for mainnet, add both names to `scripts/make-live.mjs` when they are ready to launch: it does the same swap with the full core principal; they are left out for now because `contracts/live/` means launched). The stand-in core gained `get-owner`
+(the creator until `set-owner`) for these contracts.
+
+**Authority** is `contract-caller` everywhere: a contract in the middle cannot act for anyone.
+
+**The log.** Every catalogue change appends `{ kind, id, by, at, data }`; `data` is the consensus bytes of the change;
+`head(n) = sha256(head(n-1) || consensus-bytes(event n))`. Read with `get-head`, `get-events (from)` (20 a page),
+`get-head-at (n)`. Replaying it gives the contract's exact state (proved in `tests/music-registry.test.mjs` and by the
+shop's own reader in `record-shop-world/test/registry-chain.test.mjs`).
+
+| kind | id | data | effect |
+|---|---|---|---|
+| `song` | inscription | `{title, artist, album, seconds, flags, cover}` | listing set by `by`; listed; curator state kept, except `checked` cleared |
+| `listed` / `unlisted` | inscription | empty | |
+| `curate` | inscription | `{hidden, flags}` | curator's hide and extra flags (flags that apply = lister's OR curator's) |
+| `checked` | inscription | `{ok}` | curator's verdict on the current listing |
+| `release` | release id | `{title, artist, tracks, cover}` | created by `by`, not in the shop |
+| `release-upd` | release id | same | same id, maker only |
+| `shop-in` / `shop-out` | release id | empty | |
+| `curate-rel` | release id | `{hidden}` | |
+| `curator`, `paused`, `admin` | 0 | `{who, on}`, `{paused}`, `{admin}` | not catalogue state; in the log for the public record |
+
+The snapshot pointer (`set-snapshot`, `get-snapshot`) is printed, not logged: it points at the log, it is not part of it.
+
+Errors: links `u100`-`u111`, registry `u200`-`u209`, listed at the top of each contract.
+Tests: `tests/music-links.test.mjs` (12), `tests/music-registry.test.mjs` (12), golden vectors made by the radio's code in
+`tests/fixtures/music-listener-vectors.json`, and `integration/music-real-core.test.mjs` against the real core
+(`npm run test:integration`).

@@ -1,4 +1,4 @@
-// The World shop's chain data source (src/registry.js) against the real draft registry on a simnet.
+// The World shop's chain data source (src/registry.js) against the registry contract on a simnet.
 // A stand-in node answers /v2/contracts/call-read/... exactly as a Stacks node does, by calling the simnet.
 //   node test/registry-chain.test.mjs        (needs: npm ci here, and npm install in ../contracts/arcade-world)
 import { test } from 'node:test';
@@ -31,10 +31,9 @@ async function world() {
   const simnet = await initSimnet('./Clarinet.toml', false);
   process.chdir(cwd);
   const d = simnet.getAccounts().get('deployer');
-  for (const [name, f] of [['mock-music-core', 'mock-music-core.clar'], ['xtrata-listener-links-v1', 'xtrata-listener-links-v1.clar'], ['xtrata-music-registry-v1', 'xtrata-music-registry-v1.clar']])
-    simnet.deployContract(name, readFileSync(join(ARCADE, 'drafts', 'music', f), 'utf8'), { clarityVersion: 4 }, d);
+  // the contracts are the project's own deployment (Clarinet.toml): stand-in core, links, registry
   const reg = (fn, args, who = P) => simnet.callPublicFn('xtrata-music-registry-v1', fn, args, who);
-  const put = (id, owner = P) => simnet.callPublicFn('mock-music-core', 'put', [Cl.uint(id), Cl.principal(owner), Cl.principal(owner), Cl.bool(true)], d);
+  const put = (id, owner = P) => simnet.callPublicFn('mock-xtrata-core', 'put', [Cl.uint(id), Cl.buffer(Buffer.alloc(32, id % 251)), Cl.uint(1000), Cl.principal(owner), Cl.bool(true)], d);
   const song = (id, title, artist, album, seconds, flags = 0) => { put(id); return reg('register-song', [Cl.uint(id), Cl.stringUtf8(title), Cl.stringUtf8(artist), Cl.stringUtf8(album), Cl.uint(seconds), Cl.uint(flags), Cl.none()]); };
   let reads = 0, tamper = null;
   const node = async (url, init) => {   // a Stacks node, as far as call-read goes
@@ -77,13 +76,35 @@ test('chain catalogue: same shape as the site, accepted by the shop, same releas
   // a signed release NOT in the shop: its songs stay in the automatic listing
   w.song(9201, 'Draft A', 'Other', 'Other Album', 200); w.song(9202, 'Draft B', 'Other', 'Other Album', 200);
   w.reg('create-release', [Cl.stringUtf8('Not yet'), Cl.stringUtf8('Other'), Cl.list([9201, 9202].map(Cl.uint)), Cl.none()]);
+  // curators: an explicit mark the holder cannot remove, a passed check, a failed check, a hidden release
+  w.song(9301, 'Marked', 'Solo Act', '', 150); w.reg('curate-song', [Cl.uint(9301), Cl.bool(false), Cl.uint(2)], w.d);
+  w.song(9301, 'Marked', 'Solo Act', '', 150, 0);                // the holder re-lists without the flag
+  w.song(9302, 'Checked', 'Solo Act', '', 150); w.reg('mark-checked', [Cl.uint(9302), Cl.bool(true)], w.d);
+  w.song(9303, 'Fails the check', 'Solo Act', '', 150); w.reg('mark-checked', [Cl.uint(9303), Cl.bool(false)], w.d);
+  w.song(9401, 'Pulled A', 'Pulled', 'Pulled Album', 200); w.song(9402, 'Pulled B', 'Pulled', 'Pulled Album', 200);
+  w.reg('create-release', [Cl.stringUtf8('Pulled Signed'), Cl.stringUtf8('Pulled'), Cl.list([9401, 9402].map(Cl.uint)), Cl.none()]);
+  w.reg('set-in-shop', [Cl.uint(3), Cl.bool(true)]); w.reg('curate-release', [Cl.uint(3), Cl.bool(true)], w.d);
+  // the signed EP is updated: new title, a track added twice by mistake, same id
+  w.song(9105, 'Bonus', 'Band', 'Loose Name', 240);
+  w.reg('update-release', [Cl.uint(1), Cl.stringUtf8('The Signed EP (Deluxe)'), Cl.stringUtf8('Band'), Cl.list([9101, 9102, 9103, 9104, 9105, 9105].map(Cl.uint)), Cl.none()]);
+  w.put(9900, w.d); w.reg('set-snapshot', [Cl.uint(9900), Cl.buffer(Buffer.alloc(32, 9900 % 251)), Cl.uint(5)], w.d);
 
   const raw = await M.catalogueFromChain({ nodes: ['https://node.test'], contract: w.contract, fetchImpl: w.node });
   const cat = M.normalize(raw);                                   // the shop's own validator
   const byTitle = Object.fromEntries(cat.releases.map((r) => [r.title, r]));
   assert.equal(byTitle[live.title].id, live.id, 'album id identical to the live shop');
   assert.equal(byTitle[live.title].tracks.length, live.tracks.length);
-  assert.equal(byTitle['The Signed EP'].type, 'ep'); assert.equal(byTitle['The Signed EP'].trust, 'artist');
+  const ep = byTitle['The Signed EP (Deluxe)'];
+  assert.equal(ep.id, 'rel_1', 'an updated release keeps its id'); assert.equal(ep.trust, 'artist');
+  assert.deepEqual(ep.tracks.map((t) => t.id), [9101, 9102, 9103, 9104, 9105], 'updated tracks, a repeated one shown once');
+  assert.ok(!byTitle['The Signed EP'], 'the old title is gone');
+  assert.equal(byTitle['Marked'].tracks[0].explicit, true, 'a curator\'s explicit mark survives the holder re-listing');
+  const rawTrack = (title) => [...raw.albums, ...raw.singles].flatMap((r) => r.tracks).find((t) => t.title === title);
+  assert.equal(rawTrack('Checked').checked, true); assert.equal(rawTrack('Marked').checked, undefined);
+  assert.ok(!byTitle['Fails the check'], 'a song a curator\'s check failed is not on the shelves');
+  assert.ok(!byTitle['Pulled Signed'], 'a release a curator hid is not shown');
+  assert.equal(byTitle['Pulled Album'].tracks.length, 2, 'its songs go back to the automatic listing');
+  assert.deepEqual(raw.registry.snapshot, { id: 9900, hash: Buffer.alloc(32, 9900 % 251).toString('hex'), n: 5 });
   assert.ok(!byTitle['Loose Name'], 'songs of a signed release in the shop are not listed twice');
   assert.equal(byTitle['Other Album'].tracks.length, 2, 'a release not signed in leaves its songs where they were');
   assert.equal(byTitle['Café ☀️'].type, 'single');
