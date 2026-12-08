@@ -6,7 +6,7 @@ const val = s => s && typeof s === 'object' ? s.v || 1 : s || 0;
 const off = s => s && typeof s === 'object' ? Math.max(0, Math.min(.999, Number(s.off) || 0)) : 0;
 
 // Compiled once per edit/transport start. Export and realtime consume these exact events.
-export function compilePlaybackPlan(project, { scope = 'song', range, buffers = [], seed = project.renderSeed || project.projectId || 'audionaut' } = {}) {
+export function compilePlaybackPlan(project, { scope = 'song', range, buffers = [], seed = project.renderSeed || project.projectId || 'audionaut', endOnly = false } = {}) {
   const timeline = project.timeline || {}, events = [], legacy = legacyPlaybackProfile(project);
   const sequence = Math.max(0, Math.min(project.sequences.length - 1, project.currentSequence || 0));
   let startBeat = range?.start ?? (scope === 'sequence' ? sequence * 16 : 0);
@@ -16,6 +16,7 @@ export function compilePlaybackPlan(project, { scope = 'song', range, buffers = 
     if(project.songEndStep>0)endBeat=Math.min(endBeat,project.songEndStep/4);
   }
   startBeat = Math.max(0, startBeat); endBeat = Math.max(startBeat + .001, endBeat);
+  if (endOnly) return { events: [], startBeat, endBeat, seed };
   const startSeconds = beatToSeconds(project, startBeat);
   const add = e => {
     e.endBeat ??= e.beat;
@@ -58,7 +59,7 @@ export function compilePlaybackPlan(project, { scope = 'song', range, buffers = 
   }
   if (timeline.enabled) {
     for (const clip of timeline.clips) {
-      if (clip.muted) continue;
+      if (clip.muted || clip.start >= endBeat) continue;
       const address = trackAddress(project, clip.trackId); if (!address) continue;
       if (clip.type === 'pattern') {
         const si = project.sequences.findIndex(s => s.id === clip.sequenceId); if (si < 0) continue;
@@ -73,7 +74,7 @@ export function compilePlaybackPlan(project, { scope = 'song', range, buffers = 
           playbackRate: clip.playbackRate || 1, fadeIn: clip.fadeIn || 0, fadeOut: clip.fadeOut || 0, clip: true });
       }
     }
-  } else project.sequences.forEach((seq, i) => pattern(seq, i, i * 16));
+  } else project.sequences.forEach((seq, i) => { if (i * 16 < endBeat) pattern(seq, i, i * 16); });
 
   // Merge genuine recorded continuations into one voice/envelope across pattern boundaries.
   events.sort((a,b) => a.time-b.time);

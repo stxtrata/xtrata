@@ -43,6 +43,21 @@
   content: ' ▾';
   font-size: 0.83em;
 }
+/* A green dot on Play setup while MIDI is on; Panic is always one click away. */
+.studio-disclosure.midi-on:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #2edb84;
+  vertical-align: middle;
+}
+#studio-panic {
+  border-color: #8f4545;
+  color: #ffc2c2;
+}
 .selected-view {
   border-color: #58bce8;
 }
@@ -169,8 +184,9 @@
   border-top: 1px solid #324153;
   padding-top: 12px;
 }
-body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock {
-  display: none;
+body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock,
+body[data-workspace='mixer']:not(.synth-dock-open) #synth-dock {
+  display: none; /* the collapsed dock bar would cover the bottom of the mixer strips */
 }
 .studio-help {
   width: min(580px, 94vw);
@@ -477,6 +493,10 @@ body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock {
 .keyboard-docked #app {padding-bottom:var(--keyboard-dock-height,0px);box-sizing:border-box}
 .keyboard-docked #synth-dock {bottom:var(--keyboard-dock-height,0px)}
 .keyboard-docked .synth-dock-body {max-height:calc(100dvh - var(--keyboard-dock-height,0px) - 60px)}
+/* Windows opened while the keyboard is docked sit above Instrument view and end
+   at the keyboard, so their buttons stay reachable and the keyboard stays playable. */
+.keyboard-docked .modal {bottom:var(--keyboard-dock-height,0px);z-index:66}
+.keyboard-docked .ord-card {z-index:67}
 .expanded-keyboard {
   position:fixed;inset:auto 0 0;z-index:65;box-sizing:border-box;margin:0;border:0;border-top:1px solid #526570;
   width:100%;max-width:none;max-height:100dvh;padding:0;background:#101922;color:#f2f6fa;

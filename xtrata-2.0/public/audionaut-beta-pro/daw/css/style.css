@@ -581,9 +581,12 @@ body.midi-dragging {
 }
 .synth-param span:first-child {
   width: 82px;
+  flex: none; /* keep labels readable; the slider gives way instead */
+  overflow-wrap: anywhere;
 }
 .synth-param input[type="range"] {
   flex: 1;
+  min-width: 0; /* range inputs have a large default minimum width */
   accent-color: var(--synth-color);
 }
 .synth-param select {
@@ -595,6 +598,7 @@ body.midi-dragging {
 }
 .synth-val {
   width: 46px;
+  flex: none;
   text-align: right;
   color: var(--synth-color);
 }
@@ -2715,6 +2719,13 @@ button:disabled {
   border-bottom: 1px solid #000;
   background: #11161d;
   flex-wrap: nowrap;
+}
+/* On narrow screens the toolbar wraps instead of hiding its right-hand controls. */
+@media (max-width: 900px) {
+  .sfp-face .sfp-face-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
 }
 .sfp-face .sfp-face-bar .sfp-sub b {
   color: #e8eef5;

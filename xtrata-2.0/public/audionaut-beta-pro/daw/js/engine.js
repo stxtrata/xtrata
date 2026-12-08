@@ -31,6 +31,15 @@ import { assertOfflineRenderSupported } from './audio-render-support.js';
 
 const LOOKAHEAD_MS = 25; // scheduler tick
 const SCHEDULE_AHEAD = 0.12; // seconds scheduled in advance
+// Edits applied live to the audio graph or synth voices. They never change the
+// compiled playback plan, so moving a fader or knob during playback no longer
+// cancels queued audio and recompiles the song. Any other edit (including mute
+// and solo) still rebuilds, as before.
+const LIVE_TRACK_PROPS = new Set(['volume','pan','name','color','params','armed','arp','midiInput','mod','voicing','inputTrimDb','output','auxSends','sends','inserts','fx']);
+const LIVE_PROJECT_PROPS = new Set(['masterVolume','master','buses','mixerVersion','name']);
+export const editChangesPlan = (event, payload) => !(
+  ((event === 'channel' || event === 'instrument') && LIVE_TRACK_PROPS.has(payload?.prop)) ||
+  (event === 'project' && LIVE_PROJECT_PROPS.has(payload?.prop)));
 // Exact pattern edges can appear a few floating-point ulps before the beat
 // after converting through seconds. Do not create a phantom previous note.
 const snapPatternBoundary = beat => {
@@ -52,7 +61,7 @@ export class Engine {
     this._transportPreparing = false; this._noteRecordStart = null;
     this.schedulerStats = { lateTicks: 0, skippedEvents: 0, maxLatenessMs: 0 };
     if (!offline) this.store.on('dirty', ({ event, payload } = {}) => {
-      this._planDirty = true;
+      if (editChangesPlan(event, payload)) this._planDirty = true;
       if (this.ctx && (['channel','instrument','channels','instruments','load'].includes(event)||event==='project'&&['buses','master','mixerVersion','masterVolume'].includes(payload?.prop))) {
         this.ensureChannelChains(); this.ensureInstrumentChains(); this.syncMixer();
         if(['instrument','instruments','load'].includes(event))void prefetchRecorded(this.store.project,this.ctx); // VALORIUM recorded sounds
@@ -1068,7 +1077,7 @@ export class Engine {
     this._noteRecordStart = null;
     const generation=++this._transportGeneration;
     const sequenceStart=project.currentSequence*16;
-    const songEnd=compilePlaybackPlan(project,{buffers:this.buffers}).endBeat;
+    const songEnd=compilePlaybackPlan(project,{buffers:this.buffers,endOnly:true}).endBeat;
     // Mobile can audition a range without changing the saved song or the published player.
     const loop=(typeof AUDIONAUT_STANDALONE === 'undefined' && this.editorTransport?.loop(songEnd)) || (timeline?.enabled?timeline.loop:legacy?{enabled:false}:{enabled:true,start:project.continuous?0:sequenceStart,end:project.continuous?songEnd:sequenceStart+16});
     const start=fromBeat??this._pausedBeat??(timeline?.enabled?(loop?.enabled?loop.start:this.currentBeat||0):sequenceStart);

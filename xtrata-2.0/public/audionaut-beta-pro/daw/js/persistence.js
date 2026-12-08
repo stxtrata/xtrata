@@ -344,7 +344,7 @@ function normalizeNative(data) {
         if(c.volume!=null)numeric(c.volume,'historical channel gain',0,3);
         if(c.pitch!=null)numeric(c.pitch,'historical playback rate',.1,100);
       }
-      channel.volume = finite(channel.volume, 0.9, 0, p.songOrigin || legacyPlayback ? 3 : 1.5);
+      channel.volume = finite(channel.volume, 0.9, 0, p.songOrigin || legacyPlayback ? 3 : 4);
       channel.pitch = finite(channel.pitch, 1, 0.1, p.songOrigin || legacyPlayback ? 100 : 4);
       if(legacyPlayback&&!c.clipSnapshot){
         channel.trimStart=numeric(c.trimStart??0,'historical trim start',0,1);
@@ -411,7 +411,7 @@ function normalizeNative(data) {
       Object.assign(p.instruments[i], inst);
       if (!SYNTH_BANK[p.instruments[i].synthId])
         p.instruments[i].synthId = "jims10";
-      p.instruments[i].volume = finite(p.instruments[i].volume, 0.8, 0, 1.5);
+      p.instruments[i].volume = finite(p.instruments[i].volume, 0.8, 0, 4);
       p.instruments[i].arp = normalizeArp(p.instruments[i].arp);
       if (p.instruments[i].voicing) p.instruments[i].voicing = normalizeVoicing(p.instruments[i].voicing);
       if (p.instruments[i].mod) p.instruments[i].mod = normalizeMod(p.instruments[i].mod);
@@ -518,7 +518,7 @@ function normalizeNative(data) {
   }
   p.bpm = finite(p.bpm, 120, 20, 420);
   p.swing = finite(p.swing, 0, 0, 60);
-  p.masterVolume = finite(p.masterVolume, 0.9, 0, 1.5);
+  p.masterVolume = finite(p.masterVolume, 0.9, 0, 4);
   p.fadeMs = finite(p.fadeMs, 15, 1, 500);
   if (data.returns && typeof data.returns === "object") p.returns = cleanReturns(data.returns);
   p.currentSequence =

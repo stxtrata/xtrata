@@ -58,7 +58,7 @@ export function initPerformanceControls() {
   document.addEventListener("arp-settings", syncTarget);
   document.addEventListener("midi-status", syncMidi);
   store.on("load", syncTarget);
-  store.on("instrument", syncTarget);
+  store.on("instrument", ({ prop } = {}) => { if (!prop || prop === "name" || prop === "arp") syncTarget(); });
   store.on('instruments',syncTarget);
   syncTarget(); syncMidi();
 }
