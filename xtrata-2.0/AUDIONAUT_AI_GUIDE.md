@@ -14,15 +14,30 @@ necessary surfaces only. Inspect host code under `src/audionaut` and
 `src/audionaut-beta-pro` when relevant, plus build configuration and chain-runtime
 packaging. A local runtime change does not update already-inscribed code.
 
-### Beta and Beta Pro release policy
+### Beta and Beta Pro: one studio, two front doors
 
-Keep the community Beta and Beta Pro workstation features in sync. For new
-DAW behaviour, apply and verify the same relevant runtime and UI changes in
-both editions, preserving their distinct browser storage namespaces, routes,
-labels and build configuration. The community Beta is public without a wallet
-or Audionaut NFT. Beta Pro and the original edition retain their existing
-membership access policies; do not copy the public host or middleware into
-those editions.
+The community Beta and Beta Pro are the same studio. The studio is maintained
+once, in `public/audionaut-beta-pro/`. `public/audionaut-beta/` is generated
+from it by `scripts/sync-audionaut-beta.mjs`; never edit Beta's studio files by
+hand.
+
+- Make DAW and studio changes in `public/audionaut-beta-pro/`, then run
+  `npm run sync:audionaut-beta` from `xtrata-2.0` and commit both folders.
+  `npm run check:audionaut-beta-sync` fails if Beta has drifted or was not
+  synced; both edition CI workflows run it.
+- The sync swaps only addresses, browser storage names and the edition label
+  (see `RULES` in the script), so each edition keeps its own projects and
+  preferences. Runtime version identifiers such as `beta-pro-effect-automation-2`
+  are shared and never renamed: saved projects and inscribed runtimes refer to them.
+- Beta keeps its own front door and edition files, listed in `BETA_OWNED` in the
+  script: the public entry (no wallet or Audionaut NFT), its gate tests, its notes
+  and its checks for files saved by the earlier Beta. Edit those in
+  `public/audionaut-beta/` directly. Add a file to `BETA_OWNED` only when it must
+  genuinely differ between editions.
+- Beta Pro and the original edition retain their membership access policies; do
+  not copy the public host or middleware into those editions.
+- Run each edition's suite (`tools/pro-suite.mjs`) after studio changes; both CI
+  workflows now run when either folder changes.
 
 Before synth work, inspect the selected edition's registry, representative
 instruments, shared voice helpers and parameter/preset handling. Use its

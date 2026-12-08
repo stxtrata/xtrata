@@ -18,6 +18,14 @@ The original `/audionaut` and `/audionaut-beta` directories are unchanged. This 
 - **Metering:** stereo peak/RMS, DC, correlation, momentary/short-term/gated integrated loudness and a labelled 4× FIR true-peak estimate. These are engineering meters, not a claim of certified broadcast compliance.
 - **Access:** the same Audionaut collection determines membership. Beta-pro additionally requires a signed Xtrata sign-in and server-side ownership verification for workstation resources. Sign-in is a message proof, not a transaction. An expired access check pauses playback, checkpoints the project and retains the open frame for reauthentication or download.
 
+## One studio, two front doors
+
+This folder is the single source of the AudioNaut studio. The community Beta at
+`/audionaut-beta/` is generated from it with `npm run sync:audionaut-beta`, which
+swaps only addresses, browser storage names and the edition label. Beta keeps its
+own public front door; Beta Pro keeps its signed membership gate and server-side
+checks. Each edition keeps its own browser projects and preferences.
+
 ## File compatibility
 
 The [legacy bridge](LEGACY-BRIDGE.md) opens supported JSON/gzip songs automatically,
