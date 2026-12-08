@@ -87,7 +87,9 @@ function removeBus(id) {
   draft.timeline.automation = draft.timeline.automation.filter(l => l.target.trackId !== id);
   store.project.timeline = draft.timeline; store.project.master = draft.master;
   store.project.channels = draft.channels; store.project.instruments = draft.instruments;
-  store.setProjectProp('buses', draft.buses);
+  store.project.buses = draft.buses;
+  // Undo must restore the routing on every track, not only the bus list.
+  store.emit('project', { prop: 'buses', value: draft.buses }, { historyPaths: [['buses'], ['channels'], ['instruments'], ['master'], ['timeline']] });
 }
 const faderDb = value => value <= 0 ? -61 : Math.max(-60, Math.min(12, db(value)));
 const levelText = value => value <= 0 ? '−∞ dB' : `${db(value).toFixed(1)} dB`;

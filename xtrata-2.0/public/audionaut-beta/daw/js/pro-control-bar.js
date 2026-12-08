@@ -87,7 +87,19 @@ export function initControlBar(nav) {
     id: 'studio-help',
     title: 'Studio guide, step-by-step lessons and keyboard shortcuts'
   });
-  files.append(library, setup, find('#btn-publish'), help);
+  // Panic and the MIDI state stay in view; the full live controls remain under Play setup.
+  const syncMidiState = () => {
+    const on = find('#live-midi')?.getAttribute('aria-pressed') === 'true';
+    setup.classList.toggle('midi-on', on);
+    setup.setAttribute('aria-label', on ? 'Play setup, MIDI on' : 'Play setup');
+  };
+  document.addEventListener('midi-status', () => queueMicrotask(syncMidiState));
+  syncMidiState();
+  const panic = action('Panic', () => find('#live-panic')?.click(), {
+    id: 'studio-panic',
+    title: 'Stop every note, arpeggiator and preview'
+  });
+  files.append(library, setup, panic, find('#btn-publish'), help);
   find('#btn-publish').textContent = 'Export';
   const extraTabs = [...nav.querySelectorAll('[data-workspace]')].filter(
     (t) => !['mobile', 'sequence', 'timeline', 'mixer'].includes(t.dataset.workspace)

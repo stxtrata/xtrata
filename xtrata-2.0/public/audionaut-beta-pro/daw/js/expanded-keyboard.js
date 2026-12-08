@@ -91,7 +91,7 @@ export function openExpandedKeyboard(slot, opener = document.activeElement, dire
   }
   function escape(event) {
     if (event.key !== 'Escape' || !dialog.open ||
-        (!playingFull && document.querySelector('dialog:modal'))) return;
+        (!playingFull && document.querySelector('dialog:modal, .modal:not(.hidden)'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     if (playingFull) toggleScreen();

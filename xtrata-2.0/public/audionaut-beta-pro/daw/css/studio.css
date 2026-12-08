@@ -43,6 +43,21 @@
   content: ' ▾';
   font-size: 0.83em;
 }
+/* A green dot on Play setup while MIDI is on; Panic is always one click away. */
+.studio-disclosure.midi-on:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #2edb84;
+  vertical-align: middle;
+}
+#studio-panic {
+  border-color: #8f4545;
+  color: #ffc2c2;
+}
 .selected-view {
   border-color: #58bce8;
 }
@@ -169,8 +184,9 @@
   border-top: 1px solid #324153;
   padding-top: 12px;
 }
-body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock {
-  display: none;
+body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock,
+body[data-workspace='mixer']:not(.synth-dock-open) #synth-dock {
+  display: none; /* the collapsed dock bar would cover the bottom of the mixer strips */
 }
 .studio-help {
   width: min(580px, 94vw);
@@ -383,30 +399,29 @@ body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock {
   border-radius:6px;
   background:#121d27;
 }
-.mobile-inspector .mobile-selectors {
-  grid-area:1 / 1;
+.mobile-editor .mobile-selectors {
   grid-template-columns: minmax(66px, 5.5rem) minmax(0,1fr);
   gap:8px;
-  margin:0;
+  margin:6px 0 4px;
 }
 .mobile-selectors label,.mobile-selectors select {min-width:0;width:100%;box-sizing:border-box}
 .mobile-strip.channel-controls {display:contents}
 .mobile-strip > :not(.mobile-mix):not(.mobile-devices) {display:none}
 .mobile-mix,.mobile-devices {display:flex;align-items:center;flex-wrap:wrap;gap:5px}
 .mobile-mix {grid-area:1 / 2}
+.mobile-inspector .mobile-track-context {grid-area:1 / 1}
 .mobile-mix .pro-field {margin:0;min-width:60px;flex:1}
 .mobile-mix input.ch-vol {width:100%;min-width:48px;max-width:100px;min-height:44px}
-.mobile-track-context {grid-area:2 / 1;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+.mobile-track-context {display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
 .mobile-track-context button {margin-inline-start:auto;flex-shrink:0}
 .mobile-source {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b5c5cf;font-size:12px}
-.mobile-devices {grid-area:2 / 2}
+.mobile-devices {grid-area:2 / 1 / 3 / -1}
 .mobile-strip .ch-btn {width:auto;min-width:44px;min-height:44px;padding:0 8px;font-size:12px}
 .mobile-strip .synth-picker-btn {min-height:44px}
 .mobile-editor [hidden] {display:none!important}
 @media(max-width:720px){
   .mobile-inspector {grid-template-columns:minmax(0,1fr);gap:4px}
-  .mobile-inspector .mobile-selectors,.mobile-mix,.mobile-track-context,.mobile-devices {grid-area:auto}
-  .mobile-track-context {grid-row:2}
+  .mobile-inspector .mobile-mix,.mobile-inspector .mobile-track-context,.mobile-devices {grid-area:auto}
   .mobile-mix .pro-field {flex-direction:row;align-items:center;gap:4px;min-width:calc(5ch + 56px)}
 }
 .mobile-track-switch{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:end;gap:3px;min-width:0}
@@ -424,7 +439,7 @@ body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock {
 .mobile-group-editor fieldset label{display:flex;gap:8px;align-items:center;min-height:44px}
 .mobile-group-editor .pro-field{display:flex;flex-direction:column;align-items:stretch}
 .mobile-group-editor input[type=text]{min-height:40px}
-@media(max-width:720px){.mobile-inspector .mobile-groups{grid-row:5}}
+@media(max-width:720px){.mobile-inspector .mobile-groups{grid-row:auto}}
 
 /* Track selection is visually separate from the numbered step grid above it. */
 .mobile-track-bank {
@@ -464,19 +479,26 @@ body[data-workspace='mobile']:not(.synth-dock-open) #synth-dock {
 .mobile-track-pad[data-sound=muted] i::before {content:'M'}
 .mobile-track-grid .mobile-track-pad[aria-pressed=true] {outline:2px solid #ecf7fa;outline-offset:-2px}
 @media(min-width:580px) {.mobile-track-grid {grid-template-columns:repeat(8,minmax(0,1fr))}}
-/* Reserve space for the bank so a pad can never cover a step or transport button. */
-@media(min-height:650px) {
+/* Reserve space for the bank so a pad can never cover a step or transport button.
+   Shorter phones (such as an iPhone SE) scroll the whole page instead, with the bank
+   after the steps, because the pinned header and bank would leave no room to edit. */
+@media(min-height:760px) {
   body[data-workspace=mobile]:not(.synth-dock-open) #app {height:100dvh;min-height:0}
   body[data-workspace=mobile]:not(.synth-dock-open) #pro-workspace {min-height:0;flex:1;display:flex;flex-direction:column}
   body[data-workspace=mobile]:not(.synth-dock-open) .mobile-editor {width:100%;flex:1;min-height:0;display:flex;flex-direction:column}
   body[data-workspace=mobile]:not(.synth-dock-open) .mobile-edit-area {min-height:0;flex:1;overflow:auto;overscroll-behavior:contain}
   .mobile-track-bank {flex:none;margin-top:4px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  body[data-workspace=mobile]:not(.synth-dock-open) #status-text {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
 
 #expand-synth-keys {flex:none;min-height:44px}
 .keyboard-docked #app {padding-bottom:var(--keyboard-dock-height,0px);box-sizing:border-box}
 .keyboard-docked #synth-dock {bottom:var(--keyboard-dock-height,0px)}
 .keyboard-docked .synth-dock-body {max-height:calc(100dvh - var(--keyboard-dock-height,0px) - 60px)}
+/* Windows opened while the keyboard is docked sit above Instrument view and end
+   at the keyboard, so their buttons stay reachable and the keyboard stays playable. */
+.keyboard-docked .modal {bottom:var(--keyboard-dock-height,0px);z-index:66}
+.keyboard-docked .ord-card {z-index:67}
 .expanded-keyboard {
   position:fixed;inset:auto 0 0;z-index:65;box-sizing:border-box;margin:0;border:0;border-top:1px solid #526570;
   width:100%;max-width:none;max-height:100dvh;padding:0;background:#101922;color:#f2f6fa;
@@ -577,9 +599,6 @@ button[data-record-track][data-record-mode=recording]::after {background:#ff4c5d
 }
 .mobile-record-tools .record-quantize-tools {flex:1 1 100%}
 .mobile-record-tools .record-arm-btn {min-width:104px;font-size:12px}
-.mobile-inspector.instrument-selected .mobile-devices {grid-area:2 / 1 / 3 / -1}
-.mobile-inspector.instrument-selected .mobile-track-context {grid-area:3 / 1}
-.mobile-inspector.instrument-selected .mobile-groups {grid-row:4}
 .mobile-editor.instrument-selected .mobile-introduction {display:none}
 .expanded-record-controls {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-width:0}
 .expanded-record-controls .performance-play,.expanded-record-controls .performance-stop {width:44px;padding:0;font-size:20px}
@@ -602,10 +621,10 @@ button[data-record-track][data-record-mode=recording]::after {background:#ff4c5d
   .expanded-record-controls {gap:4px}
 }
 @media(max-width:720px) {
-  .mobile-inspector.instrument-selected .mobile-devices {grid-area:2 / 1}
-  .mobile-inspector.instrument-selected .mobile-track-context {grid-area:3 / 1}
-  .mobile-inspector.instrument-selected .mobile-mix {grid-area:4 / 1}
-  .mobile-inspector.instrument-selected .mobile-groups {grid-row:5}
+  .mobile-inspector.instrument-selected .mobile-devices {grid-area:1 / 1}
+  .mobile-inspector.instrument-selected .mobile-track-context {grid-area:2 / 1}
+  .mobile-inspector.instrument-selected .mobile-mix {grid-area:3 / 1}
+  .mobile-inspector.instrument-selected .mobile-groups {grid-row:4}
 }
 @media(max-width:360px) and (max-height:620px) {
   .expanded-key-controls {gap:4px}
@@ -650,3 +669,9 @@ body.instrument-view #synth-dock .sfp .sfp-keys-bar {justify-content:center}
   /* the synth's envelope strip would cover the panel on a phone */
   body.instrument-view #synth-dock .sfp .sfp-keys-bar {display:none}
 }
+
+/* Status notice: a copy of the status line shown under the header while the line itself is off-screen. */
+#status-notice{position:fixed;z-index:80;top:max(env(safe-area-inset-top),var(--status-notice-top,8px));right:12px;max-width:min(560px,calc(100vw - 24px));padding:8px 12px;border:1px solid var(--border,#2a3a46);border-left:3px solid #43e4b1;border-radius:6px;background:#101922f2;color:#dce6ee;font-size:13px;line-height:1.35;box-shadow:0 8px 22px rgba(0,0,0,.45);cursor:pointer;opacity:0;transform:translateY(-4px);transition:opacity .18s,transform .18s}
+#status-notice.show{opacity:1;transform:none}
+#status-notice.error{border-left-color:var(--danger,#ff6b6b);color:#ffd6d6}
+@media (prefers-reduced-motion:reduce){#status-notice{transition:none;transform:none}}

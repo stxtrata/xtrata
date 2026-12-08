@@ -111,7 +111,9 @@ export function mount(host) {
   const bank = createTrackBank((id) => {
     const owner = store.track(id);
     if (!owner) return;
-    if (owner.mute) store.setTrackProp(id, 'mute', false);
+    // The first tap selects a muted part silently so it can be prepared; tapping the
+    // selected muted pad again brings it in.
+    if (owner.mute && trackId === id) store.setTrackProp(id, 'mute', false);
     selectTrack(id);
   });
   function selectTrack(id) {
@@ -159,7 +161,9 @@ export function mount(host) {
   const source = el('span', '', { className: 'mobile-source' });
   const context = el('div', null, { className: 'mobile-track-context' });
   context.append(source, manage);
-  inspector.append(selectors, context, groupsRow);
+  // Sequence and track pickers sit above the steps; this card holds the selected
+  // track's sound and mix controls below the playback buttons.
+  inspector.append(context, groupsRow);
   let strip;
   function updateStrip() {
     const i = channel(),
@@ -197,11 +201,12 @@ export function mount(host) {
           action('Play live', button => openExpandedKeyboard(instrument(), button, true), {'aria-haspopup':'dialog', className:'live-launch'}),
           bindRecordHint(el('span', null, {className:'record-arm-hint'}), owner.id),
           makeQuantizeControls(owner.id, {showStrength:true}));
-        devices.append(record);
+        // Sound choice first; the recording tools follow so they never push it off-screen.
         devices.append(strip.querySelector('.synth-picker'));
-        devices.append(action('Expand keyboard', (button) => openExpandedKeyboard(instrument(), button), {'aria-haspopup': 'dialog'}));
         moveButton('.panel-open', 'Synth panel', devices);
         moveButton('.roll-open', 'Piano roll', devices);
+        devices.append(action('Expand keyboard', (button) => openExpandedKeyboard(instrument(), button), {'aria-haspopup': 'dialog'}));
+        devices.append(record);
       } else {
         moveButton('.load', 'Load sound', devices, 'mobile-load');
         moveButton('.trim', 'Trim', devices, 'mobile-trim');
@@ -209,7 +214,7 @@ export function mount(host) {
       moveButton('.ins', 'Inserts', devices);
       moveButton('.fxb', 'Effects', devices, 'mobile-effects');
       strip.append(mix, devices);
-      inspector.append(strip);
+      groupsRow.before(strip);
     }
     refreshTrackControls(strip);
     source.textContent = isSynth
@@ -256,7 +261,7 @@ export function mount(host) {
   });
   playback.append(position, follow, song, loopBar, loopSeq);
   const editor = el('div', null, { className: 'mobile-edit-area' });
-  editor.append(heading, inspector, bars, pads, playback, tools);
+  editor.append(heading, selectors, bars, pads, playback, tools, inspector);
   host.append(editor, bank.region);
   const welcomeKey = 'audionaut.beta.mobile.introduction';
   let firstVisit = true;

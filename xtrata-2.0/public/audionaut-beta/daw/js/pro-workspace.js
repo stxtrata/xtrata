@@ -13,13 +13,17 @@ const VIEWS = {
   performance: ['Performance', () => import('./pro-diagnostics.js')],
 };
 const KEY = 'audionaut.beta.workspace';
+let dockPutAway = false;
 let dispose, ticket = 0, view = 'sequence';
 export async function openWorkspace(next = 'sequence') {
   if (next !== 'sequence' && !VIEWS[next]) next = 'sequence';
   const mine = ++ticket;
   document.body.dataset.workspace = next;
   view = next; dispose?.(); dispose = null;
-  if(next!=='sequence'&&document.body.classList.contains('synth-dock-open')){const {closeSynthPanel}=await import('./synth-panel.js');if(ticket!==mine)return;closeSynthPanel();}
+  // Other workspaces need the room, so the dock is put away for them without changing
+  // the saved preference, and comes back when Sequences is shown again.
+  if(next!=='sequence'&&document.body.classList.contains('synth-dock-open')){const {closeSynthPanel}=await import('./synth-panel.js');if(ticket!==mine)return;dockPutAway=true;closeSynthPanel({save:false});}
+  else if(next==='sequence'&&dockPutAway){dockPutAway=false;import('./synth-panel.js').then(({reopenSynthDock})=>{if(ticket===mine)reopenSynthDock();});}
   if(ticket!==mine)return;
   const outlet = document.querySelector('#pro-workspace');
   const classic = document.querySelectorAll('#channels,#instruments-wrap,#sequence-bar');

@@ -828,9 +828,9 @@ export function initPianoRoll() {
   });
   new MutationObserver(() => { if (!rollVisible()) releaseRollInputs(); }).observe($("#modal-roll"), { attributes: true, attributeFilter: ["class"] });
   document.addEventListener("instrument-target", ({ detail }) => {
-    if (rollVisible() && inst !== detail.i) { releaseRollInputs(); inst = detail.i; refreshRoll(); }
+    if (rollVisible() && inst !== detail.i) { releaseRollInputs(); inst = detail.i; if (editingClipId) { editingClipId = null; canvas.width = KEY_W + rollLength() * CELL_W; } refreshRoll(); }
   });
-  store.on("load", () => { for(const held of recording.values())clearTimeout(held.timer);recording.clear();recordingTakes.clear();if(recordingTransaction){recordingTransaction=false;endTransaction();}releaseRollInputs(); refreshRoll(); });
+  store.on("load", () => { if (editingClipId && editingClip()?.trackId !== store.instrument(inst)?.id) { editingClipId = null; canvas.width = KEY_W + rollLength() * CELL_W; } for(const held of recording.values())clearTimeout(held.timer);recording.clear();recordingTakes.clear();if(recordingTransaction){recordingTransaction=false;endTransaction();}releaseRollInputs(); refreshRoll(); });
   store.on("instrument", ({ i, prop }) => {
     if (prop === 'armed' && !store.instrument(i)?.armed) {
       for (const [src, held] of recording) if (held.trackId === store.instrument(i)?.id) recordFinish(src);

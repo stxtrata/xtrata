@@ -1243,6 +1243,10 @@ export const PLUGIN_TYPES = {
       n.inG.gain.value = dbToLin(P.input ?? 0);
       n.c.threshold.value = P.ceiling;
       n.c.ratio.value = 20;
+      // The native compressor adds its own hidden makeup gain ((1/curve(1))^0.6, about
+      // +6.8 dB at a -12 dB ceiling). A limiter must not lift the signal past its ceiling,
+      // so that boost is cancelled straight after the compressor.
+      const cancel = 1 / nativeCompMakeup(P.ceiling, 0, 20).makeup;
       n.c.attack.value = 0.001;
       n.c.release.value = P.release;
       n.c.knee.value = 0;
@@ -1266,12 +1270,12 @@ export const PLUGIN_TYPES = {
         // no oversampling here on purpose: a band-limiting filter around a clipped peak
         // rings above the clip level, and this stage exists to guarantee the ceiling
         n.ws.oversample = "none";
-        n.sPre.gain.value = 1 / (ceil * H);
+        n.sPre.gain.value = cancel / (ceil * H);
       } else {
         n.sig = "off";
         n.ws.curve = null; // null curve = straight through
         n.ws.oversample = "none";
-        n.sPre.gain.value = 1;
+        n.sPre.gain.value = cancel;
       }
     },
     meter: (n) => ({ reduction: Math.min(0, reductionOf(n.c)), ...peakMeter(n) }),

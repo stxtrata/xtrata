@@ -1107,8 +1107,12 @@ export function openSynthPanel(i) {
     "Drag pots up/down · wheel · Shift = fine · double-click = reset · play: A–L keys, on-screen keys or MIDI.",
   );
 }
-export function closeSynthPanel() {
-  setDockOpen(false);
+export function closeSynthPanel({ save = true } = {}) {
+  setDockOpen(false, { save });
+}
+// Show the dock again without touching the saved preference (back in Sequences).
+export function reopenSynthDock() {
+  if (!dockOpen()) setDockOpen(true, { save: false });
 }
 
 export function initSynthPanel() {

@@ -3,7 +3,9 @@ import { action, el } from './pro-ui.js';
 import { SYNTH_BANK } from './synths.js';
 import { markRecordTrack } from './record-controls.js';
 
-const bankSize = 16;
+// Phones show two rows of four pads per page so the bank leaves room for the steps.
+const narrow = matchMedia('(max-width: 579px)');
+let bankSize = narrow.matches ? 8 : 16;
 export function createTrackBank(selectPad) {
   const region = el('section', null, {
     className: 'mobile-track-bank',
@@ -45,7 +47,9 @@ export function createTrackBank(selectPad) {
     const quiet = soloActive && !track.solo;
     const state = muted ? 'muted' : quiet ? 'outside-solo' : 'live';
     const description = muted
-      ? 'Muted. Tap to select and unmute.'
+      ? selected === track.id
+        ? 'Muted. Tap again to unmute.'
+        : 'Muted. Tap to select, then tap again to unmute.'
       : quiet
         ? 'Outside the solo mix. Tap to select.'
         : 'Tap to select.';
@@ -116,5 +120,12 @@ export function createTrackBank(selectPad) {
       tracks.slice(page * bankSize, (page + 1) * bankSize).forEach(updatePad);
     } else if (owner) updatePad(owner);
   }
+  narrow.addEventListener('change', () => {
+    const first = page * bankSize;
+    bankSize = narrow.matches ? 8 : 16;
+    page = Math.floor(first / bankSize);
+    const index = tracks.findIndex((t) => t.id === selected);
+    showPage(index >= 0 ? Math.floor(index / bankSize) : page);
+  });
   return { region, reveal, rebuild, refresh };
 }
