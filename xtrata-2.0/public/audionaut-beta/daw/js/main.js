@@ -25,6 +25,7 @@ import { initProjectLibrary } from "./project-library.js";
 import { folderSupported, folderStatus, ensureFolder, saveProjectFile } from "./project-folder.js";
 import { initPublish } from "./publish.js";
 import { initWorkspace } from "./pro-workspace.js";
+import { initStatusNotice } from "./status-notice.js";
 import { bindRecordArm } from './record-controls.js';
 import { openProjectFile, takeImportNote } from './legacy-import-ui.js';
 import { preparedImportFailures } from './legacy-import-audio.js';
@@ -500,6 +501,7 @@ async function boot() {
 
   ui.labelIconButtons();
   initWorkspace();
+  initStatusNotice();
   const bootProject = store.project;
   let restored = false;
   try { restored = await persist.restoreAutosave(); }

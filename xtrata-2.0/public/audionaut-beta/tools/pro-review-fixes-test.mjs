@@ -7,6 +7,11 @@
 //      editing, so new notes go to the instrument that is shown.
 //   5. Stoploss no longer adds the native compressor's hidden makeup gain: quiet
 //      material passes at unity and loud material stays at its ceiling.
+//   6. Status messages show in a notice under the header while the status line is
+//      off-screen, and not while the line itself is in view.
+//   7. On a phone the Mobile view shows the bar buttons and step pads on first load,
+//      the track bank never covers a step, and an instrument shows its synth picker
+//      before its recording tools.
 // Run from the edition folder: node tools/pro-review-fixes-test.mjs
 import assert from 'node:assert/strict';
 import { serve, browser, page, selectWorkspace } from './serve.mjs';
@@ -154,6 +159,71 @@ try {
   ok(limiter.loudOff <= -10.5, `Stoploss (safety off) keeps a 0 dB input near its -12 dB ceiling (${limiter.loudOff.toFixed(2)} dB)`);
   ok(limiter.loudOn <= -12 + 0.01, `Stoploss (safety on) never passes its ceiling (${limiter.loudOn.toFixed(2)} dB)`);
   ok(Math.abs(limiter.quietOff + 30) <= 0.5, `Stoploss leaves material below the ceiling at unity (${limiter.quietOff.toFixed(2)} dB for a -30 dB input)`);
+
+  // 6. Status notice follows the status line only while that line is off-screen.
+  const notice = await p.evaluate(async (ed) => {
+    const { setStatus } = await import(`/${ed}/daw/js/ui.js`);
+    const bar = document.querySelector('#status-bar');
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50))));
+    bar.style.marginTop = '4000px'; window.scrollTo(0, 0); await frames();
+    setStatus('Review notice check'); await frames();
+    const n = document.querySelector('#status-notice');
+    const shown = { hidden: n.hidden, text: n.textContent, top: n.getBoundingClientRect().top };
+    setStatus('Review error check', true); await frames();
+    const error = n.classList.contains('error');
+    n.click(); await new Promise((r) => setTimeout(r, 300));
+    const dismissed = n.hidden;
+    bar.scrollIntoView({ block: 'end' }); await frames();
+    setStatus('Line in view'); await frames();
+    const quiet = n.hidden;
+    bar.style.marginTop = ''; window.scrollTo(0, 0);
+    return { shown, error, dismissed, quiet, live: document.querySelector('#status-text').getAttribute('aria-live') };
+  }, ED);
+  ok(!notice.shown.hidden && notice.shown.text === 'Review notice check' && notice.shown.top >= 0 && notice.shown.top < 300, `A status message shows in view while the status line is off-screen (${JSON.stringify(notice.shown)})`);
+  ok(notice.error, 'Error messages show as errors in the notice');
+  ok(notice.dismissed, 'Tapping the notice dismisses it');
+  ok(notice.quiet, 'No notice while the status line itself is in view');
+  ok(notice.live === 'polite', 'The status line is a polite live region');
+
+  // 7. Phone screen budget in the Mobile view.
+  const phone = await page(b, url, { width: 390, height: 844, hasTouch: true, logs });
+  phone.setDefaultTimeout(15000);
+  await phone.goto(`${url}/${ED}/daw.html`); await phone.waitForSelector('.mobile-pads button');
+  const rect = (sel, i = 0) => phone.evaluate(([s, n]) => {
+    const r = document.querySelectorAll(s)[n].getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom };
+  }, [sel, i]);
+  const bank = await rect('.mobile-track-bank');
+  const bars = await rect('.mobile-bars');
+  const firstRow = await rect('.mobile-pads button', 3);
+  ok(bars.top >= 0 && firstRow.bottom <= bank.top + 1, `Bar buttons and the first row of steps show above the track bank on first load (row ends ${Math.round(firstRow.bottom)}, bank starts ${Math.round(bank.top)})`);
+  ok((await phone.locator('.mobile-track-pad').count()) === 8, 'Phones show 8 track pads per bank page');
+  await phone.locator('.mobile-pads button').last().scrollIntoViewIfNeeded();
+  const lastStep = await rect('.mobile-pads button', 15), bankAfter = await rect('.mobile-track-bank');
+  ok(lastStep.bottom <= bankAfter.top + 1, 'Step 16 scrolls clear of the track bank');
+  const instrumentId = await phone.evaluate(async (ed) => {
+    const { store } = await import(`/${ed}/daw/js/state.js`);
+    return store.project.instruments[0]?.id;
+  }, ED);
+  if (instrumentId) {
+    await phone.getByLabel('Track', { exact: true }).selectOption(instrumentId);
+    await phone.evaluate(() => (document.querySelector('.mobile-edit-area').scrollTop = 0));
+    const order = await phone.evaluate(() => {
+      const picker = document.querySelector('.mobile-devices .synth-picker'), record = document.querySelector('.mobile-devices .mobile-record-tools');
+      return picker && record ? !!(picker.compareDocumentPosition(record) & Node.DOCUMENT_POSITION_FOLLOWING) : null;
+    });
+    const picker = await rect('.mobile-devices .synth-picker'), bankNow = await rect('.mobile-track-bank');
+    ok(order === true && picker.bottom <= bankNow.top + 1, `An instrument shows its synth picker first, above the track bank (${JSON.stringify({ order, picker, bankNow })})`);
+  }
+  await phone.setViewportSize({ width: 375, height: 667 });
+  await phone.evaluate(() => new Promise((r) => setTimeout(r, 300)));
+  const shortLayout = await phone.evaluate(() => {
+    const steps = document.querySelector('.mobile-pads').getBoundingClientRect(), bank = document.querySelector('.mobile-track-bank').getBoundingClientRect();
+    const area = document.querySelector('.mobile-edit-area');
+    return { stepsBottom: steps.bottom, bankTop: bank.top, scrolls: getComputedStyle(area).overflowY };
+  });
+  ok(shortLayout.bankTop >= shortLayout.stepsBottom - 1 && shortLayout.scrolls === 'visible', `Short phones scroll the whole page with the bank after the steps (${JSON.stringify(shortLayout)})`);
+  await phone.close();
 
   const errors = logs.filter((line) => /pageerror|error:/.test(line) && !/Web MIDI|MIDI access|requestMIDIAccess|Permission/i.test(line));
   ok(errors.length === 0, `No page errors (${errors.join(' | ')})`);
