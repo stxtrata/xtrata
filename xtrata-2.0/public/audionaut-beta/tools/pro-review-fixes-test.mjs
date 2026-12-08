@@ -5,6 +5,8 @@
 //   3. Mixer levels above +3.5 dB survive save and reopen.
 //   4. Switching instrument while the roll edits a timeline MIDI clip leaves clip
 //      editing, so new notes go to the instrument that is shown.
+//   5. Stoploss no longer adds the native compressor's hidden makeup gain: quiet
+//      material passes at unity and loud material stays at its ceiling.
 // Run from the edition folder: node tools/pro-review-fixes-test.mjs
 import assert from 'node:assert/strict';
 import { serve, browser, page, selectWorkspace } from './serve.mjs';
@@ -129,6 +131,29 @@ try {
   }));
   ok(placed.instrument === 1, 'A new note goes to the instrument now shown');
   ok(placed.clip === 0, 'The previous instrument\'s clip is not changed');
+
+  // 5. Stoploss holds its ceiling and leaves quiet material at unity.
+  const limiter = await p.evaluate(async (ed) => {
+    const { PLUGIN_TYPES, pluginDefaults } = await import(`/${ed}/daw/js/plugins.js`);
+    const render = async (amplitude, params) => {
+      const sr = 48000, ctx = new OfflineAudioContext(1, sr, sr), type = PLUGIN_TYPES.limiter, n = type.create(ctx, {});
+      type.apply(ctx, n, { ...pluginDefaults('limiter'), ...params });
+      const osc = ctx.createOscillator(), level = ctx.createGain();
+      osc.frequency.value = 220; level.gain.value = amplitude;
+      osc.connect(level).connect(n.input); n.output.connect(ctx.destination); osc.start();
+      const data = (await ctx.startRendering()).getChannelData(0).subarray(sr / 2);
+      let peak = 0; for (const x of data) peak = Math.max(peak, Math.abs(x));
+      return 20 * Math.log10(peak);
+    };
+    return {
+      loudOff: await render(1, { ceiling: -12, safety: 'off' }),
+      loudOn: await render(1, { ceiling: -12, safety: 'on' }),
+      quietOff: await render(Math.pow(10, -30 / 20), { ceiling: -12, safety: 'off' }),
+    };
+  }, ED);
+  ok(limiter.loudOff <= -10.5, `Stoploss (safety off) keeps a 0 dB input near its -12 dB ceiling (${limiter.loudOff.toFixed(2)} dB)`);
+  ok(limiter.loudOn <= -12 + 0.01, `Stoploss (safety on) never passes its ceiling (${limiter.loudOn.toFixed(2)} dB)`);
+  ok(Math.abs(limiter.quietOff + 30) <= 0.5, `Stoploss leaves material below the ceiling at unity (${limiter.quietOff.toFixed(2)} dB for a -30 dB input)`);
 
   const errors = logs.filter((line) => /pageerror|error:/.test(line) && !/Web MIDI|MIDI access|requestMIDIAccess|Permission/i.test(line));
   ok(errors.length === 0, `No page errors (${errors.join(' | ')})`);

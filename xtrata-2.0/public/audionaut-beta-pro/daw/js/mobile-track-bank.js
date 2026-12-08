@@ -45,7 +45,9 @@ export function createTrackBank(selectPad) {
     const quiet = soloActive && !track.solo;
     const state = muted ? 'muted' : quiet ? 'outside-solo' : 'live';
     const description = muted
-      ? 'Muted. Tap to select and unmute.'
+      ? selected === track.id
+        ? 'Muted. Tap again to unmute.'
+        : 'Muted. Tap to select, then tap again to unmute.'
       : quiet
         ? 'Outside the solo mix. Tap to select.'
         : 'Tap to select.';

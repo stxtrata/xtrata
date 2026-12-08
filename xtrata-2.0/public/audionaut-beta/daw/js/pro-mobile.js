@@ -111,7 +111,9 @@ export function mount(host) {
   const bank = createTrackBank((id) => {
     const owner = store.track(id);
     if (!owner) return;
-    if (owner.mute) store.setTrackProp(id, 'mute', false);
+    // The first tap selects a muted part silently so it can be prepared; tapping the
+    // selected muted pad again brings it in.
+    if (owner.mute && trackId === id) store.setTrackProp(id, 'mute', false);
     selectTrack(id);
   });
   function selectTrack(id) {

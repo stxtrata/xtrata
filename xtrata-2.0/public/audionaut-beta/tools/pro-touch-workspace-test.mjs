@@ -132,6 +132,10 @@ try {
   await track.selectOption(second);
   assert.equal(await padFor(second).getAttribute('data-sound'), 'muted', 'Picker selects silently');
   await padFor(sample).tap();
+  assert.equal(await track.inputValue(), sample, 'First tap selects a muted pad');
+  assert.equal(await padFor(sample).getAttribute('data-sound'), 'muted', 'First tap keeps it muted');
+  assert.ok(await p.evaluate(() => testStore.channel(0).mute));
+  await padFor(sample).tap();
   await waitForKickGain(true);
   assert.equal(await track.inputValue(), sample);
   assert.equal(await muteGroup.getAttribute('aria-pressed'), 'true');

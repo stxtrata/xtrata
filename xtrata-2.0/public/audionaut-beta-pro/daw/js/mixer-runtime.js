@@ -47,6 +47,9 @@ export function syncMixer(engine) {
     const isBus=(project.buses||[]).includes(owner),solo=entries.some(e=>e.owner.solo);
     // Ancestor buses of a soloed track remain audible; the graph's children are filtered at leaves.
     const audible=!owner.mute&&(isBus||!solo||owner.solo||hasSoloAncestor(owner,project.buses||[]));
+    // Mute (and solo-silencing) is total by design: the input and fader both close, so a
+    // silent track's pre-fader sends and insert tails stop with it and a solo never leaks
+    // other tracks' reverb. Buses stay audible so a soloed track keeps its returns.
     const trim=Math.pow(10,(owner.inputTrimDb||0)/20),volume=audible?(owner.volume??1):0;
     const post=project.mixerVersion>=2||isBus;
     smooth(chain.input.gain,trim*(post?(audible?1:0):volume));
