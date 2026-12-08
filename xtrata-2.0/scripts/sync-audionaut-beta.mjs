@@ -57,8 +57,14 @@ export const BETA_OWNED = [
   'tools/fixtures/',
 ];
 
+// Build output that each edition generates for itself (git-ignored). Never copied
+// between editions and never removed: Beta's playback package is built by
+// `npm run build:audionaut-beta` and must match its own build catalog.
+export const BUILD_OUTPUT = ['chain-runtime/'];
+
 const TEXT = /\.(?:js|mjs|cjs|ts|html|css|md|json|txt|svg|webmanifest)$/i;
-const owned = (rel) => BETA_OWNED.some((entry) => (entry.endsWith('/') ? rel.startsWith(entry) : rel === entry));
+const matches = (list, rel) => list.some((entry) => (entry.endsWith('/') ? rel.startsWith(entry) : rel === entry));
+const owned = (rel) => matches(BETA_OWNED, rel) || matches(BUILD_OUTPUT, rel);
 const rel = (file) => file.split(path.sep).join('/');
 
 function walk(dir, base = '') {
