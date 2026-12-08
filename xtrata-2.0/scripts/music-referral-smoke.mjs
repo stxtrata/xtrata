@@ -40,7 +40,7 @@ const server = createServer(async (req, res) => {
   const send = (code, type, body) => { res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); res.end(body); };
   try {
     if (u.pathname === '/music-partners.json') return send(registry.status, 'application/json', JSON.stringify(registry.body));
-    if (u.pathname === '/music/' || u.pathname === '/music/index.html') return send(200, 'text/html', await read('music/index.html'));
+    if (u.pathname === '/music/inscribe/' || u.pathname === '/music/inscribe/index.html') return send(200, 'text/html', await read('music/inscribe/index.html'));
     if (u.pathname.startsWith('/wizard/')) {
       const ext = u.pathname.slice(u.pathname.lastIndexOf('.'));
       return send(200, types[ext] || 'application/octet-stream', await read('xtrata-agent-one' + u.pathname));
@@ -68,7 +68,7 @@ async function fresh() {
   return { ctx, page };
 }
 async function openMusic(page, query = '?mock=1') {
-  await page.goto(`${base}/music/${query}`);
+  await page.goto(`${base}/music/inscribe/${query}`);
   await page.waitForFunction(() => window.XtrataAgent && typeof window.api === 'function');
 }
 /** Create a job the way the music page does: through its own api() shim. */

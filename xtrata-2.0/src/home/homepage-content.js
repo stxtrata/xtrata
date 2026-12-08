@@ -345,7 +345,7 @@ export const HOMEPAGE_PLAY = Object.freeze([
 
 export const HOMEPAGE_PROGRAMMES = Object.freeze([
   { id: 'music-app', tone: 'violet', art: 'covers', tag: 'Radio · passkey wallet', title: 'A wallet from Face ID', copy: 'New: make a Stacks wallet on your phone with a passkey. No app, no seed phrase. Every song you hear pays its holder and every like is on-chain.',
-    actions: [{ label: 'Try it on your phone', href: 'https://radio.xtrata.xyz/radio', primary: true }, { label: 'Put your music on', href: '/music/' }] },
+    actions: [{ label: 'Try it on your phone', href: 'https://radio.xtrata.xyz/radio', primary: true }, { label: 'Put your music on', href: '/music/inscribe/' }] },
   { id: 'radio', tone: 'amber', image: '/radio-face.jpg', tag: 'Radio · in your browser', title: 'Xtrata Radio', copy: "Press play and hear what's on-chain. Embed it on your own site too.",
     actions: [{ label: 'Tune in', radio: true, primary: true }, { label: 'Embed', href: '/radio/share' }] },
   { id: 'forever-twins', tone: 'orange', image: '/forever-twins/bitcoin-pepes/pepe-forever-twin.webp', tag: 'Preserve · new contracts', title: 'Forever Twins', copy: 'NYC Degens, Megapont Ape Club and Bitcoin Birds now have Forever Twin contracts. Holders can give their piece a self-contained, fully on-chain twin.',

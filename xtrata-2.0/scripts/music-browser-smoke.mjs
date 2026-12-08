@@ -15,8 +15,8 @@ try {
     await page.route('**/*', async (route) => {
       const u = new URL(route.request().url());
       let path = u.pathname;
-      if (path === '/music/')
-        return route.fulfill({ contentType: 'text/html', body: await read('music/index.html') });
+      if (path === '/music/inscribe/')
+        return route.fulfill({ contentType: 'text/html', body: await read('music/inscribe/index.html') });
       if (path.startsWith('/wizard/') && !path.includes('agent-one.js')) {
         try {
           return route.fulfill({
@@ -96,7 +96,7 @@ try {
       body: 'window.XtrataAgent=window.musicFakeAgent;'
     })
   );
-  await page.goto(base + '/music/');
+  await page.goto(base + '/music/inscribe/');
   assert.equal(await page.locator('.music-format-card').count(), 3);
   assert(await page.locator('input[name=musicReleaseFormat][value=artwork]').isChecked());
   await page.locator('input[name=musicReleaseFormat][value=audio]').check();
