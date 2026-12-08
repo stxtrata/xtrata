@@ -1,5 +1,7 @@
 # AudioNaut beta-pro validation
 
+The community Beta is generated from this edition. After studio changes, run `npm run sync:audionaut-beta` from `xtrata-2.0`; `npm run check:audionaut-beta-sync` fails if Beta has drifted.
+
 Run `npm ci` in `xtrata-2.0`, then `npx playwright install chromium` and `npm run build:audionaut-beta-pro`. Run the combined workstation checks with:
 
 ```sh

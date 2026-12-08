@@ -106,6 +106,8 @@
     "build:audionaut": "vite build -c vite.audionaut.config.ts && npm run build:audionaut-royalties && npm run build:music-artist",
     "build:audionaut-beta": "vite build -c vite.audionaut-beta.config.ts && node public/audionaut-beta/tools/build-chain-runtime.mjs",
     "build:audionaut-beta-pro": "vite build -c vite.audionaut-beta-pro.config.ts && node public/audionaut-beta-pro/tools/build-chain-runtime.mjs",
+    "sync:audionaut-beta": "node scripts/sync-audionaut-beta.mjs",
+    "check:audionaut-beta-sync": "node scripts/sync-audionaut-beta.mjs --check",
     "build:music-artist": "vite build -c vite.music-artist.config.ts",
     "build:audionaut-royalties": "vite build -c vite.audionaut-royalties.config.ts",
     "build:canary:arcade-scores-v2": "node scripts/build-arcade-scores-v2-canary.mjs",
