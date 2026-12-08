@@ -12,7 +12,7 @@ page.on('pageerror', e => errors.push(e.message));
 try {
   if (!live) await page.route('**/*', async route => {
     const path = new URL(route.request().url()).pathname;
-    if (path === '/music/') return route.fulfill({ contentType: 'text/html', body: await readFile(new URL('music/index.html', root), 'utf8') });
+    if (path === '/music/inscribe/') return route.fulfill({ contentType: 'text/html', body: await readFile(new URL('music/inscribe/index.html', root), 'utf8') });
     if (path.startsWith('/wizard/') && !path.includes('agent-one.js')) {
       try { return route.fulfill({ contentType: path.endsWith('.css') ? 'text/css' : 'application/javascript', body: await readFile(new URL('xtrata-agent-one' + path, root), 'utf8') }); } catch {}
     }
@@ -56,7 +56,7 @@ try {
     window.XtrataAgent = window.musicFakeAgent;
   });
   await page.route('**/agent-one.js*', route => route.fulfill({ contentType: 'application/javascript', body: 'window.XtrataAgent=window.musicFakeAgent;' }));
-  await page.goto(base + '/music/');
+  await page.goto(base + '/music/inscribe/');
   await page.waitForSelector('#musicSpeedOpen:visible');
   assert.match(await page.locator('#musicSpeedTitle').innerText(), /Still waiting/);
   await page.locator('#musicSpeedOpen').click();

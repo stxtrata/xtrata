@@ -19,8 +19,8 @@ try {
         path = u.pathname;
       try {
         let f =
-          path === '/music/'
-            ? 'music/index.html'
+          path === '/music/inscribe/'
+            ? 'music/inscribe/index.html'
             : path.startsWith('/wizard/')
               ? 'xtrata-agent-one' + path
               : 'public' + path;
@@ -48,7 +48,7 @@ try {
       }
     };
   });
-  await p.goto(base + '/music/' + (live ? '' : '?mock=1'));
+  await p.goto(base + '/music/inscribe/' + (live ? '' : '?mock=1'));
   await p.waitForSelector('#musicFormat', { state: 'attached' });
   await p.waitForFunction(() => !!window.XtrataAgent?.estimate);
   const quotes = await p.evaluate(async () => {
