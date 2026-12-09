@@ -16,6 +16,7 @@
  */
 import { sha256 } from '@noble/hashes/sha256';
 import { bytesToHex } from '@noble/hashes/utils';
+import { resolveBnsName } from './bns-names';
 import type { Env } from './db';
 import { queryAll, run } from './db';
 import {
@@ -66,33 +67,6 @@ export const readAllowlistEntries = (env: Env) => {
     .filter(Boolean);
 };
 
-const bnsCache = new Map<string, { address: string | null; at: number }>();
-async function resolveBns(env: Env, name: string, network: 'mainnet' | 'testnet') {
-  const key = `${network}:${name}`;
-  const cached = bnsCache.get(key);
-  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.address;
-  const base = String(
-    (network === 'mainnet' ? env.BNSV2_API_BASE_MAINNET : env.BNSV2_API_BASE_TESTNET) ??
-      (network === 'mainnet' ? 'https://api.bnsv2.com' : 'https://api.bnsv2.com/testnet')
-  ).replace(/\/$/, '');
-  const response = await fetch(`${base}/names/${encodeURIComponent(name)}`, {
-    headers: { Accept: 'application/json' }
-  });
-  if (response.status === 404) {
-    bnsCache.set(key, { address: null, at: Date.now() });
-    return null;
-  }
-  if (!response.ok) throw new Error(`BNS lookup failed (HTTP ${response.status}).`);
-  const body = (await response.json()) as Record<string, unknown>;
-  const data = (body.data ?? body) as Record<string, unknown>;
-  const candidate = [data.owner, data.address, data.owner_address, body.address]
-    .map(normalizeAddress)
-    .find((value) => networkForAddress(value) !== null);
-  const address = candidate ?? null;
-  bnsCache.set(key, { address, at: Date.now() });
-  return address;
-}
-
 /** { allowed, checked } — `checked:false` means a BNS lookup failed ("could not check"). */
 export async function isCreatorAllowlisted(env: Env, address: string) {
   const normalized = normalizeAddress(address);
@@ -103,11 +77,9 @@ export async function isCreatorAllowlisted(env: Env, address: string) {
   if (entries.some((entry) => normalizeAddress(entry) === normalized)) return { allowed: true, checked: true };
   let checked = true;
   for (const entry of entries.filter((value) => value.includes('.') && networkForAddress(value) === null)) {
-    try {
-      if ((await resolveBns(env, entry.toLowerCase(), network)) === normalized) return { allowed: true, checked: true };
-    } catch {
-      checked = false;
-    }
+    const lookup = await resolveBnsName(env, entry, { network });
+    if (!lookup.checked) checked = false;
+    else if (lookup.address && normalizeAddress(lookup.address) === normalized) return { allowed: true, checked: true };
   }
   return { allowed: false, checked };
 }
