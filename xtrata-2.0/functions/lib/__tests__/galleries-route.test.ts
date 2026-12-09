@@ -13,6 +13,8 @@ vi.mock('../../runtime/content', () => ({
 }));
 
 import { onRequest } from '../../g/[[path]]';
+import { onRequest as onGalleryAliasRequest } from '../../gallery/[[path]]';
+import { onRequest as galleryAliasMiddleware } from '../../gallery/_middleware';
 import { clearBnsNameCache } from '../bns-names';
 import { clearGalleryCache, PAGE_SIZE } from '../galleries';
 
@@ -83,9 +85,10 @@ const fakeDb = () => ({
 const BROWSER = { accept: 'text/html,application/xhtml+xml' };
 const get = async (path: string, options: { headers?: Record<string, string>; env?: Record<string, unknown> } = {}) => {
   const url = new URL(`https://xtrata.xyz${path}`);
-  const segments = url.pathname.replace(/^\/g\/?/, '').split('/').filter(Boolean);
+  const alias = /^\/gallery(\/|$)/.test(url.pathname);
+  const segments = url.pathname.replace(/^\/(gallery|g)\/?/, '').split('/').filter(Boolean);
   const env = options.env ?? { DB: fakeDb() };
-  return (onRequest as any)({
+  return ((alias ? onGalleryAliasRequest : onRequest) as any)({
     request: new Request(url, { headers: options.headers }),
     env,
     params: { path: segments },
@@ -294,5 +297,53 @@ describe('/g/<manifest-id> behaves as before', () => {
 
   it('an id that is not a manifest is a 404', async () => {
     expect((await get('/g/513?format=json')).status).toBe(404);
+  });
+});
+
+describe('/gallery/ is the same as /g/', () => {
+  it('serves the same gallery for a name', async () => {
+    const viaG = (await getJson('/g/denimavenger.btc?format=json')).body;
+    clearGalleryCache();
+    const { response, body } = await getJson('/gallery/denimavenger.btc?format=json');
+    expect(response.status).toBe(200);
+    expect(body).toEqual(viaG);
+  });
+
+  it('keeps /gallery/ in the links it builds', async () => {
+    holdings[CICADA] = Array.from({ length: 60 }, (_, i) => ({ contract: V3, id: 5000 + i }));
+    const html = await (await get('/gallery/cicada.btc', { headers: BROWSER })).text();
+    expect(html).toContain('href="/gallery/cicada.btc?page=2"');
+    expect(html).toContain('href="/gallery/cicada.btc?show=created"');
+    expect(html).toContain('href="/gallery/cicada.btc?format=json"');
+    expect(html).not.toContain('href="/g/cicada.btc');
+  });
+
+  it('handles raw addresses, named galleries, manifest ids and unknown names', async () => {
+    expect((await getJson(`/gallery/${DENIM}?format=json`)).body.address).toBe(DENIM);
+    content.byToken.set('512', manifestResponse({ xtrataManifest: { kind: 'gallery', title: 'Old Faithful' }, items: [{ tokenId: '7' }] }));
+    const byId = await (await get('/gallery/512', { headers: BROWSER })).text();
+    expect(byId).toContain('Old Faithful');
+    expect(byId).toContain('href="/gallery/512?format=json"');
+    const unknown = await get('/gallery/nobody-owns-this.btc', { headers: BROWSER });
+    expect(unknown.status).toBe(404);
+    expect(await unknown.text()).toContain('We couldn&#39;t find a gallery for nobody-owns-this.btc');
+  });
+
+  it('is guarded on the radio host like /g/', async () => {
+    const next = vi.fn(async () => new Response('ok'));
+    const res = await (galleryAliasMiddleware as any)({
+      request: new Request('https://radio.xtrata.test/gallery/jim.btc'),
+      env: { RADIO_PPP_HOST: 'radio.xtrata.test' },
+      next
+    });
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://xtrata.xyz/gallery/jim.btc');
+  });
+
+  it('no longer has a static rewrite that would shadow it', async () => {
+    const { readFileSync } = await import('node:fs');
+    const redirects = readFileSync(new URL('../../../public/_redirects', import.meta.url), 'utf8');
+    expect(redirects).not.toMatch(/^\/gallery/m);
   });
 });

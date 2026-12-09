@@ -6,6 +6,8 @@
 //   /g/SP10W2…                     → the same for a raw mainnet address (no name lookup)
 //   /g/dyle.btc/selected-works     → a named gallery from the owner's profile manifest
 //   /g/512                         → a specific manifest inscription id (immutable)
+//   /gallery/...                   → the same as /g/... (functions/gallery/[[path]].ts); links on the
+//                                    page keep whichever prefix the visitor arrived on
 //
 // A wallet's gallery is its newest gallery/profile manifest when it has one;
 // otherwise the Xtrata inscriptions it holds, newest first and paginated.
@@ -96,6 +98,8 @@ export const onRequest: PagesFunction = async ({ request, env, params, waitUntil
     .filter(Boolean);
   const url = new URL(request.url);
   const wantsJson = url.searchParams.get('format') === 'json';
+  // /gallery/ is an alias of /g/: keep the visitor's prefix in every link we build.
+  const prefix = /^\/gallery(\/|$)/.test(url.pathname) ? '/gallery' : '/g';
 
   if (segments.length === 0) {
     return errorResponse(
@@ -103,7 +107,7 @@ export const onRequest: PagesFunction = async ({ request, env, params, waitUntil
       wantsJson,
       400,
       'Which gallery?',
-      'Add a BNS name or a Stacks address to the link, like xtrata.xyz/g/jim.btc.',
+      `Add a BNS name or a Stacks address to the link, like xtrata.xyz${prefix}/jim.btc.`,
       { usage: '/g/<bns-name>[/<gallery>] or /g/<stacks-address> or /g/<manifest-id>' }
     );
   }
@@ -125,7 +129,7 @@ export const onRequest: PagesFunction = async ({ request, env, params, waitUntil
         manifestTokenId: first,
         curatorName: manifest.xtrataManifest?.bnsName || null,
         address: null,
-        jsonHref: `/g/${first}?format=json`
+        jsonHref: `${prefix}/${first}?format=json`
       }),
       IMMUTABLE
     );
@@ -174,7 +178,7 @@ export const onRequest: PagesFunction = async ({ request, env, params, waitUntil
   const label = name ?? shortAddress(address);
   const showParam = url.searchParams.get('show');
   const show: ShowMode = showParam === 'created' ? 'created' : showParam === 'held' ? 'held' : 'default';
-  const basePath = `/g/${encodeURIComponent(name ?? address)}${handle ? `/${encodeURIComponent(handle)}` : ''}`;
+  const basePath = `${prefix}/${encodeURIComponent(name ?? address)}${handle ? `/${encodeURIComponent(handle)}` : ''}`;
 
   const key = galleryCacheKey(address, show, handle);
   let state = url.searchParams.get('fresh') === '1' ? null : await readGalleryCache(key);
