@@ -75,7 +75,6 @@
 /collection/* /workspace 200
 /lab /workspace 200
 /lab/* /workspace 200
-/gallery/* /g/:splat 200
 /agent-one /wizard/ 301
 /agent-one/ /wizard/ 301
 /agent-one/* /wizard/:splat 301
