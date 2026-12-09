@@ -79,6 +79,9 @@ h2{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em}
 section.path{margin-bottom:64px}
 .pathhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
 .pathhead p{margin:0;font-size:15px;color:var(--muted)}
+.pathhead p a.yt{margin-left:8px;color:#7dd9ec;font-weight:600;white-space:nowrap;text-decoration:none}
+.pathhead p a.yt::before{content:"\25B6\FE0E";font-size:11px;margin-right:6px}
+.pathhead p a.yt:hover{text-decoration:underline}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .card{display:flex;flex-direction:column;gap:12px;text-decoration:none;color:var(--ink)}
 .card:hover{color:var(--ink)}.card:hover .shot{border-color:var(--teal)}
@@ -173,15 +176,15 @@ footer span{display:flex;gap:22px;flex-wrap:wrap}
     <p class="notice" id="status" role="status">Loading the guides…</p>
 
     <section class="path" id="setup" hidden>
-      <div class="pathhead"><h2>Getting set up</h2><p>You need a wallet before you can inscribe. Do this once.</p></div>
+      <div class="pathhead"><h2>Getting set up</h2><p>You need a wallet before you can inscribe. Do this once. <a class="yt" href="https://www.youtube.com/playlist?list=PLJhC562-ihMA" target="_blank" rel="noopener">Watch on YouTube</a></p></div>
       <div class="grid" id="grid-setup"></div>
     </section>
     <section class="path" id="inscribing" hidden>
-      <div class="pathhead"><h2>Inscribing</h2><p>Start with the first one. The rest build on it.</p></div>
+      <div class="pathhead"><h2>Inscribing</h2><p>Start with the first one. The rest build on it. <a class="yt" href="https://www.youtube.com/playlist?list=PLJhC562-ihMA" target="_blank" rel="noopener">Watch them all on YouTube</a></p></div>
       <div class="grid" id="grid-inscribing"></div>
     </section>
     <section class="path artist" id="collections" hidden>
-      <div class="pathhead"><h2>Collections</h2><p>Selling a set of pieces, not just inscribing them.</p></div>
+      <div class="pathhead"><h2>Collections</h2><p>Selling a set of pieces, not just inscribing them. <a class="yt" href="https://www.youtube.com/playlist?list=PLJhC562-ihMA" target="_blank" rel="noopener">Watch on YouTube</a></p></div>
       <div class="grid" id="grid-collections"></div>
     </section>
     <p class="notice" id="nomatch" hidden>Nothing matches that. Try a shorter word, such as "text" or "refund".</p>
@@ -201,7 +204,7 @@ footer span{display:flex;gap:22px;flex-wrap:wrap}
 
   <footer>
     <span>Inscribed once. There for good.</span>
-    <span><a href="/inscribe">Inscribe something</a><a href="/xplorer">Xplorer</a><a href="/music/help/">Music help</a></span>
+    <span><a href="/inscribe">Inscribe something</a><a href="/xplorer">Xplorer</a><a href="/music/help/">Music help</a><a href="https://www.youtube.com/@xtratalayers" target="_blank" rel="noopener">YouTube</a></span>
   </footer>
 </div>
 

@@ -62,6 +62,9 @@ h2{margin:0;font-size:30px;font-weight:800;letter-spacing:-.02em}
 section.path{margin-bottom:64px}
 .pathhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
 .pathhead p{margin:0;font-size:15px;color:var(--muted)}
+.pathhead p a.yt{margin-left:8px;color:#7dd9ec;font-weight:600;white-space:nowrap;text-decoration:none}
+.pathhead p a.yt::before{content:"\25B6\FE0E";font-size:11px;margin-right:6px}
+.pathhead p a.yt:hover{text-decoration:underline}
 .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .card{display:flex;flex-direction:column;gap:12px;text-decoration:none;color:var(--ink)}
 .card:hover{color:var(--ink)}.card:hover .shot{border-color:var(--teal)}
@@ -145,11 +148,11 @@ footer span{display:flex;gap:22px;flex-wrap:wrap}
     <p class="notice" id="status" role="status">Loading the how-tos…</p>
 
     <section class="path" id="listening" hidden>
-      <div class="pathhead"><h2>Listening</h2><p>In the order you will meet things. Start at 1.</p></div>
+      <div class="pathhead"><h2>Listening</h2><p>In the order you will meet things. Start at 1. <a class="yt" href="https://www.youtube.com/playlist?list=PLOLV8xQqBQxo" target="_blank" rel="noopener">Watch them all on YouTube</a></p></div>
       <div class="grid" id="grid-listener"></div>
     </section>
     <section class="path artist" id="making" hidden>
-      <div class="pathhead"><h2>Making music</h2><p>From a finished song to a release people can buy.</p></div>
+      <div class="pathhead"><h2>Making music</h2><p>From a finished song to a release people can buy. <a class="yt" href="https://www.youtube.com/playlist?list=PLNeQvdAuHEX0" target="_blank" rel="noopener">Watch them all on YouTube</a></p></div>
       <div class="grid" id="grid-artist"></div>
     </section>
     <p class="notice" id="nomatch" hidden>Nothing matches that. Try a shorter word, such as "plays" or "release".</p>
@@ -169,7 +172,7 @@ footer span{display:flex;gap:22px;flex-wrap:wrap}
 
   <footer>
     <span>Every play pays the artist.</span>
-    <span><a href="https://radio.xtrata.xyz/radio.html">Open the radio</a><a href="/players">Get a free player</a><a href="/music/shop/">Record shop</a></span>
+    <span><a href="https://radio.xtrata.xyz/radio.html">Open the radio</a><a href="/players">Get a free player</a><a href="/music/shop/">Record shop</a><a href="https://www.youtube.com/@xtratalayers" target="_blank" rel="noopener">YouTube</a></span>
   </footer>
 </div>
 
