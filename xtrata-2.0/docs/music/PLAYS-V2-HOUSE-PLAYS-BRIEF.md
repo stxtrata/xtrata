@@ -21,34 +21,61 @@ Read first: `docs/music/PLAYS-V2-DRAFT.md`, `docs/music/NEXT-PAYMENTS.md`, `docs
 
 ## What each batch size pays
 
-The listener pays 350 a play in every row (a hair under in rows 7 to 9, where the rate rounds down to
-whole microSTX).
+The listener pays 350 a play in every row, or a hair under where the rate rounds down to whole microSTX.
+The network's minimum fee is one microSTX for each byte of the transaction. The player pays a flat 300
+today, so the table shows both.
 
-| Plays in one transaction | Bytes | Mining fee | Holder gets, per play | Mining, per play | Unpaid if the listener never returns |
-|---|---|---|---|---|---|
-| 1 (what a play pays today) | 240 | 300 | 50 | 300 | 0 |
-| 2 | 245 | 300 | 200 | 150 | up to 1 |
-| 3 | 250 | 300 | 250 | 100 | up to 2 |
-| 4 | 255 | 300 | 275 | 75 | up to 3 |
-| 5 | 260 | 300 | 290 | 60 | up to 4 |
-| **6 (first live setting)** | 265 | 300 | **300** | **50** | up to 5 |
-| 7 | 270 | 300 | 307 | 43 | up to 6 |
-| 8 | 275 | 300 | 312 | 38 | up to 7 |
-| 9 | 280 | 300 | 316 | 33 | up to 8 |
-| 10 | 285 | 300 | 320 | 30 | up to 9 |
-| 25 (the fixed limit) | 360 | 360 | 335 | 14 | up to 24 |
-| 50 (not allowed, for comparison) | 485 | 485 | 340 | 10 | up to 49 |
+| Plays in one transaction | Bytes, which is also the minimum fee | At the 300 fee: holder gets, per play | At the 300 fee: mining, per play | At the minimum fee: holder gets, per play | At the minimum fee: mining, per play | Unpaid if the listener never returns |
+|---|---|---|---|---|---|---|
+| 1 (what a play pays today) | 240 | 50 | 300 | 110 | 240 | 0 |
+| 2 | 245 | 200 | 150 | 227 | 123 | up to 1 |
+| 3 | 250 | 250 | 100 | 266 | 83 | up to 2 |
+| 4 | 255 | 275 | 75 | 286 | 64 | up to 3 |
+| 5 | 260 | 290 | 60 | 298 | 52 | up to 4 |
+| **6 (first live setting)** | 265 | **300** | **50** | 305 | 44 | up to 5 |
+| 7 | 270 | 307 | 43 | 311 | 39 | up to 6 |
+| 8 | 275 | 312 | 38 | 315 | 34 | up to 7 |
+| 9 | 280 | 316 | 33 | 318 | 31 | up to 8 |
+| 10 | 285 | 320 | 30 | 321 | 29 | up to 9 |
+| 25 (the fixed limit) | 360 | 335 | 14 | 335 | 14 | up to 24 |
+| 50 (not allowed, for comparison) | 485 | 340 | 10 | 340 | 10 | up to 49 |
 
 Almost all the gain arrives by 5 or 6 plays. From 10 to 50 the holder gains about 20 microSTX a play
 while the plays at risk rise from 9 to 49.
+
+The minimum fee is 240 microSTX for the first play and 5 more for each play after it. Paying it in
+place of the flat 300 gives the holder 8 more a play at five plays, 5 more at six, and nothing from 13
+plays up, where the transaction is already 300 bytes or more. The curve keeps its shape, so the best
+batch size does not move: 5 or 6. In the 25 and 50 rows the two fees are the same, because 300 would be
+under the minimum.
 
 How these were worked out: each transaction was built with `@stacks/transactions` (the version the
 player uses) for `SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.xtrata-radio-plays-v2-0`, with the 19-byte
 header of Part A point 7 and one STX post-condition, so the sizes are version 2's own, the one-play row
 included. The same method gives exactly the 249 and 274 bytes recorded on testnet for the draft. The
-mining fee is the player's 300 default, or the transaction's size where that is larger (the network refuses less than one microSTX a byte). The 25 and 50 rows have
-not been sent on any network, and a miner may want more than the floor for that much work, so they are
-the best case.
+"300 fee" columns use the player's 300 default, or the transaction's size where that is larger. The
+"minimum fee" columns use the transaction's size. The 25 and 50 rows have not been sent on any network,
+and a miner may want more than the minimum for that much work, so they are the best case.
+
+## The mining fee
+
+Whoever sends a transaction chooses its fee. The contract never sees it, so nothing here changes Part A.
+The byte count is only the least the network will accept; how soon a miner takes a transaction at that
+fee is a separate question, and the testnet run should measure it (Part A point 6).
+
+Jim's lean (10 Dec): pay by size, with a fallback that raises the fee. Recommended from the review, for
+Jim to confirm:
+
+- **House wallet (Part C): the minimum fee, with a fallback.** Send each settlement at its byte size. If
+  it has not confirmed after a set wait, send it again at a higher fee with the same nonce. Only one of
+  the two can ever confirm, so a resend cannot pay twice. It is a server and nobody is waiting on it.
+- **Listener players (Part B): 300 at launch, as today.** At six plays the minimum would add 5 microSTX
+  a play. Against that: a fee near the minimum has stuck before (`LIKE_FEE` in
+  `src/lib/listening-wallet/policy.ts` records a 193-byte like at 200 that sat unmined for most of an
+  hour and held up every play behind it, because a wallet's payments confirm in order), and raising a
+  fee means the wallet box signing a replacement, which is more to review in the most sensitive module.
+  The fee is already a setting, so it can come down once the measurements show the minimum confirms
+  reliably. At 300 and six plays, the listener's 350 a play is exact.
 
 ## The model in one picture
 
@@ -109,7 +136,8 @@ Keep everything the draft does unless listed here.
    not enforced, so lowering it can never fail a settlement that is already signed. The contract deploys
    at rate 50, batch 1 (as version 1). Decided first live setting: rate 300, batch 6, which keeps a
    listener's cost at 350 a play. Measure the real byte size, fee floor and execution cost of 25 plays
-   on testnet before fixing the limit of 25; lower it if the numbers say so.
+   on testnet before fixing the limit of 25; lower it if the numbers say so. Also send each size (1, 6,
+   10 and 25 plays) at exactly its byte size as the fee and record how long it takes to confirm.
 7. **Packed layout becomes:** max rate (2) + source (1) + receipt (16) + 5 bytes per play. So 24 bytes
    for one play and 144 for 25. Update `src/lib/listening-wallet/settle.ts` and its tests to match:
    the limits, the layout, "current rate at or below the signed maximum" in place of the equal-rate
@@ -214,6 +242,7 @@ by design, so the house wallet is server-side.
   | Songs the house pays for | the songs the music home page plays | shortening the list |
   | Share of the daily budget one song may take | a tenth | lowering the share |
   | Longest wait before owed plays are settled | 1 hour | n/a, lengthen it to save fees when it is quiet |
+  | Fee on a house settlement | its byte size; resent 100 higher after 10 minutes unconfirmed, never over 1,000 | n/a, raise the start if the minimum proves slow |
   | Lifetime cap | below the wallet's seed | n/a, backstop |
   | Kill switch | on | `RADIO_HOUSE_ENABLED` off stops all house plays |
   When a dial stops a play, the song still plays as a sample and nothing is owed.
@@ -299,3 +328,6 @@ that should not stand:
 10. House plays: one open ticket per connection, settlements of up to 25, a cron Worker for the
     schedule, and the house list and per-song share limit that Jim then decided on (Part C).
 11. The test list in Part A, including the same song several times in one settlement.
+12. Later the same day: the batch table gained the minimum-fee columns, and "The mining fee" was added
+    with a recommended fee for the house wallet and for listener players. The fee rule is Jim's to
+    confirm; nothing in the contract depends on it.
