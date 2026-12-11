@@ -106,12 +106,12 @@
   (print {event: "radio-plays-owner-proposed", version: u2, owner: tx-sender, proposed: (var-get proposed-owner), by: tx-sender})
   (ok new-owner)))
 (define-public (accept-owner)
- (begin
+ (let ((previous (var-get owner)))
   (asserts! (is-eq tx-sender contract-caller) (err u100))
   (asserts! (is-eq (some tx-sender) (var-get proposed-owner)) (err u115))
   (var-set owner tx-sender)
   (var-set proposed-owner none)
-  (print {event: "radio-plays-owner", version: u2, owner: tx-sender, by: tx-sender})
+  (print {event: "radio-plays-owner", version: u2, owner: tx-sender, previous: previous})
   (ok tx-sender)))
 
 ;; ---- payout address (the song's current holder) ----
@@ -191,6 +191,8 @@
 ;; ---- settle, packed: the same thing in the fewest bytes, so the network fee stays small ----
 ;; data = max rate (2 bytes, big-endian) + source (1 byte) + receipt (16 bytes) + one 5-byte entry per play:
 ;;        core (1 byte) + song id (4 bytes, big-endian). So 24 bytes for one play, 144 for twenty-five.
+;; The header alone is a settlement of no plays (u108, as an empty list is). Anything shorter, or with part of
+;; an entry left over, is malformed (u109).
 (define-private (num (data (buff 144)) (from uint) (to uint))
  (buff-to-uint-be (unwrap! (as-max-len? (unwrap! (slice? data from to) u0) u16) u0)))
 (define-private (step-packed (i uint)
@@ -198,7 +200,7 @@
  (let ((a (try! acc)) (at (+ u19 (* i u5))))
   (ok (merge a {state: (try! (pay-one (num (get data a) at (+ at u1)) (num (get data a) (+ at u1) (+ at u5)) (get state a)))}))))
 (define-public (settle-packed (data (buff 144)))
- (let ((size (len data)) (plays (if (>= (len data) u24) (/ (- (len data) u19) u5) u0)))
-  (asserts! (and (>= size u24) (is-eq size (+ u19 (* plays u5)))) (err u109))
+ (let ((size (len data)) (plays (if (>= (len data) u19) (/ (- (len data) u19) u5) u0)))
+  (asserts! (and (>= size u19) (is-eq size (+ u19 (* plays u5)))) (err u109))
   (let ((state (try! (open (unwrap! (as-max-len? (unwrap! (slice? data u3 u19) (err u109)) u16) (err u109)) (num data u0 u2) (num data u2 u3) plays))))
    (close (get state (try! (fold step-packed (unwrap! (slice? SLOTS u0 plays) (err u109)) (ok {data: data, state: state}))))))))

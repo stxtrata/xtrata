@@ -95,6 +95,34 @@ describe.each([3,4] as const)('paid plays v2, Clarity %i',(version)=>{
   expect(settle([],3,300).result).toBeErr(Cl.uint(108));                   // none is not a settlement
  });
 
+ it('takes no fee: every microSTX the payer spends reaches a payee, the owner gets nothing and the contract holds nothing',()=>{
+  settings(300,6);
+  expect(setPayout(s2,dave,carol).result).toBeOk(P(dave));                 // s1 pays its holder (alice), s2 pays a payout address (dave)
+  const at=`${admin}.${name}`,everyone=[bob,alice,dave,carol,eve,admin,at],before=everyone.map(balance);
+  const runs=[packed([[s1],[s2],[s1],[999999],[s2]],1,300),settle([[s2],[s1]],2,300)];
+  expect(runs[0].result).toBeOk(sum(4,1,1200));expect(runs[1].result).toBeOk(sum(2,0,600));
+  const [payer,holder,payout,pointedAway,bystander,owner,contract]=everyone.map((who,i)=>balance(who)-before[i]);
+  expect(payer).toBe(-1800n);
+  expect(holder).toBe(900n);expect(payout).toBe(900n);
+  expect(holder+payout).toBe(-payer);                                      // all of it reached a payee: nothing went anywhere else
+  expect(pointedAway).toBe(0n);expect(bystander).toBe(0n);
+  expect(owner).toBe(0n);                                                  // the contract's owner gets nothing
+  expect(contract).toBe(0n);expect(balance(at)).toBe(0n);                  // and the contract holds nothing
+  // Every movement of money in both transactions is one whole rate, straight from the payer.
+  const moved=runs.flatMap((r)=>r.events.filter((e:any)=>e.event==='stx_transfer_event').map((e:any)=>e.data));
+  expect(moved).toHaveLength(6);
+  for (const m of moved){expect(m.sender).toBe(bob);expect(BigInt(m.amount)).toBe(300n);expect([alice,dave]).toContain(m.recipient);}
+  // And the code has exactly one transfer in it, the whole rate to the payee, with nothing else that could take or hold money.
+  const code=readFileSync('../drafts/xtrata-radio-plays-v2.0.clar','utf8').split('\n').map((line)=>line.replace(/;;.*$/,'')).join('\n');
+  expect(code.match(/stx-transfer\?/g)).toHaveLength(1);
+  expect(code).toContain('(try! (stx-transfer? pay tx-sender who))');
+  expect(code).not.toMatch(/as-contract|stx-burn|stx-transfer-memo|ft-transfer|ft-mint|ft-burn|nft-transfer|nft-mint|nft-burn|define-fungible-token|define-non-fungible-token/);
+  // It calls other contracts only to read (who holds a song, version 1's count): a read-only function cannot move money.
+  const calling=code.split(/\n(?=\(define-)/).filter((form)=>form.includes('contract-call?'));
+  expect(calling).toHaveLength(2);
+  for (const form of calling) expect(form.startsWith('(define-read-only')).toBe(true);
+ });
+
  it('the packed call does exactly what the written-out one does',()=>{
   settings(300,6);
   const b=balance(bob),al=balance(alice),ca=balance(carol);
@@ -110,6 +138,28 @@ describe.each([3,4] as const)('paid plays v2, Clarity %i',(version)=>{
   // One receipt covers both ways of calling.
   expect(settle([[s1]],1,300).result).toBeErr(Cl.uint(103));
   expect(packed([[s1]],2,300).result).toBeErr(Cl.uint(103));
+ });
+
+ it('the packed call and the written-out call print the same events, field for field',()=>{
+  settings(300,6);
+  const mine=mint(core3,bob);                                              // a play that is skipped, so both kinds of event are compared
+  expect(setPayout(s2,dave,carol).result).toBeOk(P(dave));                 // and one where the recipient is not the holder
+  const plays:Play[]=[[s1],[mine],[s2],[s1]];
+  const written=settle(plays,1,300,bob,2),inPacked=packed(plays,2,300,bob,2);
+  expect(written.result).toBeOk(sum(3,1,900));expect(inPacked.result).toEqual(written.result);
+  const all=(r:any):Record<string,any>[]=>r.events.filter((e:any)=>e.event==='print_event').map((e:any)=>e.data.value.value);
+  // Two fields are bound to differ: each settlement has its own receipt, and the song's running total has moved on.
+  const comparable=(r:any)=>all(r).map(({receipt:_receipt,total:_total,...rest})=>rest);
+  expect(comparable(inPacked)).toEqual(comparable(written));
+  expect(all(written).map((e)=>e.event.value)).toEqual(['radio-paid-play','radio-play-skipped','radio-paid-play','radio-paid-play']);
+  expect(all(inPacked).map((e)=>e.receipt)).toEqual(plays.map(()=>Cl.buffer(receipt(2))));
+  expect(events(written,'radio-paid-play').map((e)=>e.total)).toEqual([1,1,2].map((t)=>Cl.uint(t)));
+  expect(events(inPacked,'radio-paid-play').map((e)=>e.total)).toEqual([3,2,4].map((t)=>Cl.uint(t)));
+  // The fields themselves, which the readers will rely on.
+  for (const r of [written,inPacked]){
+   expect(Object.keys(events(r,'radio-paid-play')[0]).sort()).toEqual(['amount','core','event','holder','id','n','payer','receipt','recipient','source','total','version']);
+   expect(Object.keys(events(r,'radio-play-skipped')[0]).sort()).toEqual(['core','event','id','n','payer','receipt','source','version','why']);
+  }
  });
 
  it('twenty-five plays at 10,000 each in one transaction, either way: the fixed limits',()=>{
@@ -196,12 +246,16 @@ describe.each([3,4] as const)('paid plays v2, Clarity %i',(version)=>{
   call('set-owner',[P(carol)],admin);
   const taken=call('accept-owner',[],carol);
   expect(taken.result).toBeOk(P(carol));
-  expect(prints(taken,'radio-plays-owner')).toBe(1);
+  expect(events(taken,'radio-plays-owner')).toEqual([expect.objectContaining({owner:P(carol),previous:P(admin)})]); // the event names both ends of the handover
   expect(owner()).toEqual(P(carol));expect(proposed()).toEqual(Cl.none());
   expect(settings(300,5).result).toBeErr(Cl.uint(110));                     // the old owner is out
   expect(call('set-owner',[P(admin)],admin).result).toBeErr(Cl.uint(110));
   expect(settings(300,5,carol).result.type).toBe('ok');
   expect(call('accept-owner',[],carol).result).toBeErr(Cl.uint(115));       // an acceptance works once
+  // A second handover: the previous owner named is whoever held it last, not whoever deployed the contract.
+  expect(call('set-owner',[P(dave)],carol).result).toBeOk(P(dave));
+  expect(events(call('accept-owner',[],dave),'radio-plays-owner')).toEqual([expect.objectContaining({owner:P(dave),previous:P(carol)})]);
+  expect(owner()).toEqual(P(dave));
  });
 
  it('a receipt works once, per payer, and a refused settlement leaves nothing behind',()=>{
@@ -337,25 +391,51 @@ describe.each([3,4] as const)('paid plays v2, Clarity %i',(version)=>{
   expect(balance(bob)).toBe(b-300n);
  });
 
- it('a contract that holds a song is skipped (u106) until it sets a payout address itself',()=>{
+ it('a contract that holds a song is skipped (u106) until it sets a payout address itself, written the Clarity 3 way or the Clarity 4 way',()=>{
   settings(300,6);
-  const vault='vault-'+version,at=`${admin}.${vault}`;
-  const asItself=version===4?`(as-contract? () (try! (contract-call? .${name} set-payout core id to)))`:`(as-contract (contract-call? .${name} set-payout core id to))`;
-  expect(simnet.deployContract(vault,`(define-public (point (core uint) (id uint) (to principal)) ${asItself})`,{clarityVersion:version},admin).result).toBeBool(true);
-  const held=mint(core3,alice);
-  transfer(held,alice,at);
-  const b=balance(bob),da=balance(dave);
-  const r=packed([[held],[s2]],1,300);
-  expect(r.result).toBeOk(sum(1,1,300));
-  expect(events(r,'radio-play-skipped').map((e)=>e.why)).toEqual([Cl.uint(106)]);
-  expect(payee(held)).toEqual(pays(at,null,106));
-  expect(setPayout(held,dave,alice).result).toBeErr(Cl.uint(114));         // whoever put it there cannot point it anywhere
-  expect(simnet.callPublicFn(vault,'point',[Cl.uint(3),Cl.uint(held),P(dave)],carol).result).toBeOk(P(dave)); // the contract can, as itself
-  expect(payee(held)).toEqual(pays(at,dave));
-  const paid=settle([[held]],2,300);
-  expect(paid.result).toBeOk(sum(1,0,300));
-  expect(events(paid,'radio-paid-play')).toEqual([expect.objectContaining({holder:P(at),recipient:P(dave)})]);
-  expect(balance(dave)).toBe(da+300n);expect(balance(at)).toBe(0n);expect(balance(bob)).toBe(b-600n);
+  // Two contracts that hold songs and can speak for themselves. Clarity 3 does that with as-contract, which Clarity 4 took
+  // away; Clarity 4 does it with as-contract?. Both are tried in every run, whichever version the plays contract is.
+  const vaults:[string,3|4,string][]=[
+   ['song-vault-3',3,`(define-public (point (id uint) (to principal)) (as-contract (contract-call? .${name} set-payout u3 id to)))
+(define-public (unpoint (id uint)) (as-contract (contract-call? .${name} clear-payout u3 id)))`],
+   ['song-vault-4',4,`(define-public (point (id uint) (to principal)) (as-contract? () (try! (contract-call? .${name} set-payout u3 id to))))
+(define-public (unpoint (id uint)) (as-contract? () (try! (contract-call? .${name} clear-payout u3 id))))`]];
+  let k=0;
+  for (const [vault,clarity,source] of vaults){
+   const at=`${admin}.${vault}`;
+   expect(simnet.deployContract(vault,source,{clarityVersion:clarity},admin).result).toBeBool(true);
+   const held=mint(core3,alice);
+   transfer(held,alice,at);
+   const b=balance(bob),al=balance(alice),da=balance(dave);
+   for (const way of [settle,packed]){                                     // no payout address: skipped, and nothing is paid into the contract
+    const r=way([[held],[s1]],++k,300);
+    expect(r.result).toBeOk(sum(1,1,300));
+    expect(events(r,'radio-play-skipped').map((e)=>e.why)).toEqual([Cl.uint(106)]);
+   }
+   expect(payee(held)).toEqual(pays(at,null,106));
+   expect(total(held)).toBeUint(0);expect(balance(at)).toBe(0n);
+   expect(setPayout(held,dave,alice).result).toBeErr(Cl.uint(114));        // the wallet that put it there no longer holds it
+   expect(simnet.callPublicFn(vault,'point',[Cl.uint(held),P(dave)],carol).result).toBeOk(P(dave)); // the contract can, as itself
+   expect(payoutOf(held,at)).toBeSome(P(dave));
+   expect(payee(held)).toEqual(pays(at,dave));
+   const paid=packed([[held],[s1]],++k,300);
+   expect(paid.result).toBeOk(sum(2,0,600));
+   expect(events(paid,'radio-paid-play').map((e)=>[e.holder,e.recipient])).toEqual([[P(at),P(dave)],[P(alice),P(alice)]]); // with no payout address the two are the same
+   expect(balance(dave)).toBe(da+300n);expect(balance(at)).toBe(0n);       // it was paid at its payout address, not into the contract
+   expect(simnet.callPublicFn(vault,'unpoint',[Cl.uint(held)],carol).result).toBeOk(Cl.bool(true)); // cleared through the contract
+   expect(payoutOf(held,at)).toBeNone();
+   const again=settle([[held]],++k,300);
+   expect(again.result).toBeOk(sum(0,1,0));                                // and the song is skipped again
+   expect(events(again,'radio-play-skipped').map((e)=>e.why)).toEqual([Cl.uint(106)]);
+   // A contract may name itself, and is then paid like any other payout address.
+   expect(simnet.callPublicFn(vault,'point',[Cl.uint(held),P(at)],carol).result).toBeOk(P(at));
+   expect(payee(held)).toEqual(pays(at,at));
+   expect(packed([[held]],++k,300).result).toBeOk(sum(1,0,300));
+   expect(balance(at)).toBe(300n);
+   expect(balance(bob)).toBe(b-1500n);expect(balance(alice)).toBe(al+900n);expect(balance(dave)).toBe(da+300n);
+   expect(total(held)).toBeUint(2);expect(earned(held)).toBeUint(600);
+  }
+  expect(balance(`${admin}.${name}`)).toBe(0n);                            // the plays contract itself never held any of it
  });
 
  it('the payer running out of money part-way aborts everything and leaves the receipt unused',()=>{
@@ -422,7 +502,12 @@ describe.each([3,4] as const)('paid plays v2, Clarity %i',(version)=>{
   expect(call('settle',[Cl.list([Cl.tuple({core:Cl.uint(3),id:Cl.uint(s1)})]),Cl.buffer(Buffer.alloc(15,1)),Cl.uint(300),Cl.uint(0)]).result).toBeErr(Cl.uint(102));
   const good=pack([[s1],[s1]],1,300);
   expect(good.length).toBe(29);
-  for (const bad of [good.subarray(0,28),good.subarray(0,25),good.subarray(0,19),good.subarray(0,5),Buffer.alloc(0)]) expect(call('settle-packed',[Cl.buffer(bad)]).result).toBeErr(Cl.uint(109));
+  // Ragged (part of an entry left over) or shorter than the header: malformed.
+  for (const bad of [good.subarray(0,28),good.subarray(0,25),good.subarray(0,23),good.subarray(0,20),good.subarray(0,18),good.subarray(0,5),Buffer.alloc(0)]) expect(call('settle-packed',[Cl.buffer(bad)]).result).toBeErr(Cl.uint(109));
+  // The whole header and no plays: a settlement of none, the same answer an empty list gets.
+  expect(call('settle-packed',[Cl.buffer(good.subarray(0,19))]).result).toBeErr(Cl.uint(108));
+  expect(settle([],1,300).result).toBeErr(Cl.uint(108));
+  expect(receiptOf(bob,1)).toBeNone();                                     // and neither uses up the receipt
   expect(packed([[s1],[s1,7]],1,300).result).toBeErr(Cl.uint(101));
   const via=proxyFor(version);
   expect(via('go',[Cl.buffer(good)],bob)).toBeErr(Cl.uint(100));

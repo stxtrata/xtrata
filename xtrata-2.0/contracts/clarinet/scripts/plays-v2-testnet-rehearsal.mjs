@@ -6,6 +6,8 @@
  *   cd xtrata-2.0/contracts/clarinet
  *   node scripts/plays-v2-testnet-rehearsal.mjs            # run, or carry on from where it stopped
  *   node scripts/plays-v2-testnet-rehearsal.mjs --dry      # build every transaction and print its size; touches no network
+ *   node scripts/plays-v2-testnet-rehearsal.mjs --sim      # execution cost in the local simulation: one version 1 play, then
+ *                                                          # version 2 at 1, 6, 10 and 25 plays; touches no network
  *   node scripts/plays-v2-testnet-rehearsal.mjs --fresh    # forget the saved wallets and start again
  *
  * It never touches mainnet: every transaction is built for testnet, the API must answer with testnet's network id, and
@@ -50,6 +52,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const CLARINET = join(HERE, '..');
 const APP = join(CLARINET, '..', '..');
 const DRY = process.argv.includes('--dry');
+const SIM = process.argv.includes('--sim');
 const API = (process.env.STACKS_API || 'https://api.testnet.hiro.so').replace(/\/+$/, '');
 const API_KEY = process.env.HIRO_API_KEY || '';
 const RATE = Number(process.env.FEE_RATE || 1);
@@ -84,6 +87,66 @@ const sha = (b) => createHash('sha256').update(b).digest();
 const xtrataHash = (chunks) => chunks.reduce((h, c) => sha(Buffer.concat([h, c])), Buffer.alloc(32));
 const bytesOf = (tx) => { const s = tx.serialize(); return typeof s === 'string' ? Buffer.from(s, 'hex') : Buffer.from(s); };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** max rate (2) + source (1) + receipt (16) + core (1) and song id (4) per play. A play is [song id] or [song id, core]. */
+const pack = (plays, receipt, maxRate, source) => Buffer.concat([Buffer.from([maxRate >> 8, maxRate & 255, source]), Buffer.from(receipt, 'hex'),
+  ...plays.map(([id, core = 3]) => { const b = Buffer.alloc(5); b[0] = core; b.writeUInt32BE(id, 1); return b; })]);
+
+// ---------------------------------------------------------------- --sim: execution cost in the local simulation, no network
+if (SIM) {
+  const { initSimnet } = await import('@stacks/clarinet-sdk');
+  process.chdir(CLARINET);
+  const say = console.log;
+  console.log = () => {}; // the simulation prints every event a contract emits
+  const simnet = await initSimnet('./Clarinet.toml', false, { trackCosts: true, trackCoverage: false });
+  const a = simnet.getAccounts(), admin = a.get('deployer'), alice = a.get('wallet_1'), bob = a.get('wallet_2'), carol = a.get('wallet_3');
+  const ok = (r, what) => {
+    if (r.result.type !== 'ok' && r.result.type !== 'true') throw new Error(`${what} failed in the simulation: ${JSON.stringify(r.result, (k, v) => (typeof v === 'bigint' ? String(v) : v))}`);
+    return r;
+  };
+  // The same sources and names as the testnet run: the core from the simulation, version 1 as a stand-in, version 2 from drafts.
+  const source = (f) => readFileSync(join(APP, 'contracts', f), 'utf8').replaceAll(MAINNET, admin);
+  ok(simnet.deployContract(PLAYS_V1, source('live/xtrata-radio-plays-v1.0.clar'), { clarityVersion: 4 }, admin), 'deploying version 1');
+  ok(simnet.deployContract(PLAYS, source('drafts/xtrata-radio-plays-v2.0.clar'), { clarityVersion: CLARITY }, admin), 'deploying version 2');
+  ok(simnet.callPublicFn(CORE, 'set-paused', [Cl.bool(false)], admin), 'unpausing the core');
+  const inscribe = (label, artist) => {
+    const data = Buffer.from(`plays v2 simulation: song ${label}`);
+    const r = ok(simnet.callPublicFn(CORE, 'mint-single-tx', [Cl.buffer(xtrataHash([data])), Cl.stringAscii('audio/mpeg'), Cl.uint(data.length), Cl.list([Cl.buffer(data)]), Cl.stringAscii(`data:audio/mpeg,simulation-${label}`)], artist), `inscribing song ${label}`);
+    return Number(r.result.value.value['token-id'].value);
+  };
+  const A = inscribe('A', alice), B = inscribe('B', carol);
+  ok(simnet.callPublicFn(PLAYS, 'set-settings', [Cl.uint(300), Cl.uint(6)], admin), 'the first live setting');
+  const receipt = (label) => sha(Buffer.from(`plays-v2-simulation:${label}`)).subarray(0, 16);
+  const old = ok(simnet.callPublicFn(PLAYS_V1, 'play', [Cl.uint(3), Cl.uint(A), Cl.buffer(receipt('v1'))], bob), 'a version 1 play');
+  const rows = [{ what: 'Version 1, one play', plays: 1, fee: PLAYER_FEE, cost: old.costs.total }];
+  let limit = old.costs.limit;
+  for (const n of SIZES) {
+    // The settlement the testnet run measures: the two songs in turn, at the fee a player would pay (300, or its size if larger).
+    const r = ok(simnet.callPublicFn(PLAYS, 'settle-packed', [Cl.buffer(pack(Array.from({ length: n }, (_, i) => [i % 2 ? B : A]), receipt(n).toString('hex'), 300, 0))], bob), `${plural(n, 'play')}`);
+    rows.push({ what: `Version 2, ${plural(n, 'play')}`, plays: n, fee: Math.max(PLAYER_FEE, BRIEF[n].bytes), cost: r.costs.total });
+    limit = r.costs.limit;
+  }
+  console.log = say;
+  const KINDS = [['runtime', 'runtime'], ['readCount', 'reads'], ['readLength', 'read bytes'], ['writeCount', 'writes'], ['writeLength', 'written bytes']];
+  /** The largest share of one block's limits a transaction uses: how much of a block it takes up. */
+  const share = (cost) => KINDS.map(([k, label]) => ({ part: cost[k] / limit[k], label })).sort((x, y) => y.part - x.part)[0];
+  /** Fee for each unit of that work, which is what a miner filling a block compares. */
+  const feeForWork = (row) => row.fee / share(row.cost).part;
+  const num = (x) => x.toLocaleString('en');
+  log(`Execution cost in the local simulation (version 2 as Clarity ${CLARITY}; no network was touched)\n`);
+  log('| Settlement | Runtime | Reads | Read bytes | Writes | Written bytes | Largest share of a block | Fee | Fee for the work, against a version 1 play |');
+  log('|---|---|---|---|---|---|---|---|---|');
+  for (const row of rows) {
+    const s = share(row.cost);
+    row.share = s.part; row.shareOf = s.label; row.timesLessFeeForWork = Math.round(10 * feeForWork(rows[0]) / feeForWork(row)) / 10;
+    log(`| ${row.what} | ${num(row.cost.runtime)} | ${row.cost.readCount} | ${num(row.cost.readLength)} | ${row.cost.writeCount} | ${num(row.cost.writeLength)} | ${(100 * s.part).toFixed(2)}% (${s.label}) | ${row.fee} | ${row === rows[0] ? 'the same' : row.timesLessFeeForWork + ' times less'} |`);
+  }
+  log(`\nA block's limits: ${KINDS.map(([k, label]) => `${label} ${num(limit[k])}`).join(', ')}.`);
+  mkdirSync(STATE_DIR, { recursive: true });
+  const out = join(STATE_DIR, 'sim.json');
+  writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), clarity: CLARITY, limit, rows }, null, 2));
+  log(`Saved: ${out}`);
+  process.exit(0);
+}
 
 // ---------------------------------------------------------------- state: wallets and progress, in the temp folder only
 mkdirSync(STATE_DIR, { recursive: true });
@@ -234,9 +297,6 @@ const call = (id, title, who, contractName, functionName, functionArgs, opts) =>
 const send = (id, title, who, recipient, amount) => step(id, title, who, (o) => makeSTXTokenTransfer({ ...common(who, o), recipient, amount }));
 
 // ---------------------------------------------------------------- a settlement, exactly as a player would send it
-/** max rate (2) + source (1) + receipt (16) + core (1) and song id (4) per play. A play is [song id] or [song id, core]. */
-const pack = (plays, receipt, maxRate, source) => Buffer.concat([Buffer.from([maxRate >> 8, maxRate & 255, source]), Buffer.from(receipt, 'hex'),
-  ...plays.map(([id, core = 3]) => { const b = Buffer.alloc(5); b[0] = core; b.writeUInt32BE(id, 1); return b; })]);
 /** A receipt nobody has used: fresh for every run, the same if a step is repeated on purpose. */
 const receiptFor = (label) => sha(Buffer.from(`plays-v2-rehearsal:${state.run}:${label}`)).subarray(0, 16).toString('hex');
 /** settle-packed in Deny mode with one post-condition: at most plays x the signed maximum may leave (settleCallOptions in settle.ts). */
