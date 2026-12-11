@@ -339,7 +339,7 @@ async function sendParent(jobId, pid) { const w = W(); if (!w || !w.sendInscript
   return w.sendInscription({ contractAddress: core[0], contractName: core[1] || 'xtrata-v3-2-3', tokenId: pid, sender: S.wallet, recipient: S.job.depositAddress, network: S.health.net || 'mainnet' }); }
 window.setWallet = setWallet; window.openWallet = openWallet; window.sendParent = sendParent;
 
-// ---- a partner link (/s/<partner>, or ?ref=<partner>): read exactly as /wizard/suno reads it. Only a plain name is
+// ---- a partner link (/sunomore/<partner>, or ?ref=<partner>): read exactly as /wizard/suno reads it. Only a plain name is
 // ever read here; where the partner is paid comes from the list inside the engine. Kept for this tab only. ----
 function referralSlug(){
   const ok=v=>typeof v==='string'&&/^[a-z0-9](?:[a-z0-9-]{0,21}[a-z0-9])?$/.test(v.trim().toLowerCase())?v.trim().toLowerCase():null;

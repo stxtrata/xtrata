@@ -7,6 +7,18 @@ a partner link always takes the wizard route, however small, because the partner
 inscription completes, the partner's share of the wizard's 10% fee is sent to their address with the memo
 `xtrata-ref:<slug>`. The price the user pays does not change.
 
+The same entry also earns on Suno songs, on the same terms, through two more links. Neither needs anything added to
+the registry:
+
+| Link | Opens |
+|---|---|
+| `https://xtrata.xyz/s/<slug>` | SUNO More, `/wizard/suno?ref=<slug>` |
+| `https://xtrata.xyz/sunomore/<slug>` | the simplified SUNO More page being tested beside it, `/sunomore/?ref=<slug>` |
+
+Both pages make the same kind of job (`origin: 'suno'`), so the share, the self-referral rebate and the receipt line
+are identical whichever one a song comes through. A link drops anything after the slug, so to try one without
+spending anything use the long form: `/sunomore/?mock=1&ref=<slug>` or `/wizard/suno?mock=1&ref=<slug>`.
+
 ## Standard terms and negotiated deals
 
 | | Standard | Negotiated (e.g. fak.fun) |

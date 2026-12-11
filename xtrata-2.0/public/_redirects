@@ -56,7 +56,8 @@
 /inscribe-classic/ / 200
 # SUNO More, simplified: the same job as /wizard/suno with the look and steps of /inscribe (one file in the wizard
 # folder; it also answers at /wizard/sunomore). In testing beside /wizard/suno, which is unchanged and is still where
-# /s/<partner> and every link send people. Nothing links to /sunomore yet.
+# /s/<partner> and every link send people. Nothing on the site links to /sunomore yet; a partner can be given
+# /sunomore/<partner-slug> (further down, with the other partner links) to use it on their usual terms.
 /sunomore /wizard/sunomore 200
 /sunomore/ /wizard/sunomore 200
 /my-wallet / 200
@@ -105,6 +106,10 @@
 /s /wizard/suno 302
 /s/ /wizard/suno 302
 /s/:slug /wizard/suno?ref=:slug 302
+# And for the simplified SUNO More page while it is tested beside /wizard/suno: /sunomore/<partner-slug> opens
+# /sunomore/ with ?ref=<slug>. Same partner list, same terms: both pages make the same 'suno' job. The two exact
+# /sunomore rules above are matched first, so the bare address still serves the page.
+/sunomore/:slug /sunomore/?ref=:slug 302
 /radio/lounge /music/lounge 301
 /radio/lounge.html /music/lounge 301
 /music/lounge.html /music/lounge 301

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { takesReferrals } from '../referral-registry';
 
 /**
  * SUNO More, simplified (/sunomore/, xtrata-agent-one/wizard/sunomore.html) runs beside /wizard/suno while it is
@@ -144,9 +145,32 @@ describe('SUNO More, simplified: where it is served', () => {
       expect(headers, `no isolation headers for ${p}`).toMatch(isolated(p));
   });
 
-  it('/wizard/suno is still where partner links and every other page send people', () => {
+  it('a partner has a link to it: /sunomore/<partner> opens the page with only their name', () => {
+    expect(rules.find((x) => x[0] === '/sunomore/:slug')).toEqual(['/sunomore/:slug', '/sunomore/?ref=:slug', '302']);
+    // It lands on an address that serves the page with isolation on (above), and the page reads the name from there.
+    expect(page).toContain("new URLSearchParams(location.search).get('ref')");
+    // The bare address must go on serving the page. Pages matches an exact address before a pattern; they are also
+    // first in the file, and a pattern needs at least one character, so /sunomore/ itself is never taken for a name.
+    const at = (p: string) => rules.findIndex((x) => x[0] === p);
+    expect(at('/sunomore')).toBeGreaterThan(-1); expect(at('/sunomore/')).toBeGreaterThan(-1);
+    expect(at('/sunomore')).toBeLessThan(at('/sunomore/:slug')); expect(at('/sunomore/')).toBeLessThan(at('/sunomore/:slug'));
+    expect(rules.filter((x) => x[0].startsWith('/sunomore')).map((x) => x[0])).toEqual(['/sunomore', '/sunomore/', '/sunomore/:slug']);
+  });
+
+  it('the partner gets the same terms as on /wizard/suno, because it is the same kind of job', () => {
+    // Suno jobs take referrals (referral-suno.test.ts covers the payout, the rebate and the receipt for that kind of
+    // job); this page only ever makes that kind, and hands the engine the name and nothing else.
+    expect(takesReferrals('suno')).toBe(true);
+    expect([...page.matchAll(/origin:\s*'([a-z]+)'/g)].map((m) => m[1]).every((o) => o === 'suno')).toBe(true);
+    expect(page).toContain('A().createJob({ ...body, referral: referralSlug() })');
+    expect(page).not.toMatch(/referralAddress|payoutAddress|shareBps/);
+    // One list of partners for both pages: the page does not keep or fetch its own.
+    expect(page).not.toContain('music-partners.json');
+  });
+
+  it('/wizard/suno is still where /s/<partner> and every other page send people', () => {
     expect(rules.find((x) => x[0] === '/s/:slug')).toEqual(['/s/:slug', '/wizard/suno?ref=:slug', '302']);
-    expect(rules.filter((x) => (x[1] || '').includes('sunomore')).map((x) => x[0])).toEqual(['/sunomore', '/sunomore/']);
+    expect(rules.filter((x) => (x[1] || '').includes('sunomore')).map((x) => x[0])).toEqual(['/sunomore', '/sunomore/', '/sunomore/:slug']);
     for (const f of ['suno.html', 'next.html', 'index.html', 'manifests.html'])
       expect(read(`../../../xtrata-agent-one/wizard/${f}`), `${f} links to the page under test`).not.toContain('sunomore');
   });
