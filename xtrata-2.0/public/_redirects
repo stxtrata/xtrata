@@ -54,6 +54,11 @@
 /inscribe/ /wizard/next 200
 /inscribe-classic / 200
 /inscribe-classic/ / 200
+# SUNO More, simplified: the same job as /wizard/suno with the look and steps of /inscribe (one file in the wizard
+# folder; it also answers at /wizard/sunomore). In testing beside /wizard/suno, which is unchanged and is still where
+# /s/<partner> and every link send people. Nothing links to /sunomore yet.
+/sunomore /wizard/sunomore 200
+/sunomore/ /wizard/sunomore 200
 /my-wallet / 200
 /my-wallet/ / 200
 /market / 200

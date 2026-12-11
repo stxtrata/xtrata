@@ -12,6 +12,20 @@
 /wizard/suno.html
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Embedder-Policy: require-corp
+# SUNO More, simplified (/sunomore, in testing beside /wizard/suno): the same builder, so the same isolation.
+# One rule per address it answers at: headers follow the address that was asked for, not the file it is served from.
+/sunomore
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/sunomore/
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/wizard/sunomore
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+/wizard/sunomore.html
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
 
 # The wizard ships its JS under stable filenames (agent-one.js, suno-build.js,
 # HTML_Template.js, optimize-audio.js). Force revalidation so a redeploy is
