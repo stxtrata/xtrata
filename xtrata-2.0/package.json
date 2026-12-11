@@ -88,6 +88,7 @@
     "test:v3.2.4": "npm run check:v3.2.4 && node tests/xtrata-v3.2.4.migration.test.mjs",
     "wizards:suno": "node scripts/wizard/suno-harness.mjs",
     "wizards:suno:test:browser": "XTRATA_BROWSER_TESTS=1 vitest run scripts/wizard/__tests__/suno-browser.test.ts",
+    "wizards:sunomore:test:browser": "XTRATA_BROWSER_TESTS=1 vitest run scripts/wizard/__tests__/sunomore-browser.test.ts",
     "build:radio-likes": "vite build -c vite.radio-likes.config.ts",
     "build:arcade-submit": "vite build -c vite.arcade-submit.config.ts",
     "build:bounty-tracker": "vite build -c vite.bounty-tracker.config.ts",

@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<!-- SUNO More, simplified. It does the same job as /wizard/suno with the same code, and has the look and steps of /inscribe.
+     Served at /sunomore/ for testing (it also answers at /wizard/sunomore). Nothing links to it yet. -->
+<meta name="robots" content="noindex" />
+<meta name="description" content="Made a song in Suno? Put it on-chain as a player with its cover, title and lyrics, in a few guided steps." />
+<title>SUNO More · Xtrata</title>
+<link rel="icon" type="image/svg+xml" href="/wizard/favicon.svg" />
+<link rel="apple-touch-icon" href="/favicons/xtrata-apple-touch-icon.png" />
+<style>
+  :root{ color-scheme:dark; --bg:#0a0e16; --pan:#121826; --pan2:#171e2c; --line:#243046; --ink:#f3efe6; --mut:#a9b3c1; --soft:#c9d1dc;
+    --teal:#7dd9ec; --amb:#ffc46b; --ok:#5ee08a; --bad:#ff8f8f; --dim:#2a3852; --on:#06131a; }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  a{color:var(--teal)} button{font:inherit;color:inherit;cursor:pointer} button:disabled{cursor:default;opacity:.45}
+  :focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+  [hidden]{display:none!important}
+
+  /* One screen, no page scroll: the bar, the steps, the task, then the action pinned at the bottom. */
+  #app{height:100vh;height:100dvh;display:flex;flex-direction:column;gap:14px;max-width:460px;margin:0 auto;
+    padding:calc(12px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom))}
+  .top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{display:flex;align-items:center;gap:9px;color:var(--ink);text-decoration:none;font-size:17px;font-weight:700}
+  .brand img{width:30px;height:30px;border-radius:7px;display:block} .brand i{font-style:normal;color:var(--teal)}
+  .site{display:none}
+  .wallet{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan2);font-size:13.5px;font-weight:600}
+  .wallet .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+  .strip{flex:none;list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .strip li{display:flex;flex-direction:column;gap:6px;font-size:11.5px;font-weight:500;color:var(--mut);white-space:nowrap}
+  .strip li::before{content:"";height:4px;border-radius:999px;background:var(--dim)}
+  .strip li.done{color:var(--soft)} .strip li.done::before,.strip li.on::before{background:var(--teal)}
+  .strip li.on{color:var(--ink);font-weight:700}
+  .strip li.you::before{background:var(--amb)}
+  #rail{display:none}
+  .mid{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;margin:0 -4px;padding:0 4px 2px}
+  #main,#side{display:flex;flex-direction:column;gap:14px}
+  #main{flex:1 0 auto}
+  #foot{flex:none;display:flex;flex-direction:column;gap:8px;position:sticky;bottom:0;background:var(--bg);padding-top:6px}
+  @media (max-width:959px){.ctx{display:none!important}}
+  .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  h1{margin:0;font-size:27px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+  .sub{margin:6px 0 0;font-size:15px;color:var(--soft)}
+  .card{padding:14px 16px;border-radius:16px;background:var(--pan);border:1px solid var(--line)}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:0 18px;border-radius:999px;border:0;background:var(--teal);color:var(--on);font-size:17px;font-weight:800;text-decoration:none}
+  .btn.second{background:var(--pan2);color:var(--ink);border:1px solid var(--line)}
+  .btn.warn{background:transparent;color:var(--amb);border:1px solid var(--amb)}
+  .btn.small{min-height:50px;font-size:16px}
+  .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .links{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+  .link{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;color:var(--teal);font-size:14px;font-weight:600;text-decoration:none}
+  .link.amb{color:var(--amb)} .link.center{justify-content:center;width:100%;font-size:15px}
+  .err{color:var(--bad);font-size:14px} .note{font-size:13.5px;color:var(--mut)}
+  .spin{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--dim);border-top-color:var(--teal);animation:sp 1s linear infinite;vertical-align:-2px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){.spin{animation:none}.bar i{transition:none!important}}
+
+  .drop{flex:1;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border-radius:22px;border:2px dashed #3a4a66;background:var(--pan);color:var(--ink);text-align:center;padding:20px;width:100%}
+  .drop.over{border-color:var(--teal);background:var(--pan2)} .drop b{font-size:20px;font-weight:800} .drop span{font-size:14.5px;color:var(--mut)}
+  .file{display:flex;gap:14px;align-items:center;padding:12px}
+  .thumb{flex:none;width:96px;height:96px;border-radius:12px;object-fit:cover;background:var(--pan2);display:flex;align-items:center;justify-content:center;color:var(--teal);overflow:hidden}
+  .thumb.sm{width:64px;height:64px;border-radius:10px}
+  .file b{display:block;font-size:16px;font-weight:700;overflow-wrap:anywhere} .file .k{font-size:14px;color:var(--mut)}
+  .files{list-style:none;margin:0;padding:0;max-height:168px;overflow-y:auto}
+  .files li{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;border-bottom:1px solid var(--line);font-size:14.5px}
+  .files li:last-child{border-bottom:0} .files li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .files li span:last-child{flex:none;color:var(--mut);font-size:13.5px}
+  .song{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:0;border:0;background:none;text-align:left;font-size:14.5px}
+  .song:disabled{opacity:1} .song i{font-style:normal;color:var(--mut)}
+  .pair{display:flex;gap:18px} .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .coverpick{display:flex;align-items:center;gap:14px} .coverpick>div{flex:1;display:flex;flex-direction:column;gap:6px}
+  select,textarea{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+  textarea{padding:12px 14px;resize:vertical}
+  iframe.player{display:block;width:100%;height:min(560px,62dvh);border:1px solid var(--line);border-radius:14px;background:#000}
+  .price{display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;text-align:left}
+  .price b{font-size:30px;font-weight:800;letter-spacing:-.02em}
+  button.card{width:100%;text-align:left;display:block}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:0 16px;border-radius:14px;background:var(--pan);border:1px solid var(--line);font-size:15.5px;font-weight:600;text-align:left}
+  .row span:last-child{color:var(--mut);font-weight:500;font-size:14px;text-align:right}
+  .row.set span:last-child{color:var(--teal);font-weight:700}
+  .row span:first-child{flex:none} .row span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* The checklist: what is needed from you is amber and carries its own button. */
+  .todo{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+  .todo li{padding:12px 16px;border-radius:16px;background:var(--pan);border:1px solid var(--line)}
+  .todo li.you{border-color:var(--amb)}
+  .todo .hd{display:flex;align-items:center;gap:12px}
+  .ring{flex:none;width:26px;height:26px;border-radius:50%;border:3px solid #3a4a66;display:flex;align-items:center;justify-content:center}
+  .you .ring{border-color:var(--amb)} .wait .ring{border-color:var(--teal)} .done .ring{border:0;background:var(--ok);color:var(--on)}
+  .todo .tx{flex:1;min-width:0} .todo .t{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .todo b{font-size:16.5px;font-weight:700} .todo .done b{color:var(--soft)}
+  .todo .s{font-size:13.5px;color:var(--mut);margin-top:2px}
+  .tag{flex:none;font-size:12px;font-weight:600;color:var(--mut)} .wait .tag{color:var(--teal);font-weight:700}
+  .you .tag{padding:3px 9px;border-radius:999px;background:var(--amb);color:#1a1206;font-size:11px;font-weight:800;letter-spacing:.06em}
+  .todo .btn{margin-top:12px}
+  .track .cap{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin-bottom:10px}
+  .track ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .track li{display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.25;color:var(--mut)}
+  .track li::before{content:"";height:6px;border-radius:999px;background:var(--dim)}
+  .track li.past::before,.track li.on::before{background:var(--teal)} .track li.on{color:var(--ink);font-weight:700}
+  .track p{margin:10px 0 0;font-size:13px;color:var(--mut)}
+  @media (max-width:959px){.track p{display:none} .track{padding:12px 16px}}
+  .prog .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .prog .hd b{font-size:18px;font-weight:700} .prog .hd span{font-size:14px;color:var(--mut)}
+  .bar{height:12px;border-radius:999px;background:var(--dim);overflow:hidden} .bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--teal);transition:width .5s linear}
+  .prog .step{margin-top:10px;font-size:13.5px;color:var(--mut);overflow-wrap:anywhere}
+  .hero{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding-top:4px}
+  .hero .thumb{width:132px;height:132px;border-radius:18px;border:1px solid var(--line)}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--ok);color:var(--on);font-size:13px;font-weight:800}
+  .hero h1{font-size:34px;font-weight:900}
+  .kv{padding:4px 16px} .kv div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;border-bottom:1px solid var(--line);font-size:15px}
+  .kv div:last-child{border-bottom:0} .kv span{color:var(--soft)} .kv b{font-weight:700;text-align:right;overflow-wrap:anywhere}
+
+  dialog{width:min(460px,100vw);max-width:100vw;max-height:88dvh;margin:auto auto 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;background:var(--pan);color:var(--ink);overflow-y:auto}
+  dialog::backdrop{background:rgba(3,6,12,.72)}
+  dialog h2{margin:0 0 6px;font-size:21px;font-weight:800} dialog p{margin:0 0 12px;font-size:14.5px;color:var(--soft)}
+  dialog .stack{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  label{display:block;font-size:14px;font-weight:600;margin:12px 0 6px}
+  input[type=text]{width:100%;min-height:50px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+  .check{display:flex;align-items:center;gap:12px;min-height:50px;font-size:15px;font-weight:600;margin:6px 0 0}
+  .check input{width:22px;height:22px;accent-color:var(--teal)}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;overflow-wrap:anywhere}
+  .copy{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)}
+  .copy button{flex:none;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--pan2);font-size:14px;font-weight:700}
+  .how{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+  .how li{display:flex;gap:12px;font-size:14.5px;color:var(--soft)} .how li b{color:var(--ink)}
+  .how .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pan2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:var(--teal)}
+
+  /* The studio: the live player beside expandable sections. On a phone the player stays on top and the sections scroll. */
+  #studio{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:var(--bg);overflow:hidden}
+  #studio[open]{display:flex;flex-direction:column}
+  .st-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+  .st-top>div{min-width:0;display:flex;flex-direction:column} .st-top b{font-size:17px;font-weight:800} .st-top .note{min-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .st-top .btn{width:auto;min-height:44px;padding:0 22px}
+  .st-body{flex:1;min-height:0;display:flex;flex-direction:column}
+  .st-prev{flex:none;display:flex;flex-direction:column;gap:4px;padding:10px 16px 6px;border-bottom:1px solid var(--line)}
+  .st-frame{height:36dvh;min-height:200px;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#000;width:100%;max-width:420px;margin:0 auto}
+  .st-frame.wide{max-width:none} .st-frame iframe{display:block;width:100%;height:100%;border:0}
+  .st-audio{height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px;background:var(--pan)} .st-audio audio{width:100%}
+  .st-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut)} .st-meta .link{min-height:44px;font-size:13px;display:none;flex:none} .st-meta span{min-width:0;min-height:28px;display:flex;align-items:center}
+  .st-secs{flex:1;min-height:0;overflow-y:auto;padding:10px 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+  .sec{flex:none;border:1px solid var(--line);border-radius:14px;background:var(--pan)} .sec[open]{border-color:#3a4a66}
+  .sec>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:8px 16px;cursor:pointer;list-style:none}
+  .sec>summary::-webkit-details-marker{display:none} .sec>summary::after{content:"+";flex:none;font-size:22px;color:var(--teal);font-weight:400} .sec[open]>summary::after{content:"–"}
+  .sec>summary span{min-width:0;display:flex;flex-direction:column} .sec>summary b{font-size:15.5px;font-weight:700}
+  .sec>summary small{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sec-body{padding:0 16px 16px} .sec-body>label:first-child{margin-top:4px} .sec-body .note{margin:8px 0 0} .sec-body .stack{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .inline{display:flex;gap:8px} .inline input{flex:1;min-width:0} .inline .btn{width:auto;flex:none;padding:0 18px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+  @media (min-width:960px){
+    .st-top{padding:16px 40px} .st-body{flex-direction:row-reverse}
+    .st-prev{flex:1;min-width:0;border-bottom:0;border-left:1px solid var(--line);padding:24px 40px;justify-content:center}
+    .st-frame{height:min(680px,calc(100dvh - 190px));max-width:400px} .st-frame.wide{max-width:900px}
+    .st-meta{max-width:400px;width:100%;margin:6px auto 0} .st-meta .link{display:inline-flex} .st-secs{flex:none;width:520px;padding:20px 24px 32px 40px}
+  }
+
+  /* A computer: the steps down the left, the task in the middle, the file and parent on the right. */
+  @media (min-width:960px){
+    #app{max-width:1200px;padding:20px 40px 28px;gap:24px}
+    .strip{display:none}
+    .site{display:flex;gap:26px;margin:0 auto 0 34px} .site a{color:var(--soft);text-decoration:none;font-size:15px;font-weight:600} .site a:hover{color:var(--ink)}
+    .mid{display:grid;grid-template-columns:280px minmax(0,1fr) 340px;grid-template-areas:"rail main side" "rail foot side";grid-template-rows:auto 1fr;column-gap:32px;row-gap:18px;align-content:start;overflow-y:auto}
+    #rail{display:block;grid-area:rail} #main{grid-area:main;max-width:520px;flex:none} #side{grid-area:side} #foot{grid-area:foot;max-width:520px;align-self:start;position:static;padding-top:0}
+    #rail ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+    #rail li{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border-radius:14px;border:1px solid transparent;color:var(--mut)}
+    #rail li b{display:block;font-size:16px;font-weight:500} #rail li small{font-size:13px;color:var(--mut)}
+    #rail li .ring{width:24px;height:24px}
+    #rail li.done b,#rail li.on b{color:var(--ink);font-weight:700}
+    #rail li.done .ring{border:0;background:var(--ok);color:var(--on)}
+    #rail li.on{background:var(--pan);border-color:var(--line)} #rail li.on .ring{border-color:var(--teal)}
+    #rail li.you{border-color:var(--amb)} #rail li.you .ring{border-color:var(--amb)}
+    h1{font-size:34px} .sub{font-size:16px;margin-top:8px}
+    .drop{min-height:300px}
+    dialog{margin:auto;border-bottom:1px solid var(--line);border-radius:22px}
+  }
+
+  /* New on this page. Everything above is the /inscribe stylesheet (next.html), unchanged. */
+  /* The SUNO More artwork, shown small: the loop from the logo, without its lettering (which would be too small to read). */
+  .brand{min-width:0;white-space:nowrap} .brand .art{flex:none;position:relative;width:56px;height:28px;border-radius:8px;overflow:hidden;background:#000}
+  .brand .art img{position:absolute;left:-2px;top:-10px;width:60px;height:60px;max-width:none;border-radius:0}
+  .mock{flex:none;padding:3px 9px;border-radius:999px;border:1px solid var(--amb);color:var(--amb);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+  .wallet{flex:none;max-width:46vw;overflow:hidden;white-space:nowrap} .wallet span:last-child{overflow:hidden;text-overflow:ellipsis}
+  .need{border-color:var(--amb)} .need>b{display:block;font-size:16px;font-weight:700} .need .note{margin:4px 0 0} .need label:first-of-type{margin-top:10px}
+  .need>.btn,.need>.two{margin-top:12px}
+  .hero .copyn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--pan2);font-size:14.5px;font-weight:700}
+  .kv a{color:var(--teal);font-weight:700;text-decoration:none}
+  .sideart{padding:0;overflow:hidden} .sideart img{display:block;width:100%;height:auto}
+  .log{max-height:46dvh;overflow:auto;margin:0;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line);white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--soft)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <a class="brand" href="/" title="Xtrata home"><span class="art"><img src="/suno-more/assets/suno-more-logo.webp" alt="" /></span>SUNO <i>More</i></a>
+    <nav class="site" aria-label="Xtrata"><a href="/xplorer">Xplorer</a><a href="/my-wallet">My wallet</a><a href="/music/lounge">Music</a><a href="/help/">Help</a></nav>
+    <span class="mock" id="mockBadge" title="Mock mode: nothing is paid and nothing is inscribed" hidden>Mock</span>
+    <button class="wallet" id="walletBtn" data-act="wallet">Connect wallet</button>
+  </header>
+  <!-- The first screen is written out here so it shows at once; the script below draws exactly the same thing when it starts. -->
+  <ol class="strip" id="strip" aria-label="Steps"><li class="on" aria-current="step">File</li><li class="">Check</li><li class="">Your turn</li><li class="">Inscribing</li><li class="">Done</li></ol>
+  <div class="mid">
+    <nav id="rail" aria-label="Steps"></nav>
+    <main id="main" aria-live="polite"><div><h1>Made a song in Suno? Put it on-chain.</h1><p class="sub">It becomes a player with its cover, title and lyrics.</p></div><button class="drop" id="drop" data-act="pick"><span style="color:var(--teal)"><svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span><b>Choose a song</b><span>or drop it here. One song, or several.</span></button></main>
+    <aside id="side"></aside>
+    <footer id="foot"><div class="links"><button class="link" data-act="how">How it works</button><button class="link" data-act="jobs">Past jobs</button></div></footer>
+  </div>
+</div>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<dialog id="studio" aria-labelledby="stTitle"></dialog>
+<input type="file" id="picker" accept="audio/*,.mp3,.wav,.flac,.m4a,.aac,.ogg,.oga,.opus,.aiff,.aif" multiple hidden />
+<input type="file" id="coverPick" accept="image/png,image/jpeg,image/webp" hidden />
+
+<script>
+  // The same settings /wizard/suno gives the engine. ?mock=1 runs the whole flow offline: nothing is paid or inscribed.
+  (function(){ var qs=new URLSearchParams(location.search);
+    var d={ hiro:'/hiro/mainnet', agentFeeAddress:'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X', windowMs:300000, mock: qs.get('mock')==='1' };
+    window.XAO_CONFIG = Object.assign(d, window.XAO_CONFIG||{}); })();
+  // The drop box works before the engine below has loaded: a song chosen early is picked up as soon as the page starts.
+  (function(){ var early=[]; window.__sunoEarly=function(){ var e=early; early=[]; window.__sunoEarly=null; return e; };
+    document.getElementById('picker').addEventListener('change',function(e){ if(window.__sunoEarly) early=Array.from(e.target.files||[]); });
+    document.addEventListener('click',function(e){ if(!window.__sunoEarly) return; var el=e.target.closest&&e.target.closest('[data-act=pick]'); if(el) document.getElementById('picker').click(); }); })();
+</script>
+<!-- The same builder and the same engine as /wizard/suno, at the same versions, untouched. Keep these in step with /wizard/suno.html. -->
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+<script src="/wizard/HTML_Template.js?v=6"></script>
+<script src="/wizard/audio-processing.js?v=1"></script>
+<script src="/wizard/suno-build.js?v=8"></script>
+<script src="/wizard/optimize-image.js?v=1"></script>
+<script src="/wizard/agent-one.js?v=2026-11-10.1"></script>
+<script>
+// =====================================================================================================================
+// SUNO More, simplified (in testing at /sunomore/; /wizard/suno stays the page people are sent to until Jim switches).
+// It does the same job as /wizard/suno with the same code. window.XtrataSuno (suno-build.js, HTML_Template.js,
+// audio-processing.js) builds the player, and window.XtrataAgent quotes it and inscribes it as an origin 'suno' job,
+// so the two pages cannot drift apart in what they inscribe or what they charge. They share saved jobs too: a job
+// started on either page can be finished, or stopped and refunded, on the other.
+// This page only decides what is on screen, the way /inscribe (next.html) does:
+//   File  ->  Check  ->  Your turn  ->  Inscribing  ->  Done
+// Rules it keeps from /inscribe: the steps are always visible; whatever is needed from the person is amber and
+// carries its own button; nothing they must press is below the fold; payment first, then the parent, one at a time.
+// =====================================================================================================================
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const A = () => { const a = window.XtrataAgent; if (!a) throw new Error('The inscribing engine did not load. Refresh the page.'); return a; };
+// Only an isolated automation harness installs XtrataWizardFunding. Never fall back to an extension when it is present.
+const W = () => window.XtrataWizardFunding || window.XtrataWallet || null;
+const stx = (u) => (Number(u) / 1e6).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') + ' STX';   // exact, as /wizard/suno shows it
+const size = (b) => b >= 1048576 ? (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const short = (a) => a ? a.slice(0, 5) + '…' + a.slice(-4) : '';
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+const ids = (v) => String(v || '').split(/[\s,#]+/).map((s) => s.trim()).filter(Boolean);
+const plural = (n, one, many) => n === 1 ? one : (many || one + 's');
+const listOf = (a) => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+// The on-chain name of a song: the same rule, character for character, as /wizard/suno.
+function slug(s){ return String(s||'').toLowerCase().replace(/\.[^.]+$/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)||'track'; }
+const TICK = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const ICON = { up: '<svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>',
+  note: '<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>' };
+const LOGO = '/suno-more/assets/suno-more-logo.webp';
+const SITE = /(^|\.)xtrata\.xyz$/i.test(location.hostname) ? '' : 'https://xtrata.xyz';   // where an inscribed player is opened from
+
+// ---- limits: the same numbers as /wizard/suno ----
+// 1. The song you choose is only bounded by what the in-browser encoder can get through (it never goes on-chain as it is).
+const AUDIO_MAX_MB = 128;
+// 2. The player that is inscribed is bounded by the contract: 2048 parts of 16,384 bytes.
+const CHAIN_MAX_BYTES = 33554432;
+// 3. A list: the receipt names every song as a dependency and the contract allows 50, so 40 leaves room for the rest.
+const BATCH_MAX = 40;
+const AUDIO_EXT = ['mp3','wav','flac','m4a','aac','ogg','oga','opus','weba','webm','aiff','aif','wma'];
+const COVER_MAX = 4 * 1048576;
+function validateAudio(f) { if (!f) return 'No file was chosen.';
+  const ext = ((f.name.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
+  if (!(AUDIO_EXT.includes(ext) || (f.type || '').toLowerCase().startsWith('audio/'))) return 'NOT_SOUND';
+  const mb = f.size / 1048576;
+  if (mb > AUDIO_MAX_MB) return `Songs up to ${AUDIO_MAX_MB} MB work here, because the song is prepared in your browser. Yours is ${mb.toFixed(1)} MB.`;
+  return null; }
+
+// ---- the engine handshake: the same floor as /wizard/suno. An engine older than this is missing fixes that protect a
+// payment, so real inscriptions are held back. Builds are dated (YYYY-MM-DD.N), so comparing the text orders them. ----
+const XAO_MIN_AGENT_BUILD='2026-07-28.7';
+
+// ---- state ----
+const S = { wallet: null, wname: null, health: { mock: !!(window.XAO_CONFIG && window.XAO_CONFIG.mock) }, stale: false,
+  songs: [], list: false, note: '', buildMsg: '', thumb: null,
+  est: null, estErr: '', estRun: 0,
+  parent: '', owner: null, ownRun: 0, deps: [], receipt: false,
+  jobId: null, job: null, status: null, pinfo: null, pinfoAt: 0, arrived: {}, sent: {}, payAsked: 0, payFiles: [],
+  msg: '', err: '', elsewhere: false, busy: false, loadMsg: '', other: null };
+const TERMINAL = ['COMPLETE', 'COMPLETE_WITH_SKIPS', 'CANCELLED', 'EXPIRED'];
+const WORKING = ['FUNDED', 'INSCRIBING', 'INSCRIBED', 'DELIVERING', 'FEE_WAITING', 'RECOVERING'];
+const mock = () => !!S.health.mock;
+
+function screen() {
+  if (S.jobId && S.job) { const st = S.job.status;
+    if (st === 'COMPLETE' || st === 'COMPLETE_WITH_SKIPS') return 'done';
+    if (st === 'CANCELLED' || st === 'EXPIRED') return 'stopped';
+    if (st === 'NEEDS_FUNDS' && S.job.refundedUstx != null) return 'stopped';   // stopped part-way: refunded, the uploaded parts kept
+    if (st === 'NEEDS_FUNDS' || st === 'NEEDS_RECOVERY') return 'problem';
+    if (st === 'AWAITING_DEPOSIT' || st === 'AWAITING_PARENT') return S.job.cancelRequested ? 'working' : 'turn';
+    return 'working'; }
+  if (S.jobId || S.loadMsg) return 'loading';
+  return S.songs.length ? 'check' : 'file';
+}
+
+// ---- wallet ----
+// A .btc name is shown when the wallet has one, as on /wizard/suno.
+async function bnsLookup(addr) { try {
+  const base = (window.XAO_CONFIG && window.XAO_CONFIG.hiro) ? window.XAO_CONFIG.hiro.replace(/\/(mainnet|testnet)\/?$/, '') : 'https://api.hiro.so';
+  const r = await fetch(base + '/v1/addresses/stacks/' + addr); if (!r.ok) return null;
+  const d = await r.json(); return (d && d.names && d.names[0]) || null; } catch { return null; } }
+function setWallet(addr) { S.wallet = addr || null; S.wname = null;
+  if (S.wallet) bnsLookup(S.wallet).then((n) => { if (n && S.wallet === addr) { S.wname = n; render(); } });
+  if (S.parent) checkOwner(); render(); }
+async function connect() { const w = W(); if (!w || !w.connect) { S.err = 'No wallet was found in this browser. Install Leather or Xverse, then refresh.'; render(); return null; }
+  try { const a = await w.connect(); if (a) { S.err = ''; setWallet(a); return a; } S.err = 'The wallet connected but gave no address.'; } catch (e) { S.err = 'The wallet did not connect: ' + ((e && e.message) || e); }
+  render(); return null; }
+async function disconnect() { try { const w = W(); if (w && w.disconnect) await w.disconnect(); } catch {} setWallet(null); }
+// The two things only a wallet can do. Kept on window, as on /inscribe, so they can be swapped in tests.
+async function openWallet(addr, ustx) { const w = W(); if (!w || !w.pay) throw new Error('No wallet was found in this browser.');
+  const payment = { recipient: addr, amount: String(ustx), network: S.health.net === 'testnet' ? 'testnet' : 'mainnet' };
+  if (window.XtrataWizardFunding) { const j = S.job;
+    if (!j || j.depositAddress !== addr || j.expectedFunder !== S.wallet) throw new Error('Wizard funding identity does not match this job');
+    if (!S.payFiles.length) throw new Error('The prepared players are no longer in this tab');
+    const hashes = await Promise.all(S.payFiles.map(async (file) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer())))));
+    // Explicit public fields only: never pass a job object or deposit key out.
+    return w.pay({ ...payment, jobId: j.jobId, expectedFunder: j.expectedFunder, user: j.user, playerHashes: hashes }); }
+  return w.pay(payment); }
+// "ADDRESS.name" of the Xtrata contract, from the most trusted answer first: the job's own, then the engine's settings.
+async function coreId() { try { const r = S.pinfo || await A().parentInfo(S.jobId); if (r && r.core && r.core.includes('.')) return String(r.core); } catch {}
+  if (S.health.deployer && S.job && S.job.core) return S.health.deployer + '.' + S.job.core;
+  return 'SP3JNSEXAZP4BDSHV0DN3M8R3P0MY0EEBQQZX743X.' + ((S.job && S.job.core) || 'xtrata-v3-2-3'); }
+async function sendParent(jobId, pid) { const w = W(); if (!w || !w.sendInscription) throw new Error('This wallet cannot send an inscription from here.');
+  const core = (await coreId()).split('.');
+  if (!/^S[PTMN][0-9A-HJKMNP-Z]{37,41}$/.test(core[0] || '')) throw new Error('The Xtrata contract address could not be worked out for this send.');
+  // The recipient is always this job's own address. It is never typed or editable, so a parent cannot be sent to the wrong place.
+  return w.sendInscription({ contractAddress: core[0], contractName: core[1] || 'xtrata-v3-2-3', tokenId: pid, sender: S.wallet, recipient: S.job.depositAddress, network: S.health.net || 'mainnet' }); }
+window.setWallet = setWallet; window.openWallet = openWallet; window.sendParent = sendParent;
+
+// ---- a partner link (/s/<partner>, or ?ref=<partner>): read exactly as /wizard/suno reads it. Only a plain name is
+// ever read here; where the partner is paid comes from the list inside the engine. Kept for this tab only. ----
+function referralSlug(){
+  const ok=v=>typeof v==='string'&&/^[a-z0-9](?:[a-z0-9-]{0,21}[a-z0-9])?$/.test(v.trim().toLowerCase())?v.trim().toLowerCase():null;
+  let fromUrl=null; try{ fromUrl=ok(new URLSearchParams(location.search).get('ref')); }catch(e){}
+  try{ if(fromUrl) sessionStorage.setItem('xtrata-music-ref',fromUrl); }catch(e){}
+  if(fromUrl) return fromUrl;
+  try{ return ok(sessionStorage.getItem('xtrata-music-ref')); }catch(e){ return null; }
+}
+referralSlug();
+
+// =====================================================================================================================
+// Step 1 and 2: the song becomes a player, here in the browser, with /wizard/suno's own builder (window.XtrataSuno).
+// One song is a single job. Several songs, or songs added to the one that is there, are a list: one payment for all.
+// =====================================================================================================================
+const newSong = (file) => ({ file, p: null, r: null, e: null, cover: undefined, state: 'wait', err: '', needs: [], draft: null, asked: false });
+const songName = (x) => (x.r && x.r.title) || x.file.name.replace(/\.[^.]+$/, '');
+const coverUrl = (r) => r && r.coverB64 ? `data:${r.coverMime || 'image/jpeg'};base64,${r.coverB64}` : null;
+const readyOnes = () => S.songs.filter((x) => x.state === 'ready');
+const inFlight = () => S.songs.some((x) => x.state === 'wait' || x.state === 'building');
+const readB64 = (file) => new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => { const t = String(rd.result); ok(t.slice(t.indexOf(',') + 1)); }; rd.onerror = () => no(new Error('That picture could not be read.')); rd.readAsDataURL(file); });
+// What the builder is told to use in place of what it found in the file. Nothing, until the person changes something.
+const overridesOf = (x) => (x.e || x.cover) ? { ...(x.e || {}), ...(x.cover ? { coverB64: x.cover.b64, coverMime: x.cover.mime } : {}) } : undefined;
+const FIELDS = ['title', 'artist', 'album', 'lyrics', 'bpm', 'note', 'license', 'description'];
+const fieldOf = (x, k) => String((x.e && x.e[k] !== undefined ? x.e[k] : x.r && x.r[k]) || '');
+const allFields = (x) => Object.fromEntries(FIELDS.map((k) => [k, fieldOf(x, k)]));
+// What a built player still lacks before it can be inscribed. The same rule as /wizard/suno, read from the built player.
+function needsOf(r) { const n = [];
+  if (r.playerFile.size > CHAIN_MAX_BYTES) n.push('shorter');
+  if (!(r.hasCover || r.coverB64)) n.push('cover');
+  if (!r.title) n.push('title');
+  if (!r.artist) n.push('artist');
+  return n; }
+const NEED_WORD = { cover: 'a cover', title: 'a title', artist: 'an artist', shorter: 'a shorter edit' };
+
+function reject(why) { S.elsewhere = why === 'NOT_SOUND'; S.err = S.elsewhere ? 'That is not a sound file. MP3, WAV, FLAC, M4A and OGG work here.' : why; render(); }
+// how: 'new' replaces what is there, 'add' adds to it. A plain drop adds to a list that is open, as on /wizard/suno.
+function takeFiles(list, how) { const fs = Array.from(list || []).filter(Boolean); if (!fs.length || S.jobId) return;
+  S.err = ''; S.elsewhere = false;
+  const add = how === 'add' || (how !== 'new' && S.list && S.songs.length > 0);
+  if (!add && fs.length === 1) { const bad = validateAudio(fs[0]); if (bad) return reject(bad);
+    clearSongs(); S.songs = [newSong(fs[0])]; S.list = false; render(); buildQueue(); return; }
+  const key = (f) => f.name + '|' + f.size, keep = add ? S.songs : [], have = new Set(keep.map((x) => key(x.file))), fresh = [];
+  let bad = 0, over = 0;
+  for (const f of fs) { if (keep.length + fresh.length >= BATCH_MAX) { over++; continue; } if (validateAudio(f)) { bad++; continue; } if (have.has(key(f))) continue; have.add(key(f)); fresh.push(newSong(f)); }
+  if (!keep.length && !fresh.length) return reject(bad === fs.length && fs.every((f) => validateAudio(f) === 'NOT_SOUND') ? 'NOT_SOUND' : `None of those are sound files under ${AUDIO_MAX_MB} MB. MP3, WAV, FLAC, M4A and OGG all work here.`);
+  const notes = [];
+  if (bad) notes.push(`${bad} ${plural(bad, 'file')} left out: not sound, or over ${AUDIO_MAX_MB} MB.`);
+  if (over) notes.push(`${over} more did not fit. ${BATCH_MAX} songs is the most for one payment. Inscribe these, then start another list.`);
+  if (!add) clearSongs();
+  S.songs = [...keep, ...fresh]; S.list = true; S.note = notes.join(' '); S.est = null; ++S.estRun; render(); buildQueue(); }
+function clearSongs() { S.songs = []; S.list = false; S.note = ''; S.buildMsg = ''; S.thumb = null; S.est = null; S.estErr = ''; ++S.estRun; }
+
+// Songs are prepared one after another: the audio engine runs one command at a time.
+let queueBusy = false;
+async function buildQueue() { if (queueBusy) return; queueBusy = true;
+  try { for (;;) { const x = S.songs.find((y) => y.state === 'wait'); if (!x) break; await buildOne(x); } }
+  finally { queueBusy = false; S.buildMsg = ''; render(); quote(); } }
+async function buildOne(x) { x.state = 'building'; x.err = ''; render();
+  const say = (m) => { if (S.buildMsg !== m) { S.buildMsg = m; render(); } }, B = window.XtrataSuno;
+  try { if (!B || !window.buildXtrataAudioPlayerHtml) throw new Error('The player builder did not load. Refresh the page and choose the song again.');
+    // What the file itself carries (a quick look, before the slower conversion), then the player.
+    if (!x.p) { say('Checking your song…'); x.p = await B.probe(x.file, say); }
+    say('Making your player…');
+    const r = await B.build(x.file, say, overridesOf(x));
+    if (x.state === 'wait') return;                      // changed again while this was being made: the queue makes it again
+    x.r = r; x.state = 'ready'; x.needs = needsOf(r);
+  } catch (e) { if (x.state === 'wait') return; x.r = null; x.state = 'error'; x.err = (e && e.message) || String(e); }
+  if (x === S.songs[0]) S.thumb = coverUrl(x.r);
+  if (st && st.x === x) studioPaint(); }
+function rebuild(x) { x.state = 'wait'; S.est = null; ++S.estRun; render(); buildQueue(); }
+// A new cover. PNG, JPEG or WebP up to 4 MB, as on /wizard/suno; in a list it is made smaller first, as it is there.
+async function takeCover(x, f) { if (!x || !f) return 'No picture was chosen.';
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return 'The cover must be a PNG, JPEG or WebP picture.';
+  if (f.size > COVER_MAX) return 'That picture is over 4 MB. Choose a smaller one.';
+  let pic = f; if (S.list) { try { if (window.XtrataImageOptimizer) { const cr = await window.XtrataImageOptimizer.optimize(f, () => {}); if (cr.optimizedBytes) pic = cr.file; } } catch {} }
+  try { x.cover = { b64: await readB64(pic), mime: S.list ? (pic.type || 'image/png') : pic.type }; } catch (e) { return (e && e.message) || String(e); }
+  rebuild(x); return ''; }
+function removeSong(x) { S.songs = S.songs.filter((y) => y !== x); if (!S.songs.length) return startOver(); S.thumb = coverUrl(S.songs[0].r); S.est = null; ++S.estRun; render(); if (!inFlight()) quote(); }
+
+function startOver() { clearSongs(); S.parent = ''; S.owner = null; S.deps = []; S.receipt = false;
+  S.jobId = null; S.job = null; S.status = null; S.pinfo = null; S.arrived = {}; S.sent = {}; S.payAsked = 0; S.payFiles = []; S.msg = ''; S.err = ''; S.elsewhere = false; S.busy = false; S.loadMsg = '';
+  BAR.pct = BAR.floor = BAR.ceil = 0; stopPoll(); render(); }
+
+// ---- the price: asked of the engine exactly as /wizard/suno asks, so the same player gets the same price ----
+async function quote() { const ready = readyOnes(); if (!ready.length || inFlight()) return; const run = ++S.estRun; S.estErr = ''; S.est = null; render();
+  try { const a = A(), parentCount = S.parent ? 1 : 0;
+    const e = S.list ? await a.estimateBatch({ itemsBytes: ready.map((x) => x.r.playerFile.size), parentCount, marginUstx: '0', receipt: S.receipt })
+      : await a.estimate({ bytes: ready[0].r.playerFile.size, parentCount, receipt: S.receipt });
+    if (run !== S.estRun) return; S.est = e; } catch (e) { if (run !== S.estRun) return; S.est = null; S.estErr = (e && e.message) || String(e); }
+  render(); }
+const usd = (u, rate) => rate != null && rate !== 0 ? '$' + (Number(u) / 1e6 * Number(rate)).toFixed(2) : '';
+// One payment covers every song in a list. Each song's part of it, in proportion to what it takes up on-chain.
+function shares() { const e = S.est, ready = readyOnes(); if (!e || !e.items || ready.length < 2) return [];
+  try { const req = BigInt(e.requiredUstx), direct = e.items.map((x) => BigInt(x.protocolFee || '0') + BigInt(x.minerReserve || '0')), sum = direct.reduce((a, b) => a + b, 0n); let given = 0n;
+    return ready.map((x, i) => { const part = i === ready.length - 1 ? req - given : sum > 0n ? req * (direct[i] || 0n) / sum : req / BigInt(ready.length); given += part; return [songName(x), part.toString()]; }); } catch { return []; } }
+
+// ---- the parent: one inscription this song belongs under. Yours to begin with, borrowed for the job, then returned. ----
+async function checkOwner() { const id = S.parent, run = ++S.ownRun; if (!id) { S.owner = null; render(); return; }
+  if (mock()) { S.owner = { state: 'mock' }; render(); if (sheetKind === 'parent') sheetParent(); return; }
+  S.owner = { state: 'checking' }; render();
+  let r = null; try { r = await A().ownerOfChecked(id); } catch { r = { ok: false }; }
+  if (run !== S.ownRun) return;
+  // A read that failed says nothing either way: only a read that worked can call a parent missing or someone else's.
+  S.owner = !r || !r.ok ? { state: 'unknown' } : !r.owner ? { state: 'none' } : (S.wallet && r.owner === S.wallet) ? { state: 'mine' } : { state: S.wallet ? 'other' : 'connect', owner: r.owner };
+  render(); if (sheetKind === 'parent') sheetParent(); }
+const parentBad = () => !!S.parent && !!S.owner && ['none', 'other'].includes(S.owner.state);
+
+// ---- Check -> Your turn: make the job. Nothing is paid here. The job is described to the engine field for field as
+// /wizard/suno describes it: the built player as the file, marked origin 'suno', with the partner name if there is one. ----
+function jobBody() { const deps = S.deps, parents = S.parent ? [S.parent] : [], who = { user: S.wallet || undefined, expectedFunder: S.wallet || undefined };
+  if (!S.list) { const x = readyOnes()[0], r = x.r;
+    return { file: r.playerFile, uri: 'xtrata:audio/' + (r.title ? slug(r.title) : slug(x.file.name)), mime: 'text/html', deps, parents, fastTrack: true, origin: 'suno', receipt: S.receipt,
+      sunoPlayer: { ok: true, title: r.title || '', artist: r.artist || '', hasCover: !!r.hasCover, playerBytes: r.playerFile.size }, ...who }; }
+  const items = readyOnes().map((x) => ({ file: x.r.playerFile, uri: 'xtrata:song/' + (x.r.title ? slug(x.r.title) : slug(x.file.name)), mime: 'text/html' }));
+  if (deps.length) items.forEach((it) => { it.deps = deps; });            // what the list is built from applies to every song
+  return { items, parents, marginUstx: '0', strict: false, fastTrack: true, origin: 'suno', receipt: S.receipt, ...who }; }
+const blocked = () => { const ready = readyOnes(); if (inFlight() || !ready.length || !S.est) return true; if (ready.some((x) => x.needs.length)) return true; if (S.stale && !mock()) return true; return !!S.parent && !!S.owner && S.owner.state === 'checking'; };
+async function begin() { if (S.busy || blocked()) return; S.err = ''; S.elsewhere = false;
+  if (!mock() && !S.wallet) { const a = await connect(); if (!a) return; if (S.parent) await checkOwner(); }
+  if (parentBad()) { S.err = `Parent #${S.parent} is not in the wallet you connected.`; render(); return; }
+  S.busy = true; render();
+  try { const body = jobBody(), parents = body.parents;
+    if (window.XtrataWizardFunding && parents.length) throw new Error('Wizard funding currently supports songs without parent escrow');
+    if (![...S.deps, ...parents].every((d) => /^\d+$/.test(d))) throw new Error('Inscription numbers only, like 134.');
+    const job = await A().createJob({ ...body, referral: referralSlug() });
+    S.payFiles = body.items ? body.items.map((it) => it.file) : [body.file];
+    S.jobId = job.jobId; S.job = job; S.status = null; S.payAsked = 0; S.sent = {}; S.arrived = {}; S.pinfo = null;
+    startPoll(); await tick();
+    if (window.XtrataWizardFunding) pay();                 // the automation harness funds at once, as it does on /wizard/suno
+  } catch (e) { S.err = (e && e.message) || String(e); }
+  S.busy = false; render(); }
+
+// ---- steps 3 to 5: one steady poll of the job ----
+let pollTimer = null;
+function startPoll() { stopPoll(); pollTimer = setInterval(tick, mock() ? 1500 : 3000); }
+function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+async function tick() { if (!S.jobId) return;
+  try { const r = await A().getJob(S.jobId); S.job = r.job; S.status = r.status;
+    const ps = (r.status && r.status.parents) || null; if (ps) (ps.held || []).forEach((p) => { S.arrived[String(p)] = true; });
+    if ((S.job.parents || []).length && !TERMINAL.includes(S.job.status) && Date.now() - S.pinfoAt > 10000) { S.pinfoAt = Date.now();
+      A().parentInfo(S.jobId).then((p) => { S.pinfo = p; (p.parents || []).forEach((x) => { if (x.owner && x.owner === S.job.depositAddress) S.arrived[String(x.id)] = true; }); render(); }).catch(() => {}); }
+    if (TERMINAL.includes(S.job.status)) stopPoll();
+    barSync(); render();
+  } catch (e) { /* a read that failed mid-write: keep polling */ } }
+// A tab left in the background is slowed down by the browser: catch up the moment it is looked at again.
+const wake = () => { if (S.jobId && S.job && !TERMINAL.includes(S.job.status)) { tick(); if (!pollTimer) startPoll(); } };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+window.addEventListener('focus', wake);
+
+async function pay(el) { S.msg = ''; S.payAsked = Date.now(); render();
+  try { await window.openWallet(S.job.depositAddress, (el && el.dataset && el.dataset.ustx) || (S.status && S.status.requiredUstx) || S.job.requiredUstx); }
+  catch (e) { S.payAsked = 0; S.msg = (window.XtrataWizardFunding ? '' : 'The wallet did not open: ') + ((e && e.message) || e); render(); } }
+async function sendP(pid) { S.msg = ''; if (!S.wallet) { await connect(); return; }
+  S.sent[pid] = 'asking'; render();
+  try { await window.sendParent(S.jobId, pid); S.sent[pid] = 'sent'; S.pinfoAt = 0; }
+  catch (e) { delete S.sent[pid]; S.msg = `Parent #${pid} was not sent: ` + ((e && e.message) || e); }
+  render(); }
+async function stopJob() { closeSheet(); S.msg = '';
+  try { const r = await A().cancelJob(S.jobId); if (r && r.error) throw new Error(r.error); await tick(); startPoll(); } catch (e) { S.msg = 'It could not be stopped: ' + ((e && e.message) || String(e)); render(); } }
+async function carryOn() { S.msg = ''; try { const r = await (S.job.status === 'NEEDS_RECOVERY' ? A().recoverJob(S.jobId) : A().runJob(S.jobId)); if (r && r.error) S.msg = r.error; startPoll(); await tick(); } catch (e) { S.msg = (e && e.message) || String(e); render(); } }
+function receipt() { try { const html = A().getReceiptHtml(S.jobId); if (!html) { S.msg = 'The receipt is not ready yet.'; render(); return; }
+  const w = window.open('', '_blank'); if (w) { w.document.open(); w.document.write(html); w.document.close(); } else window.open(URL.createObjectURL(new Blob([html], { type: 'text/html' })), '_blank'); } catch (e) { S.msg = 'The receipt did not open.'; render(); } }
+// "Finish this without me": only offered where the engine has somewhere to hand a job to. The agreement is explicit and
+// for this one job, because it is the only time anything but this browser can use the job's address.
+const HANDOFF_CONSENT = 'i-agree-xtrata-may-finish-this-job';
+const canHandOff = () => { try { const a = window.XtrataAgent; return !!(a && a.handoffAvailable && a.handoffAvailable()); } catch { return false; } };
+async function handOff() { const btn = sheet.querySelector('[data-act=handOff]'), err = sheet.querySelector('#hoErr'); if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Handing it over…'; }
+  try { await A().handoffJob(S.jobId, HANDOFF_CONSENT); closeSheet(); await tick(); }
+  catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Agree and hand it over'; } if (err) err.textContent = 'It could not be handed over: ' + ((e && e.message) || String(e)) + '. Nothing changed. This tab is still in charge.'; } }
+
+// ---- progress bar: a steady creep inside each stage, so a slow confirmation never looks frozen (as on /inscribe) ----
+const BAR = { pct: 0, floor: 0, ceil: 0, at: 0 };
+function barSync() { const j = S.job; if (!j) return; const st = j.status, m = /(\d+)\s*\/\s*(\d+)/.exec(j.progress || '');
+  let b = [BAR.floor, BAR.ceil];
+  if (st === 'FUNDED') b = [6, 14];
+  else if (st === 'INSCRIBING') { if (m) { const f = Math.max(0, Math.min(1, (+m[1]) / ((+m[2]) || 1))); const lo = 16 + 52 * f; b = [lo, Math.min(70, lo + 6)]; } else b = [16, 70]; }
+  else if (st === 'INSCRIBED') b = [70, 76]; else if (st === 'DELIVERING') b = [76, 97]; else if (st === 'RECOVERING') b = [55, 95];
+  else if (st === 'COMPLETE' || st === 'COMPLETE_WITH_SKIPS') b = [100, 100];
+  if (b[0] > BAR.floor || b[1] !== BAR.ceil) BAR.at = Date.now(); BAR.floor = b[0]; BAR.ceil = b[1]; if (BAR.pct < b[0]) BAR.pct = b[0]; }
+setInterval(() => { const el = document.getElementById('barFill'); if (!el) return;
+  const span = Math.max(0, BAR.ceil - BAR.floor), t = Math.min(1, (Date.now() - BAR.at) / 40000);
+  BAR.pct = Math.max(BAR.pct, Math.min(BAR.ceil - 0.5, BAR.floor + span * (1 - Math.pow(1 - t, 2)) * 0.92), BAR.floor); if (BAR.ceil >= 100) BAR.pct = 100;
+  el.style.width = BAR.pct.toFixed(1) + '%'; el.parentElement.setAttribute('aria-valuenow', String(Math.round(BAR.pct))); }, 500);
+// Countdowns are filled in each second without redrawing the screen.
+setInterval(() => { document.querySelectorAll('[data-until]').forEach((el) => { const r = Number(el.dataset.until) - Date.now();
+  el.textContent = r > 0 ? Math.floor(r / 60000) + ':' + String(Math.floor(r / 1000) % 60).padStart(2, '0') : '0:00'; }); }, 1000);
+// The engine is this tab: closing it mid-job stops the work until the page is opened again.
+window.addEventListener('beforeunload', (e) => { if (S.job && !S.job.mock && (WORKING.includes(S.job.status) || S.job.status === 'AWAITING_PARENT')) { e.preventDefault(); e.returnValue = ''; return ''; } });
+
+// =====================================================================================================================
+// Drawing. One function builds the whole screen from the state; the page is only touched when something changed.
+// =====================================================================================================================
+const STEPS = ['File', 'Check', 'Your turn', 'Inscribing', 'Done'];
+const todo = (state, title, sub, tag, button) => `<li class="${state}"><div class="hd"><span class="ring">${state === 'done' ? TICK : ''}</span><div class="tx"><div class="t"><b>${title}</b>${tag ? `<span class="tag">${tag}</span>` : ''}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div></div>${button || ''}</li>`;
+const jobSongs = (j) => (j && j.items ? j.items.length : 1);
+const fileName = () => { const j = S.job; if (S.songs.length) return S.list ? `${S.songs.length} ${plural(S.songs.length, 'song')}` : songName(S.songs[0]);
+  if (j && j.items) return `${j.items.length} ${plural(j.items.length, 'song')}`; return (j && j.sunoPlayer && j.sunoPlayer.title) || ((j && j.file) || 'Your song').replace(/\.player\.html$/i, ''); };
+const thumbHtml = (cls = '') => S.thumb ? `<img class="thumb ${cls}" src="${S.thumb}" alt="Cover of ${esc(fileName())}" />` : `<span class="thumb ${cls}">${ICON.note}</span>`;
+function fileCard() { const j = S.job, ready = readyOnes(), n = ready.length || jobSongs(j), bytes = ready.length ? ready.reduce((a, x) => a + x.r.playerFile.size, 0) : (j ? j.bytes || 0 : 0);
+  return `<div class="card file ctx">${thumbHtml('sm')}<div><b>${esc(fileName())}</b><span class="k">${n > 1 ? `${n} players` : 'Player'}${bytes ? ' · ' + size(bytes) : ''}</span></div></div>`; }
+function parentTrack(stage) { const ps = S.job ? (S.job.parents || []) : (S.parent ? [S.parent] : []); if (!ps.length) return '';
+  const names = ['In your wallet', 'Held for this job', 'Back in your wallet'];
+  return `<div class="card track"><div class="cap">Your parent #${ps.map(esc).join(', #')}</div><ol>${names.map((n, i) => `<li class="${i === stage ? 'on' : i < stage ? 'past' : ''}">${n}</li>`).join('')}</ol><p>Borrowed for the inscription only. It always comes back to you.</p></div>`; }
+// The pieces a song is missing are asked for here, in place, and nothing else is.
+function needCard(x) { const n = x.needs.filter((k) => k !== 'shorter'), askTitle = n.includes('title') || (x.p && !x.p.hasTitle && !x.asked && !x.e);
+  if (!n.length && !askTitle) return '';
+  if (!x.draft) x.draft = { title: fieldOf(x, 'title'), artist: fieldOf(x, 'artist') };
+  const fields = (askTitle ? '<label for="needTitle">Title</label><input type="text" id="needTitle" data-draft="title" maxlength="120" autocomplete="off" />' : '')
+    + (n.includes('artist') ? '<label for="needArtist">Artist</label><input type="text" id="needArtist" data-draft="artist" maxlength="120" autocomplete="off" placeholder="Who made it" />' : '');
+  return `<div class="card need"><b>${n.length ? 'Add what is missing' : 'Check the title'}</b><p class="note">${n.length ? `This song needs ${esc(listOf(n.map((k) => NEED_WORD[k])))} before it can be inscribed.` : 'Your file has no title in it, so its name is used.'}</p>${fields}`
+    + (n.includes('cover') && fields ? '<div class="two"><button class="btn small second" data-act="needCover">Choose a cover</button><button class="btn small" data-act="saveNeed">Save</button></div>'
+      : n.includes('cover') ? '<button class="btn small second" data-act="needCover">Choose a cover</button>' : '<button class="btn small" data-act="saveNeed">Save</button>') + '</div>'; }
+const tooLong = (x) => `This player is ${size(x.r.playerFile.size)}, and one inscription holds ${size(CHAIN_MAX_BYTES)} at most. That is about 33 minutes of sound. Try a shorter song, or split it.`;
+
+function view() { const sc = screen(), j = S.job, st = S.status || {};
+  const v = { at: 0, you: false, title: '', sub: '', main: '', side: '', foot: '', hint: ['', '', '', '', ''] };
+  const links = (stop) => `<div class="links"><button class="link" data-act="how">How this works</button>${stop ? '<button class="link amb" data-act="askStop">Stop and refund</button>' : '<button class="link" data-act="jobs">Past jobs</button>'}</div>`;
+  const msg = (S.msg ? `<div class="err" role="alert">${esc(S.msg)}</div>` : '') + (S.err ? `<div class="err" role="alert">${esc(S.err)}${S.elsewhere ? ' <a href="/inscribe">Inscribe another kind of file</a>' : ''}</div>` : '');
+
+  if (sc === 'file' || sc === 'loading') { v.at = 0;
+    v.title = 'Made a song in Suno? Put it on-chain.'; v.sub = 'It becomes a player with its cover, title and lyrics.';
+    v.main = sc === 'loading' ? `<div class="card"><span class="spin"></span> ${esc(S.loadMsg || 'Opening your job…')}</div>` : `<button class="drop" id="drop" data-act="pick"><span style="color:var(--teal)">${ICON.up}</span><b>Choose a song</b><span>or drop it here. One song, or several.</span></button>`;
+    v.side = `<div class="card ctx sideart"><img src="${LOGO}" alt="SUNO More. One song, infinite possibilities." /></div>`;
+    v.foot = msg + (S.other ? `<button class="link amb center" data-act="jobs">An earlier inscription is not finished. Open past jobs</button>` : '') + `<div class="links"><button class="link" data-act="how">How it works</button><button class="link" data-act="jobs">Past jobs</button></div>`; return v; }
+
+  if (sc === 'check') { v.at = 1; v.title = 'Check it over'; const many = S.list, e = S.est, x0 = S.songs[0];
+    v.sub = many ? 'Each song becomes a player. They cannot be changed afterwards.' : 'Your song becomes a player. It cannot be changed afterwards.';
+    const ready = readyOnes(), busy = inFlight(), failed = S.songs.filter((x) => x.state === 'error'), needy = ready.filter((x) => x.needs.length);
+    const rate = e && e.stxUsd, about = e && usd(e.requiredUstx, rate);
+    const price = busy ? `<div class="card"><span class="spin"></span> ${esc(S.buildMsg || 'Making your player…')}</div>` : !ready.length ? ''
+      : e ? `<button class="card" data-act="price" aria-label="Price, ${stx(e.requiredUstx)}. See what is in it."><span class="price"><span style="font-size:15px;color:var(--soft)">Price</span><b>${stx(e.requiredUstx)}</b></span><span class="note" style="display:block;text-align:right;margin-top:4px">${about ? `About ${about}. ` : ''}What isn't used comes back to you</span></button>`
+      : `<div class="card">${S.estErr ? `<span class="err">${esc(S.estErr)}</span>` : '<span class="spin"></span> Working out the price…'}</div>`;
+    const rowState = (x) => x.state === 'error' ? '<b class="err">Problem ›</b>' : !x.r ? (x.state === 'building' ? '<span class="spin"></span>' : 'Waiting') : x.state !== 'ready' ? '<span class="spin"></span>'
+      : x.needs.length ? `<b style="color:var(--amb)">Needs ${esc(NEED_WORD[x.needs[0]])} ›</b>` : size(x.r.playerFile.size) + ' ›';
+    const songRow = (x, i) => `<li><button class="song" data-act="song" data-i="${i}" ${x.r || x.state === 'error' ? '' : 'disabled'}><span>${esc(songName(x))}${x.r && x.r.artist ? ` <i>${esc(x.r.artist)}</i>` : ''}</span><span>${rowState(x)}</span></button></li>`;
+    const songCard = () => `<div class="card file">${thumbHtml()}<div><b>${esc(songName(x0))}</b><span class="k">${x0.r ? `${x0.r.artist ? esc(x0.r.artist) + ' · ' : ''}Player · ${size(x0.r.playerFile.size)}` : size(x0.file.size)}</span><div class="pair"><button class="link" data-act="pick">Change file</button>${x0.r ? '<button class="link" data-act="preview" data-i="0">Play it</button><button class="link" data-act="addSongs">Add songs</button>' : ''}</div></div></div>`;
+    const top = many ? `<div class="card"><ul class="files">${S.songs.map(songRow).join('')}</ul><div class="pair"><button class="link" data-act="addSongs">Add songs</button><button class="link" data-act="pick">Start a new list</button></div></div>` + (S.note ? `<p class="note" style="margin:0">${esc(S.note)}</p>` : '')
+      : songCard() + (x0.state === 'error' ? `<div class="err" role="alert">The player could not be made: ${esc(x0.err)}</div>` : '')
+        + (x0.r && x0.state === 'ready' ? (x0.needs.includes('shorter') ? `<div class="err" role="alert">${esc(tooLong(x0))}</div>` : '') + needCard(x0) : '')
+        + (x0.r ? `<button class="row set" data-act="song" data-i="0"><span>Customise</span><span>Title, cover, lyrics</span></button>` : '');
+    const pState = S.parent ? (parentBad() ? 'Not in your wallet' : '#' + S.parent) : 'Optional', oSet = [S.receipt && 'receipt', S.deps.length && 'links'].filter(Boolean);
+    v.main = top + price
+      + `<button class="row${S.parent ? ' set' : ''}" data-act="parent"><span>Link a parent</span><span${parentBad() ? ' style="color:var(--bad)"' : ''}>${esc(pState)}</span></button>`
+      + `<button class="row${oSet.length ? ' set' : ''}" data-act="options"><span>More options</span><span>${oSet.length ? esc(oSet.join(', ')) : 'Receipt, links…'}</span></button>`;
+    const stale = S.stale && !mock(), wait = !!S.parent && !!S.owner && S.owner.state === 'checking';
+    const label = S.busy ? '<span class="spin"></span> One moment…' : busy ? (many ? 'Making your players…' : 'Making your player…') : !ready.length ? 'Choose another song' : stale ? 'Refresh the page to continue'
+      : needy.length ? (many ? `${needy.length} ${plural(needy.length, 'song still needs', 'songs still need')} a cover or details` : `Add ${esc(listOf(x0.needs.map((k) => NEED_WORD[k])))} to continue`)
+      : wait ? 'Checking the parent…' : (!mock() && !S.wallet) ? 'Connect wallet to continue' : failed.length ? `Continue with ${ready.length} ${plural(ready.length, 'song')}` : 'Continue';
+    v.foot = msg + (stale ? `<div class="err" role="alert">This page loaded an older inscribing engine than it needs, so real inscriptions are held back. Refresh the page. If this stays, tell Xtrata.</div>` : '')
+      + (many && failed.length && ready.length ? `<p class="note" style="margin:0">${failed.length} ${plural(failed.length, 'song has', 'songs have')} a problem and will be left out. Tap ${failed.length > 1 ? 'one' : 'it'} to try again or remove it.</p>` : '')
+      + `<button class="btn" data-act="begin" ${blocked() || S.busy ? 'disabled' : ''}>${label}</button>`;
+    v.hint[0] = esc(fileName()); return v; }
+
+  // From here on there is a job.
+  const parents = (j.parents || []).map(String), need = st.requiredUstx || j.requiredUstx, n = jobSongs(j), sim = !!j.mock;
+  const paid = !!(st.funded || j.depositReceivedUstx || j.fundedAt || (j.status !== 'AWAITING_DEPOSIT'));
+  const held = (p) => !!S.arrived[p];
+  // Part of the payment arrived (sent short, or in two goes): say so, and ask only for the rest.
+  const got = paid ? 0n : BigInt(st.balanceUstx || '0'), rest = got > 0n && got < BigInt(need) ? (BigInt(need) - got).toString() : need;
+  v.hint[0] = esc(fileName()); v.hint[1] = stx(j.requiredUstx);
+  const payItem = () => paid ? todo('done', `Paid ${stx(j.depositReceivedUstx || need)}`, sim ? 'Mock mode: nothing was really paid' : 'Arrived')
+    : sim ? todo('wait', `Pay ${stx(need)}`, 'Mock mode: the payment is simulated.', 'Working…')
+    : st.pending ? todo('wait', `Pay ${stx(need)}`, 'Seen. Waiting for the network to confirm it.', 'Confirming…')
+    : got > 0n ? todo('you', `Pay ${stx(rest)} more`, `${stx(got)} has arrived. The rest is still needed.`, 'YOUR TURN', `<button class="btn small" data-act="pay" data-ustx="${esc(rest)}">Open wallet to pay the rest</button>`)
+    : todo('you', `Pay ${stx(need)}`, S.payAsked ? 'Approve it in your wallet. This updates by itself.' : `From your wallet ${esc(short(j.expectedFunder || S.wallet))}`, 'YOUR TURN', `<button class="btn small" data-act="pay">${S.payAsked ? 'Open wallet again' : 'Open wallet to pay'}</button>`);
+  const parentItem = (p, working) => { const own = S.pinfo && (S.pinfo.parents || []).find((x) => String(x.id) === p); const owner = own && own.owner;
+    if (held(p) || working) return todo('done', `Parent #${esc(p)} sent`, 'Held for this job');
+    if (!paid) return todo('later', `Send parent #${esc(p)}`, 'After your payment arrives', 'Next');
+    if (S.sent[p] === 'sent') return todo('wait', `Send parent #${esc(p)}`, 'Sent. Waiting for the network to confirm it.', 'Confirming…');
+    const left = j.fundedAt && S.health.parentWindowMs ? `If it has not arrived in <b data-until="${Date.parse(j.fundedAt) + S.health.parentWindowMs}"></b>, everything is returned.` : 'To this job, from your wallet.';
+    if (owner && S.wallet && owner !== S.wallet) return todo('you', `Send parent #${esc(p)}`, `It is in another wallet (${esc(short(owner))}). Connect that wallet to send it.`, 'YOUR TURN', '<button class="btn small second" data-act="wallet">Change wallet</button>');
+    return todo('you', `Send parent #${esc(p)}`, S.sent[p] === 'asking' ? 'Approve it in your wallet.' : left, 'YOUR TURN', `<button class="btn small" data-act="sendParent" data-id="${esc(p)}" ${S.sent[p] === 'asking' ? 'disabled' : ''}>Send #${esc(p)} now</button>`); };
+  const weItem = (state) => todo(state, n > 1 ? 'We inscribe them' : 'We inscribe it', state === 'wait' ? 'Your browser is doing the work' : state === 'done' ? 'Finished' : 'Nothing for you to do', state === 'wait' ? 'Working…' : state === 'later' ? 'Next' : '');
+  const stray = st.parents && st.parents.unexpected && st.parents.unexpected.length ? `<p class="note" style="margin:0">Inscription #${st.parents.unexpected.map(esc).join(', #')} arrived but is not this job's parent. It is sent back to whoever sent it, and your job carries on as normal.</p>` : '';
+
+  if (sc === 'turn') { v.at = 2; v.you = !sim;
+    const left = (paid ? 0 : 1) + parents.filter((p) => !held(p)).length;
+    const waiting = sim || (!paid && st.pending) || (paid && parents.every((p) => held(p) || S.sent[p] === 'sent'));
+    v.title = waiting ? (sim ? 'Starting' : 'Waiting for the network') : left > 1 ? 'Two things needed from you' : paid ? 'One more thing from you' : 'One thing needed from you';
+    v.sub = waiting ? 'Nothing to do. This moves on by itself.' : paid ? 'Your payment has arrived.' : left > 1 ? 'One at a time. Then we do the rest.' : 'Then we do the rest.';
+    const closes = j.createdAt && S.health.windowMs ? Date.parse(j.createdAt) + S.health.windowMs * 12 : 0;
+    const until = (!paid && !sim && closes && closes - Date.now() < 600000) ? `<p class="note" style="margin:0">Nothing sent yet? This job closes itself in <b data-until="${closes}"></b>.</p>` : '';
+    v.main = `<ul class="todo">${payItem()}${parents.map((p) => parentItem(p, false)).join('')}${weItem('later')}</ul>` + until + stray;
+    v.side = fileCard() + parentTrack(parents.length && parents.every(held) ? 1 : 0);
+    v.foot = msg + `<div class="links"><button class="link" data-act="${paid || sim ? 'how' : 'manual'}">${paid || sim ? 'How this works' : 'Pay another way'}</button><button class="link amb" data-act="askStop">${paid || st.pending || got > 0n ? 'Stop and refund' : 'Cancel this job'}</button></div>`;
+    v.hint[2] = waiting ? 'Confirming' : `${left} ${plural(left, 'thing')} needed`; return v; }
+
+  if (sc === 'working') { v.at = 3; const stopping = !!j.cancelRequested || j.status === 'RECOVERING';
+    const m = /(\d+)\s*\/\s*(\d+)/.exec(j.progress || ''), bi = st.batch && st.batch.items && st.batch.items.length ? st.batch : null;
+    const head = stopping ? 'Stopping' : (j.status === 'DELIVERING' || j.status === 'INSCRIBED') ? (n > 1 ? 'Sending them to you' : 'Sending it to you') : bi ? `Song ${Math.min(bi.total, bi.items.filter((i) => i.tokenId).length + 1)} of ${bi.total}` : (j.status === 'INSCRIBING' && m && +m[2] > 1) ? `Part ${m[1]} of ${m[2]}` : j.status === 'FUNDED' ? 'Starting' : 'Inscribing';
+    v.title = stopping ? 'Stopping and refunding' : 'Inscribing'; v.sub = stopping ? 'Keep this tab open until it says Stopped.' : j.handedOffAt ? 'Handed to Xtrata to finish. You can close this tab.' : 'Keep this tab open until it finishes.';
+    const la = window.XtrataUI && window.XtrataUI.lastActivity ? window.XtrataUI.lastActivity(j) : null;
+    v.main = `<div class="card prog"><div class="hd"><b>${esc(head)}</b><span>${la && la.stalled ? 'Slower than usual' : ''}</span></div><div class="bar" role="progressbar" aria-label="${stopping ? 'Stopping' : 'Inscribing'}" aria-valuemin="0" aria-valuemax="100"><i id="barFill"></i></div>${j.progress && !/deposit received/i.test(j.progress) && j.status !== 'AWAITING_PARENT' && j.status !== 'FUNDED' ? `<div class="step">${esc(j.progress.charAt(0).toUpperCase() + j.progress.slice(1))}</div>` : ''}</div>`
+      + (stopping ? '' : `<ul class="todo">${todo('done', `Paid ${stx(j.depositReceivedUstx || need)}`, sim ? 'Mock mode: nothing was really paid' : 'Arrived')}${parents.map((p) => parentItem(p, true)).join('')}${weItem('wait')}</ul>`)
+      + (j.error ? `<div class="err">${esc(j.error)}</div>` : '') + stray;
+    v.side = fileCard() + parentTrack(stopping ? 1 : (j.parentReturnTxs && j.parentReturnTxs.length ? 2 : 1));
+    const canStop = !stopping && ['FUNDED', 'INSCRIBING'].includes(j.status) && !j.tokenId && !(j.items || []).some((i) => i.tokenId);
+    v.foot = msg + (!stopping && !sim && !j.handedOffAt && canHandOff() ? '<button class="link center" data-act="askHandOff">Finish this without me</button>' : '') + links(canStop); v.hint[2] = 'All done'; v.hint[3] = esc(head); return v; }
+
+  if (sc === 'done') { v.at = 5; const its = j.items || null, toks = its ? its.filter((i) => i.tokenId).map((i) => String(i.tokenId)) : (j.tokenId ? [String(j.tokenId)] : []);
+    const skipped = its ? its.length - toks.length : 0, R = j.receipt || {}, rate = R.stxUsd != null ? Number(R.stxUsd) : (S.est && S.est.stxUsd ? Number(S.est.stxUsd) : null);
+    let cost = R.totalPaid != null ? R.totalPaid : null; if (cost == null && R.depositReceived != null && j.refundedUstx != null) { try { cost = String(BigInt(R.depositReceived) - BigInt(j.refundedUstx || '0')); } catch {} }
+    const titles = {}; S.songs.forEach((x) => { if (x.r) titles[x.r.playerFile.name] = songName(x); });
+    const nameOf = (i) => titles[i.file] || String(i.uri || '').replace(/^xtrata:(song|audio)\//, '') || 'Song';
+    v.title = ''; v.main = `<div class="hero">${thumbHtml()}<span class="pill">${TICK} Inscribed</span><h1>${toks.length > 3 ? `${toks.length} players` : toks.length ? '#' + toks.map(esc).join(' · #') : 'Finished'}</h1>`
+      + (toks.length ? `<button class="copyn" data-act="copy" data-text="${esc(toks.join(', '))}">Copy ${plural(toks.length, 'number')}</button>` : '') + '</div>'
+      + `<div class="card kv">` + (its ? its.map((i) => `<div><span>${esc(nameOf(i))}</span><b>${i.tokenId ? `<a href="${SITE}/inscription/${esc(i.tokenId)}" target="_blank" rel="noopener">#${esc(i.tokenId)}</a>` : 'Not inscribed'}</b></div>`).join('') : '')
+      + `<div><span>Your ${plural(toks.length, 'player')}</span><b>In your wallet</b></div>`
+      + (j.receiptTokenId ? `<div><span>Receipt</span><b>#${esc(j.receiptTokenId)}</b></div>` : '')
+      + (parents.length ? `<div><span>Parent #${parents.map(esc).join(', #')}</span><b>Back in your wallet</b></div>` : '')
+      + (skipped ? `<div><span>Not inscribed</span><b>${skipped} ${plural(skipped, 'song')}, cost returned</b></div>` : '')
+      + (j.refundedUstx != null ? `<div><span>Returned to you</span><b>${stx(j.refundedUstx || '0')}</b></div>` : '')
+      + (cost != null ? `<div><span>Final price</span><b>${usd(cost, rate) ? usd(cost, rate) + ' · ' : ''}${stx(cost)}</b></div>` : '') + '</div>'
+      + (sim ? '<p class="note" style="margin:0;text-align:center">Mock mode: nothing was paid and nothing was inscribed.</p>' : '');
+    v.side = parentTrack(2);
+    v.foot = msg + `<div class="two">${toks.length ? `<a class="btn" href="${SITE}/inscription/${esc(toks[0])}" target="_blank" rel="noopener">Play it</a>` : ''}<button class="btn second" data-act="receipt">Receipt</button></div><button class="link center" data-act="again">Inscribe another</button>`;
+    v.hint[2] = 'All done'; return v; }
+
+  if (sc === 'stopped') { v.at = 2; const any = BigInt(j.depositReceivedUstx || '0') > 0n || BigInt(st.balanceUstx || '0') > 0n, part = j.status === 'NEEDS_FUNDS', back = part || j.recoveryCompletedAt || !j.hasKey;
+    const pu = (j.partialUpload || [])[0];
+    v.title = 'Stopped'; v.sub = 'Nothing was inscribed.';
+    v.main = `<ul class="todo">${todo(back ? 'done' : 'wait', back ? 'Everything is back with you' : any ? 'Sending everything back' : 'Nothing had arrived', back ? (parents.length ? 'Your payment and your parent, to the wallet they came from' : 'To the wallet it came from')
+        : any ? 'Keep this tab open until this is ticked' : 'If a payment lands late, this page sends it straight back', back ? '' : any ? 'Working…' : '')}</ul>`
+      + (j.refundedUstx != null ? `<div class="card kv"><div><span>Returned to you</span><b>${stx(j.refundedUstx || '0')}</b></div></div>` : '') + (j.recoveryWarning ? `<p class="note">${esc(j.recoveryWarning)}</p>` : '')
+      + (part ? `<p class="note" style="margin:0">${pu && pu.total ? `${esc(pu.uploaded)} of ${esc(pu.total)} parts` : 'Part'} of this player ${pu && pu.total ? 'are' : 'is'} already on-chain and paid for. To finish it later instead of starting again, open <a href="/wizard/" target="_blank" rel="noopener">the full job list</a>.</p>` : '');
+    v.side = fileCard() + parentTrack(back ? 2 : 1);
+    v.foot = msg + `<button class="btn" data-act="again">Start again</button>` + links(false); return v; }
+
+  // problem: the job is paused and needs the person. The full wizard keeps the complete set of repair tools.
+  v.at = 2; v.you = true; const funds = j.status === 'NEEDS_FUNDS';
+  v.title = funds ? 'It needs a little more' : 'This job needs finishing'; v.sub = funds ? 'Network fees went up while it was working. Nothing is lost.' : 'Everything is safe on this job\'s own address. Bring it back with one press.';
+  v.main = `<ul class="todo">${todo('done', `Paid ${stx(j.depositReceivedUstx || need)}`, 'Arrived')}`
+    + (funds ? todo('you', 'Top up this job', esc(j.keepKeyReason || 'Send a little more STX to the address below, then carry on.'), 'YOUR TURN', `<div class="copy" style="margin-top:12px"><span class="mono">${esc(j.depositAddress)}</span><button data-act="copy" data-text="${esc(j.depositAddress)}">Copy</button></div><button class="btn small" data-act="carryOn">I've topped it up. Carry on</button>`)
+      : todo('you', 'Return everything to me', esc(j.keepKeyReason || 'Sends back any inscriptions first, then the STX.'), 'YOUR TURN', `<button class="btn small" data-act="carryOn">Return it now</button>`)) + '</ul>'
+    + (j.error ? `<div class="err">${esc(j.error)}</div>` : '');
+  v.side = fileCard() + parentTrack(1);
+  v.foot = msg + `<div class="links"><a class="link" href="/wizard/" target="_blank" rel="noopener">More tools for this job</a>${funds ? '<button class="link amb" data-act="askStop">Stop and refund</button>' : ''}</div>`;
+  v.hint[2] = 'Needs you'; return v; }
+
+let lastHtml = {};
+function put(id, html) { if (lastHtml[id] === html) return; lastHtml[id] = html; $(id).innerHTML = html; }
+function render() { const v = view();
+  const cls = (i) => i < v.at ? 'done' : i === v.at ? ('on' + (v.you ? ' you' : '')) : '';
+  put('#strip', STEPS.map((n, i) => `<li class="${cls(i)}"${i === v.at ? ' aria-current="step"' : ''}>${n}${i < v.at ? '<span class="vh"> done</span>' : ''}</li>`).join(''));
+  put('#rail', `<ol>${STEPS.map((n, i) => `<li class="${cls(i)}"${i === v.at ? ' aria-current="step"' : ''}><span class="ring">${i < v.at ? TICK : ''}</span><span><b>${n}</b>${v.hint[i] ? `<small>${v.hint[i]}</small>` : ''}</span></li>`).join('')}</ol>`);
+  // The few fields that sit on the Check screen keep what was typed, and the cursor, across a redraw.
+  const act = document.activeElement, keep = act && act.id && act.dataset && act.dataset.draft ? { id: act.id, a: act.selectionStart, b: act.selectionEnd } : null;
+  const before = lastHtml['#main'];
+  put('#main', (v.title ? `<div><h1>${v.title}</h1>${v.sub ? `<p class="sub">${v.sub}</p>` : ''}</div>` : '') + v.main);
+  put('#side', v.side); put('#foot', v.foot);
+  const x0 = S.songs[0]; document.querySelectorAll('#main [data-draft]').forEach((el) => { const val = x0 && x0.draft ? x0.draft[el.dataset.draft] : ''; if (el.value !== val) el.value = val; });
+  if (keep) { const el = document.getElementById(keep.id); if (el && document.activeElement !== el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.a, keep.b); } catch {} } }
+  else if (before !== undefined && before !== lastHtml['#main']) { const y = document.querySelector('#main .you .btn') || document.querySelector('#main h1'); if (y && y.scrollIntoView) y.scrollIntoView({ block: 'nearest' }); }
+  $('#walletBtn').innerHTML = S.wallet ? `<span class="dot" aria-hidden="true"></span><span>${esc(S.wname || short(S.wallet))}</span>` : 'Connect wallet';
+  $('#mockBadge').hidden = !mock();
+  const el = document.getElementById('barFill'); if (el && !el.style.width) el.style.width = BAR.pct.toFixed(1) + '%';
+  document.title = (screen() === 'turn' ? 'Your turn · ' : screen() === 'working' ? 'Inscribing · ' : screen() === 'done' ? 'Done · ' : '') + 'SUNO More · Xtrata'; }
+
+// =====================================================================================================================
+// Sheets: the few things that are optional or rare live here, so the main screen stays short.
+// =====================================================================================================================
+const sheet = $('#sheet'); let sheetKind = '';
+function openSheet(k, html) { sheetKind = k; sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); }
+function closeSheet() { sheetKind = ''; if (sheet.open) sheet.close(); }
+sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+sheet.addEventListener('close', () => { sheetKind = ''; const f = sheet.querySelector('iframe.player'); if (f) f.remove(); });
+const doneBtn = '<div class="stack"><button class="btn" data-act="close">Done</button></div>';
+function sheetParent() { const keep = sheet.querySelector('#pIn') ? sheet.querySelector('#pIn').value : S.parent, o = S.owner, id = S.parent;
+  const line = !id || !o ? '' : `<div class="note" style="margin-top:8px;color:${{ mine: 'var(--ok)', none: 'var(--bad)', other: 'var(--bad)' }[o.state] || 'var(--mut)'}">#${esc(id)}: ${{ checking: 'checking…', mine: 'in your wallet ✓', none: 'no such inscription', other: `in another wallet (${esc(short(o.owner))})`, connect: 'connect your wallet to check it is yours', unknown: 'could not be checked just now. It is checked again before you pay.', mock: 'mock mode, so it is not checked.' }[o.state]}</div>`;
+  openSheet('parent', `<h2 id="sheetTitle">Link a parent</h2><p>A parent is an inscription you own that ${S.list ? 'these songs belong' : 'this song belongs'} under. It is borrowed while ${S.list ? 'they are' : 'it is'} inscribed, then comes straight back.</p>
+    <label for="pIn">Parent number</label><input type="text" id="pIn" inputmode="numeric" autocomplete="off" placeholder="134" value="${esc(keep)}" />
+    <div id="pState">${line}</div><p class="note" style="margin-top:10px">One parent. ${S.list ? 'It is linked to every song in the list.' : 'A player is a big file, and a big file can have one.'}</p>
+    <div class="stack"><button class="btn" data-act="close">Done</button>${S.parent ? '<button class="btn second" data-act="noParent">Remove parent</button>' : ''}</div>`);
+  const input = sheet.querySelector('#pIn'); let t = null;
+  input.oninput = () => { clearTimeout(t); t = setTimeout(() => { const list = [...new Set(ids(input.value))];
+    if (!list.every((d) => /^\d+$/.test(d))) { sheet.querySelector('#pState').innerHTML = '<div class="err" style="margin-top:8px">Numbers only, like 134.</div>'; return; }
+    if (list.length > 1) { sheet.querySelector('#pState').innerHTML = '<div class="err" style="margin-top:8px">One parent only.</div>'; return; }
+    const id = list[0] || ''; if (id === S.parent) return; S.parent = id; S.owner = null; quote(); if (id) checkOwner(); else { render(); sheetParent(); } }, 500); }; }
+function sheetOptions() { openSheet('options', `<h2 id="sheetTitle">More options</h2><p>All optional. Leave them alone and ${S.list ? 'the players simply come' : 'your player simply comes'} to your wallet.</p>
+    <label for="oDeps">Built from other inscriptions</label><input type="text" id="oDeps" inputmode="numeric" autocomplete="off" placeholder="Their numbers, if any" value="${esc(S.deps.join(', '))}" />
+    <div class="note" style="margin-top:6px">A link to anything this is made from. You do not need to own them, and they cost nothing.</div>
+    <label class="check"><input type="checkbox" id="oRec" ${S.receipt ? 'checked' : ''} /> Also inscribe the receipt (about 0.1 STX more)</label>
+    <div class="note">A receipt you can read is saved for you either way. This adds a permanent copy on-chain.</div>
+    <div class="err" id="oErr"></div><div class="stack"><button class="btn" data-act="saveOptions">Done</button></div>`); }
+function saveOptions() { const g = (id) => sheet.querySelector(id), deps = [...new Set(ids(g('#oDeps').value))];
+  if (!deps.every((d) => /^\d+$/.test(d))) { g('#oErr').textContent = 'Inscription numbers only, like 134.'; return; }
+  S.deps = deps; const rec = g('#oRec').checked, changed = rec !== S.receipt; S.receipt = rec;
+  closeSheet(); if (changed) quote(); render(); }
+let previewUrl = null;
+function sheetPreview(i) { const x = S.songs[i]; if (!x || !x.r) return; if (previewUrl) { try { URL.revokeObjectURL(previewUrl); } catch {} } previewUrl = URL.createObjectURL(x.r.playerFile);
+  // The player runs in a sandbox with scripts only: it cannot reach this page, the wallet or the saved jobs.
+  openSheet('preview', `<h2 id="sheetTitle">${esc(songName(x))}</h2><iframe class="player" sandbox="allow-scripts" title="Your player" src="${previewUrl}"></iframe>
+    <p class="note" style="margin:10px 0 0">This is the player exactly as it will be inscribed. ${esc(soundLine(x))}</p>${doneBtn}`); }
+// The technical line: kept out of the main screens, shown where someone went looking.
+const soundLine = (x) => { const r = x.r; return r && r.opusBytes ? `Sound: Opus, ${size(r.opusBytes)}${r.sourceBytes ? ` (your file is ${size(r.sourceBytes)})` : ''}.` : ''; };
+function sheetPrice() { const e = S.est; if (!e) return; const big = (...k) => k.reduce((a, x) => a + BigInt(e[x] || '0'), 0n).toString();
+  const proto = big(e.items ? 'sumProtocol' : 'protocolFee', 'receiptProtocol'), net = (BigInt(e.requiredUstx) - BigInt(proto) - BigInt(e.agentFeeUstx || '0')).toString(), each = shares(), about = usd(e.requiredUstx, e.stxUsd);
+  openSheet('price', `<h2 id="sheetTitle">What is in the price</h2><p>You pay once. Network fees are set aside in full, and whatever is not used is sent back to you when it finishes.</p>
+    <div class="card kv" style="background:var(--bg)"><div><span>Xtrata fee</span><b>${stx(proto)}</b></div><div><span>Set aside for network fees</span><b>${stx(net)}</b></div><div><span>Wizard fee (${esc(e.agentFeePct)}%)</span><b>${stx(e.agentFeeUstx || '0')}</b></div><div><span>You pay</span><b>${stx(e.requiredUstx)}${about ? ` · about ${about}` : ''}</b></div></div>
+    ${each.length ? `<label>Each song's part of it</label><div class="card kv" style="background:var(--bg)">${each.map(([name, u]) => `<div><span>${esc(name)}</span><b>${stx(u)}</b></div>`).join('')}</div>` : ''}
+    <p class="note" style="margin-top:12px">The price is worked out from the exact size of the finished ${plural(readyOnes().length, 'player')}.</p>${doneBtn}`); }
+function sheetHow() { const h = S.health || {};
+  openSheet('how', `<h2 id="sheetTitle">How it works</h2><ol class="how">
+    <li><span class="n">1</span><span><b>Your song stays on your device.</b> It is turned into a player here, in your browser, with the cover, title and lyrics your file already carries. Nothing is sent anywhere until you approve it.</span></li>
+    <li><span class="n">2</span><span><b>You pay once.</b> One payment covers the Xtrata fee, the network fees and the wizard fee. It goes through a temporary wallet your own browser makes and controls. Xtrata cannot use it.</span></li>
+    <li><span class="n">3</span><span><b>Your browser inscribes the player.</b> That is why this tab stays open. It takes a few minutes.</span></li>
+    <li><span class="n">4</span><span><b>Everything comes to your wallet:</b> your player, your parent if you linked one, and any fee money that was not used. The temporary wallet is then emptied for good.</span></li>
+    <li><span class="n">5</span><span><b>You can stop</b> before it is inscribed and get back what is left.</span></li></ol>
+    <p class="note" style="margin-top:14px">Rather watch it done? <a href="/help/" target="_blank" rel="noopener">Short videos of every step</a>. Need every control? <a href="/wizard/" target="_blank" rel="noopener">Open the full wizard</a>.</p>
+    ${S.jobId ? `<p class="note" style="margin-top:10px">Stuck? <button class="link" style="min-height:0;display:inline" data-act="diag">Copy the details for support</button>, or <button class="link" style="min-height:0;display:inline" data-act="log">see what it has done so far</button>. They never include a key.</p>` : ''}
+    <p class="note" style="margin-top:10px">Technical: the sound is converted to Opus so the player is small enough to inscribe. Engine ${esc(window.XAO_AGENT_BUILD || h.build || 'unknown')}, ${mock() ? 'mock mode' : 'live'}, ${esc(h.net || 'mainnet')}${self.crossOriginIsolated ? ', fast audio engine' : ''}.</p>${doneBtn}`); }
+function sheetLog() { let lines = []; try { lines = (A().getJobLog && A().getJobLog(S.jobId)) || []; } catch {}
+  openSheet('log', `<h2 id="sheetTitle">What it has done so far</h2><pre class="log">${lines.length ? lines.map(esc).join('\n') : 'Nothing written down yet.'}</pre>${doneBtn}`); }
+function sheetStop() { const p = (S.job.parents || []).length, st = S.status || {};
+  if (S.job.status === 'AWAITING_DEPOSIT' && !st.funded && !st.pending && !(BigInt(st.balanceUstx || '0') > 0n)) return openSheet('stop', `<h2 id="sheetTitle">Cancel this job?</h2><p>Nothing has been paid, so there is nothing to return. If you have already approved a payment in your wallet, it is sent straight back when it lands.</p>
+    <div class="stack"><button class="btn warn" data-act="stop">Cancel this job</button><button class="btn second" data-act="close">Keep going</button></div>`);
+  openSheet('stop', `<h2 id="sheetTitle">Stop and get everything back?</h2><p>It stops at the next safe point. Whatever is left${p ? ', and your parent,' : ''} goes back to the wallet that paid. Nothing is inscribed. Keep this tab open until it says Stopped.</p>
+    <div class="stack"><button class="btn warn" data-act="stop">Stop and refund me</button><button class="btn second" data-act="close">Keep going</button></div>`); }
+function sheetHandOff() { openSheet('handoff', `<h2 id="sheetTitle">Let Xtrata finish this without you?</h2>
+    <p>Right now only this browser tab can use the temporary wallet that holds your payment. Nobody else can, Xtrata included.</p>
+    <p>If you agree, the key for this one job is sent to Xtrata's server so it can finish the inscription while you close the tab. It covers this job only, and only until it is done. Your own wallet is never involved.</p>
+    <p>Your player and your change come back to the same wallet either way.</p><div class="err" id="hoErr"></div>
+    <div class="stack"><button class="btn warn" data-act="handOff">Agree and hand it over</button><button class="btn second" data-act="close">Keep it in this tab</button></div>`); }
+function sheetManual() { const j = S.job, need = (S.status && S.status.requiredUstx) || j.requiredUstx;
+  openSheet('manual', `<h2 id="sheetTitle">Pay another way</h2><p>Send exactly this amount to this job's address, from the wallet you connected (${esc(short(j.expectedFunder))}). A payment from any other wallet is sent back.</p>
+    <label>Amount</label><div class="copy"><b>${stx(need)}</b><button data-act="copy" data-text="${esc((Number(need) / 1e6).toString())}">Copy</button></div>
+    <label>Address</label><div class="copy"><span class="mono">${esc(j.depositAddress)}</span><button data-act="copy" data-text="${esc(j.depositAddress)}">Copy</button></div>${doneBtn}`); }
+async function sheetJobs() { let jobs = []; try { jobs = await A().listJobs(); } catch {}
+  const word = (s) => ({ COMPLETE: 'Done', COMPLETE_WITH_SKIPS: 'Done', CANCELLED: 'Stopped', EXPIRED: 'Stopped', AWAITING_DEPOSIT: 'Waiting for payment', AWAITING_PARENT: 'Waiting for parent', NEEDS_FUNDS: 'Needs you', NEEDS_RECOVERY: 'Needs you' }[s] || 'Working');
+  const name = (j) => j.items ? `${j.items.length} ${j.origin === 'suno' || j.origin === 'music' ? 'songs' : 'files'}` : ((j.sunoPlayer && j.sunoPlayer.title) || j.file || j.uri || 'File');
+  openSheet('jobs', `<h2 id="sheetTitle">Past jobs</h2><p>Kept in this browser only.</p>${jobs.length ? `<div class="card kv" style="background:var(--bg)">${jobs.slice(0, 30).map((j) => `<div><span>${esc(name(j))}${j.tokenId ? ' · #' + esc(j.tokenId) : ''}</span><b><button class="link" style="min-height:44px" data-act="openJob" data-id="${esc(j.jobId)}">${word(j.status)}</button></b></div>`).join('')}</div>` : '<p class="note">Nothing yet.</p>'}
+    <div class="stack"><button class="btn" data-act="close">Done</button><a class="link center" href="/wizard/" target="_blank" rel="noopener">Open the full job list</a></div>`); }
+function openJob(id) { closeSheet(); startOver(); S.jobId = id; render(); startPoll(); tick(); }
+// A song in a list that could not be made: say why, and offer the two ways on.
+function sheetProblem(i) { const x = S.songs[i]; if (!x) return;
+  openSheet('problem', `<h2 id="sheetTitle">${esc(songName(x))}</h2><p>This song's player could not be made.</p><p class="err">${esc(x.err || 'Something went wrong.')}</p>
+    <div class="stack"><button class="btn" data-act="retrySong" data-i="${i}">Try again</button><button class="btn second" data-act="dropSong" data-i="${i}">Take it off the list</button></div>`); }
+
+// =====================================================================================================================
+// Customise: what /wizard/suno calls "Edit details", laid out as on /inscribe. The player stays in view (on a phone it is
+// pinned on top; on a computer it sits beside the sections) and is made again after each change, so what is seen is
+// always what will be inscribed. The prepared sound is reused, so a change takes a moment, not another conversion.
+// =====================================================================================================================
+const studio = $('#studio'); let st = null, stTimer = null, stUrl = null;
+const MORE = { bpm: ['BPM', 6], note: ['Note', 120], license: ['Licence', 160], description: ['Description', 300] };
+function openStudio(i) { const x = S.songs[i]; if (!x) return; if (x.state === 'error' && !x.r) return sheetProblem(i); if (!x.r) return;
+  st = { i, x, wide: false };
+  const inp = (k, label, max, ph) => `<label for="st-${k}">${label}</label><input type="text" id="st-${k}" data-f="${k}" maxlength="${max}" autocomplete="off" ${ph ? `placeholder="${ph}"` : ''} value="${esc(fieldOf(x, k))}" />`;
+  const sec = (key, title, body, open) => `<details class="sec" name="studio" data-sec="${key}" ${open ? 'open' : ''}><summary><span><b>${title}</b><small data-sum="${key}"></small></span></summary><div class="sec-body">${body}</div></details>`;
+  const first = x.needs.includes('cover') ? 'art' : 'details';
+  studio.innerHTML = `<header class="st-top"><div><b id="stTitle">Customise your player</b><span class="note" id="stState"></span></div><button class="btn small" data-act="studioDone">Done</button></header>
+    <div class="st-body"><div class="st-prev"><div class="st-frame" id="stFrame"></div><div class="st-meta"><span id="stMeta"></span><button class="link" data-act="studioWide" id="stWide">Wide view</button></div></div>
+    <div class="st-secs">
+      ${sec('details', 'Song details', `${inp('title', 'Title', 120)}${inp('artist', 'Artist', 120)}${inp('album', 'Album', 120)}
+        <label for="st-lyrics">Lyrics</label><textarea id="st-lyrics" data-f="lyrics" rows="6" placeholder="Optional">${esc(fieldOf(x, 'lyrics'))}</textarea>`, first === 'details')}
+      ${sec('art', 'Cover', `<div class="coverpick"><span class="thumb sm" id="stCover"></span><div><button class="btn small second" data-act="studioCover">Choose a picture</button><span class="note" id="stCoverNote"></span></div></div>
+        <p class="note">PNG, JPEG or WebP, up to 4 MB. The picture goes inside the player, so a smaller one makes a cheaper player.</p>`, first === 'art')}
+      ${sec('more', 'More details', `<div class="grid2">${Object.entries(MORE).map(([k, [l, max]]) => `<div>${inp(k, l, max, k === 'license' ? 'All rights reserved' : '')}</div>`).join('')}</div>`)}
+      ${sec('sound', 'Sound and size', '<p class="note" style="margin-top:4px" id="stSound"></p><p class="note">Your own file is never changed. Keep it safe: the player holds a smaller copy of the sound.</p>')}
+      ${S.list ? sec('list', 'This song in the list', `<div class="stack" style="margin-top:4px"><button class="btn small second" data-act="preview" data-i="${i}">Play it on its own</button><button class="btn small warn" data-act="studioRemove">Take this song off the list</button></div>`) : ''}
+    </div></div>`;
+  studio.querySelectorAll('[data-f]').forEach((el) => { el.onchange = () => { const k = el.dataset.f, v = el.value; if (v.trim() === fieldOf(x, k).trim()) return; x.e = { ...allFields(x), [k]: v }; x.asked = true; x.draft = null; studioApply(); }; });
+  studioPaint(); if (!studio.open) studio.showModal(); }
+function studioSay(text, bad) { const el = studio.querySelector('#stState'); if (el) { el.textContent = text || ''; el.style.color = bad ? 'var(--bad)' : ''; } }
+function studioApply() { if (!st) return; clearTimeout(stTimer); studioSay('Updating…'); const x = st.x; stTimer = setTimeout(() => rebuild(x), 250); }
+function studioPaint() { if (!st) return; const x = st.x, r = x.r, q = (id) => studio.querySelector(id);
+  studioSay(x.state === 'error' ? x.err : x.state === 'ready' ? (x.needs.length ? `Still needs ${listOf(x.needs.map((k) => NEED_WORD[k]))}` : '') : 'Updating…', x.state === 'error' || (x.state === 'ready' && x.needs.length > 0));
+  if (!r) return;
+  if (stUrl) { try { URL.revokeObjectURL(stUrl); } catch {} } stUrl = URL.createObjectURL(r.playerFile);
+  q('#stFrame').innerHTML = `<iframe sandbox="allow-scripts" title="Your player, as it will be inscribed" src="${stUrl}"></iframe>`;
+  q('#stFrame').classList.toggle('wide', !!st.wide); q('#stWide').textContent = st.wide ? 'Phone view' : 'Wide view';
+  q('#stMeta').textContent = `Player · ${size(r.playerFile.size)}`;
+  const cu = coverUrl(r); q('#stCover').innerHTML = cu ? `<img src="${cu}" alt="Cover" />` : ICON.note;
+  q('#stCoverNote').textContent = !r.hasCover ? 'No cover yet' : x.cover ? 'Your picture' : 'Found in your file';
+  const more = Object.keys(MORE).filter((k) => fieldOf(x, k).trim()).length;
+  const sums = { details: [r.title, r.artist].filter(Boolean).join(' · ') + (r.hasLyrics ? ' · lyrics' : ''), art: q('#stCoverNote').textContent + (r.coverB64 ? ' · ' + size(Math.round(r.coverB64.length * 0.75)) : ''),
+    more: more ? `${more} filled in` : 'BPM, licence, note…', sound: `Player ${size(r.playerFile.size)}`, list: `Song ${S.songs.indexOf(x) + 1} of ${S.songs.length}` };
+  for (const [k, v] of Object.entries(sums)) { const el = studio.querySelector(`[data-sum="${k}"]`); if (el) el.textContent = v; }
+  q('#stSound').textContent = soundLine(x) + ' The finished player is ' + size(r.playerFile.size) + '.'; }
+function studioDone() { clearTimeout(stTimer); const x = st && st.x, pending = !!(x && studio.querySelector('#stState') && studio.querySelector('#stState').textContent === 'Updating…' && x.state === 'ready'); st = null;
+  if (studio.open) studio.close(); const f = studio.querySelector('iframe'); if (f) f.remove();
+  if (stUrl) { try { URL.revokeObjectURL(stUrl); } catch {} stUrl = null; } if (pending) rebuild(x); render(); }
+studio.addEventListener('cancel', (e) => { e.preventDefault(); studioDone(); });
+// A field being typed in is saved the moment Done is pressed, even if it never lost focus.
+studio.addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act=studioDone]')) { const a = document.activeElement; if (a && a.dataset && a.dataset.f && a.onchange) a.blur(); } });
+
+// ---- every press on the page comes through here ----
+let pickHow = 'new', coverFor = null;
+const ACT = { pick: () => { pickHow = 'new'; $('#picker').click(); }, addSongs: () => { pickHow = 'add'; $('#picker').click(); },
+  song: (el) => openStudio(Number(el.dataset.i)), preview: (el) => sheetPreview(Number(el.dataset.i)), studioDone, studioWide: () => { if (st) { st.wide = !st.wide; studioPaint(); } },
+  studioCover: () => { coverFor = st && st.x; $('#coverPick').click(); }, needCover: () => { coverFor = S.songs[0]; $('#coverPick').click(); },
+  studioRemove: () => { const x = st && st.x; if (!x) return; studioDone(); removeSong(x); },
+  saveNeed: () => { const x = S.songs[0]; if (!x || !x.r || !x.draft) return; const d = x.draft; x.e = { ...allFields(x), title: d.title.trim() || fieldOf(x, 'title'), artist: d.artist.trim() }; x.asked = true; x.draft = null; rebuild(x); },
+  retrySong: (el) => { const x = S.songs[Number(el.dataset.i)]; closeSheet(); if (x) rebuild(x); }, dropSong: (el) => { const x = S.songs[Number(el.dataset.i)]; closeSheet(); if (x) removeSong(x); },
+  begin, pay, sendParent: (el) => sendP(el.dataset.id), askStop: sheetStop, stop: stopJob, carryOn, receipt, again: startOver, askHandOff: sheetHandOff, handOff, log: sheetLog,
+  parent: () => { sheetParent(); if (S.parent && !S.owner) checkOwner(); }, options: sheetOptions, saveOptions, price: sheetPrice, how: sheetHow, manual: sheetManual, jobs: sheetJobs, openJob: (el) => openJob(el.dataset.id), close: closeSheet,
+  noParent: () => { S.parent = ''; S.owner = null; closeSheet(); quote(); render(); },
+  wallet: () => { if (!S.wallet) return connect(); openSheet('wallet', `<h2 id="sheetTitle">Your wallet</h2>${S.wname ? `<p>${esc(S.wname)}</p>` : ''}<div class="copy"><span class="mono">${esc(S.wallet)}</span><button data-act="copy" data-text="${esc(S.wallet)}">Copy</button></div><div class="stack"><button class="btn" data-act="close">Done</button><button class="btn second" data-act="disconnect">Disconnect</button></div>`); },
+  disconnect: () => { closeSheet(); disconnect(); },
+  copy: async (el) => { const was = el.dataset.was || el.textContent; el.dataset.was = was; try { await navigator.clipboard.writeText(el.dataset.text); el.textContent = 'Copied'; setTimeout(() => { el.textContent = was; }, 1200); } catch {} },
+  diag: (el) => { try { window.XtrataUI.copyDiagnostics(S.jobId, el); } catch {} } };
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el); } });
+document.addEventListener('input', (e) => { const el = e.target, x = S.songs[0]; if (el && el.dataset && el.dataset.draft && x && x.draft) x.draft[el.dataset.draft] = el.value; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.dataset && e.target.dataset.draft) { e.preventDefault(); ACT.saveNeed(); } });
+$('#picker').onchange = (e) => { takeFiles(e.target.files, pickHow); pickHow = 'new'; e.target.value = ''; };
+$('#coverPick').onchange = async (e) => { const f = e.target.files[0], x = coverFor; e.target.value = ''; coverFor = null; if (!f || !x) return;
+  const bad = await takeCover(x, f); if (!bad) return; if (st && st.x === x) studioSay(bad, true); else { S.err = bad; render(); } };
+['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.add('over'); }));
+['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.remove('over'); if (ev === 'drop') takeFiles(e.dataTransfer && e.dataTransfer.files); }));
+
+// ---- start: restore the wallet, and go straight back into a SUNO More job that was left unfinished in this browser ----
+(async () => { const early = window.__sunoEarly ? window.__sunoEarly() : [];
+  render();
+  try { S.health = await A().health(); } catch (e) { S.err = (e && e.message) || String(e); }
+  { const b = window.XAO_AGENT_BUILD || null; S.stale = !(b && b >= XAO_MIN_AGENT_BUILD); if (S.stale) console.error('[xao] engine build too old:', b, 'minimum', XAO_MIN_AGENT_BUILD); }
+  try { const w = W(), a = w && w.getAddress && w.getAddress(); if (a) setWallet(a); } catch {}
+  try { const mine = (await A().listJobs()).filter((j) => (j.origin === 'suno' || j.sunoPlayer) && !TERMINAL.includes(j.status));
+    // A job nobody paid for is not worth being dragged back into; one that holds a payment or a parent always is.
+    const live = mine.find((j) => j.status !== 'AWAITING_DEPOSIT' && !(j.status === 'NEEDS_FUNDS' && j.refundedUstx != null)) || null;
+    if (live) { S.jobId = live.jobId; startPoll(); tick(); }
+    // Something left unfinished on another page still holds its payment. It is listed under Past jobs.
+    else if (A().unfinishedJobs) S.other = A().unfinishedJobs().find((j) => j.funded) || null; } catch {}
+  render();
+  if (early.length && !S.jobId) takeFiles(early, 'new'); })();
+</script>
+</body>
+</html>

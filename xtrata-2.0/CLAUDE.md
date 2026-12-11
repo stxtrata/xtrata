@@ -72,13 +72,17 @@ is finished, not as part of a version sweep.
 ## Deploying the wizard bundle
 
 `xtrata-agent-one/wizard/agent-one.js` is gitignored and built by `prebuild`. Its
-cache-buster (`?v=YYYY-MM-DD.N`) appears in **four** places and they must move
-together whenever the bundle's behaviour or API surface changes:
+cache-buster (`?v=YYYY-MM-DD.N`) appears in **six** places and they must move
+together whenever the bundle's behaviour or API surface changes
+(`src/agent-one/__tests__/deploy-freshness.test.ts` fails if one is missed):
 
 - `src/agent-one/agent-core.ts` (`AGENT_BUILD`)
 - `xtrata-agent-one/wizard/index.html`
 - `xtrata-agent-one/wizard/manifests.html`
 - `xtrata-agent-one/wizard/suno.html` (both the script tag and `XAO_MIN_AGENT_BUILD`)
+- `xtrata-agent-one/wizard/next.html` (the `/inscribe` page)
+- `xtrata-agent-one/wizard/sunomore.html` (SUNO More simplified, in testing at `/sunomore/`; it loads the same
+  builder files as `suno.html` at the same `?v=` values, and `sunomore-page.test.ts` fails if the two differ)
 
 Forgetting the bump means the browser keeps an old bundle and the page silently runs
 against an API that no longer matches — it presents as "feature unavailable (old agent

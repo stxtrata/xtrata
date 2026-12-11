@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const core = readFileSync(new URL('../agent-core.ts', import.meta.url), 'utf8');
 const headers = readFileSync(new URL('../../../public/_headers', import.meta.url), 'utf8');
-const pages = ['index.html', 'suno.html', 'manifests.html', 'next.html'].map((f) => ({
+const pages = ['index.html', 'suno.html', 'manifests.html', 'next.html', 'sunomore.html'].map((f) => ({
   f, html: readFileSync(new URL(`../../../xtrata-agent-one/wizard/${f}`, import.meta.url), 'utf8')
 }));
 
@@ -33,9 +33,12 @@ describe('a redeploy actually reaches the browser', () => {
   });
 
   it('keeps the SUNO handshake at or below the shipped build', () => {
-    const min = /XAO_MIN_AGENT_BUILD='([^']+)'/.exec(pages.find((p) => p.f === 'suno.html')!.html)?.[1] ?? '';
-    expect(min).toBeTruthy();
-    // Requiring a build newer than the one we ship bricks the page on deploy.
-    expect(min <= AGENT_BUILD, `handshake ${min} > shipped ${AGENT_BUILD}`).toBe(true);
+    // Both SUNO More pages carry the handshake: /wizard/suno, and the simplified one in testing at /sunomore.
+    for (const f of ['suno.html', 'sunomore.html']) {
+      const min = /XAO_MIN_AGENT_BUILD='([^']+)'/.exec(pages.find((p) => p.f === f)!.html)?.[1] ?? '';
+      expect(min, `${f} has no handshake`).toBeTruthy();
+      // Requiring a build newer than the one we ship bricks the page on deploy.
+      expect(min <= AGENT_BUILD, `${f} handshake ${min} > shipped ${AGENT_BUILD}`).toBe(true);
+    }
   });
 });

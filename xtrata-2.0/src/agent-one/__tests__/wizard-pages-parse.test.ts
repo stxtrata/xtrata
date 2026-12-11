@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
  * other way these pages break — a markup edit removing a node whose wiring stays.
  */
 
-const PAGES = ['index.html', 'suno.html', 'manifests.html', 'next.html'] as const;
+const PAGES = ['index.html', 'suno.html', 'manifests.html', 'next.html', 'sunomore.html'] as const;
 const read = (f: string) => readFileSync(new URL(`../../../xtrata-agent-one/wizard/${f}`, import.meta.url), 'utf8');
 type Inline = { src: string; module: boolean };
 const inlineScripts = (html: string): Inline[] =>
