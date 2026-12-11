@@ -497,7 +497,17 @@ $('#applyEdits').onclick=async()=>{
     $('#qPlayer').textContent=mib(PLAYER.size)+' MiB · Opus'+(r.hasCover?' + cover':'')+(r.hasLyrics?' + lyrics':'');
     $('#qPay').textContent=stx(EST.requiredUstx)+(EST.stxUsd?(' · ~$'+(Number(EST.requiredUstx)/1e6*EST.stxUsd).toFixed(2)):'');
     clearEditsDirty();
-    $('#editHint').innerHTML='<span class="ok">✓ Preview updated — quote refreshed on the new exact size.</span>';
+    // Work out what is still missing from the player that was JUST built. This call was
+    // absent, so NEEDS kept whatever the first read of the file found: a track that
+    // arrived without artwork or an artist stayed on "Add artwork and an artist to
+    // continue" for good, however many times they were added and applied. It runs both
+    // ways — blanking the artist on a complete track holds the button again.
+    refreshNeeds(r);
+    $('#editHint').innerHTML = OVERSIZE
+      ? '<span class="err">Preview updated, but the player is now too large to inscribe — try smaller artwork.</span>'
+      : NEEDS.length
+        ? '<span style="color:var(--warn)">Preview updated — still needs '+esc(listOf(NEEDS))+'.</span>'
+        : '<span class="ok">✓ Preview updated — quote refreshed on the new exact size.</span>';
   }catch(e){ $('#editHint').innerHTML='<span class="err">Rebuild failed: '+esc(e.message)+'</span>'; }
   building=false; updateGo();
 };
@@ -1046,9 +1056,10 @@ async function sbProcess(){
       it.status='probing'; sbRender();
       try{
         await window.XtrataSuno.probe(it.file,()=>{});
-        // No longer dropped for missing artwork. Every row already has an artwork
-        // button and a details editor — removing the song told people to fix it
-        // somewhere else while deleting the row that could have fixed it here.
+        // No longer dropped for missing artwork. Every row has an artwork button, and
+        // a row that lacks an artist or a title grows a field for it (sbRow) — removing
+        // the song told people to fix it somewhere else while deleting the row that
+        // could have fixed it here.
         it.status='building'; sbRender();
         const r=await window.XtrataSuno.build(it.file,()=>{});
         if(it.previewUrl){ try{URL.revokeObjectURL(it.previewUrl);}catch(_e){} it.previewUrl=null; }
@@ -1064,7 +1075,18 @@ function sbRow(it,i){
   const title = it.info? (esc(it.info.title||it.file.name)+(it.info.artist?(' — '+esc(it.info.artist)):'')) : esc(it.file.name);
   const artSrc = it.info&&it.info.coverB64 ? ('data:'+(it.info.coverMime||'image/jpeg')+';base64,'+it.info.coverB64) : '';
   let status;
-  if(it.status==='ready'&&it.needs&&it.needs.length) status='<span style="color:var(--warn)">needs '+esc(listOf(it.needs))+' — use 🖼 to add artwork</span>';
+  // Each missing piece says how to supply it. A song with no artist used to be told
+  // "use 🖼 to add artwork", which cannot add an artist — and since the batch button
+  // waits for every song, one untagged file held the whole batch for good.
+  const needs=(it.status==='ready'&&it.needs)||[];
+  const lacks=[]; if(needs.includes('a title')) lacks.push('title'); if(needs.includes('an artist')) lacks.push('artist');
+  if(needs.length){
+    const how=[];
+    if(needs.includes('artwork')) how.push(lacks.length?'🖼 adds artwork':'use 🖼 to add artwork');
+    if(lacks.length) how.push(needs.length===lacks.length?('type '+(lacks.length>1?'them':'it')+' below'):('type the '+lacks.join(' and ')+' below'));
+    if(needs.some(n=>n.indexOf('a shorter edit')===0)) how.push('✕ removes it');
+    status='<span style="color:var(--warn)">needs '+esc(listOf(needs))+' — '+how.join(', ')+'</span>';
+  }
   else if(it.status==='ready') status='<span class="ok">'+sbMib(it.player.size)+' MiB · Opus'+(it.info&&it.info.hasCover?' + cover':'')+(it.info&&it.info.hasLyrics?' + lyrics':'')+'</span>'+(it.costUstx?(' · <span style="color:var(--acc);font-weight:700">'+sbCostLabel(it.costUstx)+'</span>'):'');
   else if(it.status==='building') status='<span style="color:var(--acc2)"><span class="spin"></span>building player…</span>';
   else if(it.status==='probing') status='<span class="muted"><span class="spin"></span>reading the track…</span>';
@@ -1079,6 +1101,13 @@ function sbRow(it,i){
       +btn('sbArt','🖼','Change this player’s artwork')
       +btn('sbRemove','✕','Remove from batch')
     +'</div>'
+    // The value is not written into the markup: sbRender puts it back from it.draft, so
+    // the row's HTML stays the same while someone types and the row is left alone.
+    +(lacks.length?('<div style="display:flex;gap:8px;align-items:flex-end;margin-top:10px">'
+      +lacks.map(k=>'<div class="efield" style="flex:1;margin:0"><label for="sbf-'+k+'-'+i+'">'+(k==='title'?'Song title':'Artist')+'</label>'
+        +'<input id="sbf-'+k+'-'+i+'" type="text" maxlength="120" autocomplete="off" data-sbf="'+k+'" data-sbi="'+i+'" oninput="sbDraft('+i+',\''+k+'\',this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();sbSaveDetails('+i+');}" /></div>').join('')
+      +'<button class="btn ghost" type="button" onclick="sbSaveDetails('+i+')" title="Put this in the player">Save</button>'
+      +'</div>'):'')
     +((it.status==='ready'&&it.show)?('<iframe src="'+sbPreviewUrl(it)+'" title="preview" loading="lazy" sandbox="allow-scripts allow-same-origin allow-popups" style="width:100%;aspect-ratio:1/1;border:1px solid var(--line);border-radius:10px;background:#10120f;display:block;margin-top:10px"></iframe>'):'')
     +'</div>';
 }
@@ -1091,10 +1120,18 @@ function sbRender(){
   $('#sbHead').innerHTML = busy
     ? '<span class="spin"></span>Building on the fast core — '+ready.length+'/'+total+' player'+(total>1?'s':'')+' ready…'
     : (total? '✓ '+ready.length+' player'+(ready.length>1?'s':'')+' ready — preview each, swap artwork if you like, then inscribe.' : 'No songs yet.');
-  $('#sbList').innerHTML = SB.items.map((it,i)=>sbRow(it,i)).join('');
+  // Redraw only the rows whose markup changed. Replacing the whole list on every pass
+  // (each song that finishes building, every quote that lands) would wipe a field
+  // while someone is typing in it. SB.rows is what #sbList currently shows.
+  const list=$('#sbList'), rows=SB.items.map((it,i)=>sbRow(it,i));
+  if(!SB.rows||SB.rows.length!==rows.length||list.children.length!==rows.length) list.innerHTML=rows.join('');
+  else rows.forEach((h,i)=>{ if(SB.rows[i]!==h) list.children[i].outerHTML=h; });
+  SB.rows=rows;
+  list.querySelectorAll('input[data-sbf]').forEach(el=>{ const it=SB.items[Number(el.dataset.sbi)];
+    const v=(it&&it.draft&&it.draft[el.dataset.sbf])||''; if(el.value!==v) el.value=v; });
   const needy=SB.items.filter(it=>it.status==='ready'&&it.needs&&it.needs.length).length;
   $('#sbDropped').textContent = needy
-    ? (needy+' song'+(needy>1?'s':'')+' still need artwork or details — add them above and the button will unlock.')
+    ? (needy+(needy>1?' songs still need':' song still needs')+' artwork or details — add them above and the button will unlock.')
     : (SB.droppedNote||'');
   const bytes=ready.reduce((s,it)=>s+it.player.size,0);
   $('#sbCount').textContent = ready.length+' / '+total+(ready.length?(' · '+sbMib(bytes)+' MiB total'):'');
@@ -1147,7 +1184,7 @@ function sbUpdateGo(){
   if(busy){ b.disabled=true; b.textContent='Building players…'; return; }
   if(!ready){ b.disabled=true; b.textContent='No players ready'; return; }
   const incomplete=SB.items.filter(it=>it.status==='ready'&&it.needs&&it.needs.length);
-  if(incomplete.length){ b.disabled=true; b.textContent=incomplete.length+' song'+(incomplete.length>1?'s':'')+' still need artwork or details'; return; }
+  if(incomplete.length){ b.disabled=true; b.textContent=incomplete.length+(incomplete.length>1?' songs still need':' song still needs')+' artwork or details'; return; }
   if(!SERVER.mock&&!WALLET){ b.disabled=true; b.textContent='Connect your wallet to inscribe'; return; }
   const pb=parentBlockingMessage();
   if(pb){ b.disabled=true; b.textContent=pb; return; }
@@ -1158,6 +1195,25 @@ window.sbRemove=(i)=>{ const it=SB.items[i]; if(!it) return; if(it.previewUrl){ 
   SB.items.splice(i,1); if(!SB.items.length){ sbResetUI(); return; } sbRender(); sbQuote(); };
 window.sbRetry=(i)=>{ const it=SB.items[i]; if(it){ it.status='queued'; it.err=null; sbRender(); sbProcess(); } };
 window.sbArt=(i)=>{ sbArtTarget=i; $('#sbArtPick').click(); };
+// A song that arrived without an artist (or a title). What is typed is kept on the song
+// until Save puts it in the player; the batch button stays held until then, so nothing
+// typed-but-unsaved can be left out of an inscription by accident.
+window.sbDraft=(i,k,v)=>{ const it=SB.items[i]; if(it){ (it.draft=it.draft||{})[k]=v; } };
+window.sbSaveDetails=async(i)=>{
+  const it=SB.items[i]; if(!it||it.status!=='ready') return;
+  const add={}; ['title','artist'].forEach(k=>{ const v=String((it.draft&&it.draft[k])||'').trim(); if(v) add[k]=v; });
+  if(!Object.keys(add).length){ $('#sbHint').innerHTML='<span class="err">Type it in the box first, then save.</span>'; return; }
+  it.status='building'; sbRender();
+  try{
+    const over=Object.assign({},it.over,add);
+    const r=await window.XtrataSuno.build(it.file,()=>{},over);
+    if(it.previewUrl){ try{URL.revokeObjectURL(it.previewUrl);}catch(_e){} it.previewUrl=null; }
+    it.over=over; it.player=r.playerFile; it.info=r; it.status='ready'; it.err=null; it.draft=null;
+    it.needs=sbNeeds(r);
+    $('#sbHint').innerHTML='<span class="ok">✓ Saved — preview refreshed.</span>';
+  }catch(e){ it.status='ready'; $('#sbHint').innerHTML='<span class="err">Could not save that: '+esc((e&&e.message)||String(e))+'</span>'; }
+  sbRender(); sbQuote();
+};
 $('#sbArtPick').onchange=async()=>{
   const f=$('#sbArtPick').files[0]; $('#sbArtPick').value=''; const it=SB.items[sbArtTarget]; if(!f||!it) return;
   if(!/^image\/(png|jpeg|webp)$/.test(f.type)){ $('#sbHint').innerHTML='<span class="err">Artwork must be PNG, JPEG or WebP.</span>'; return; }
@@ -1166,9 +1222,12 @@ $('#sbArtPick').onchange=async()=>{
   try{
     let cover=f; try{ if(window.XtrataImageOptimizer){ const cr=await window.XtrataImageOptimizer.optimize(f,()=>{}); if(cr.optimizedBytes) cover=cr.file; } }catch(_e){}
     const b64=await sbReadB64(cover);
-    const r=await window.XtrataSuno.build(it.file,()=>{},{ coverB64:b64, coverMime:cover.type||'image/png' });
+    // it.over is everything changed on this song so far. Each rebuild starts again from
+    // the file, so new artwork has to carry an artist saved in the row, and the reverse.
+    const over=Object.assign({},it.over,{ coverB64:b64, coverMime:cover.type||'image/png' });
+    const r=await window.XtrataSuno.build(it.file,()=>{},over);
     if(it.previewUrl){ try{URL.revokeObjectURL(it.previewUrl);}catch(_e){} it.previewUrl=null; }
-    it.player=r.playerFile; it.info=r; it.status='ready'; it.err=null; it.show=true;
+    it.over=over; it.player=r.playerFile; it.info=r; it.status='ready'; it.err=null; it.show=true;
     it.needs=sbNeeds(r);
     $('#sbHint').innerHTML='<span class="ok">✓ Artwork updated — preview refreshed.</span>';
   }catch(e){ it.status=prev==='ready'?'ready':'error'; it.err=(e&&e.message)||String(e); $('#sbHint').innerHTML='<span class="err">Artwork rebuild failed: '+esc(it.err)+'</span>'; }
