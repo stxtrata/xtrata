@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { deserializeTransaction, makeUnsignedContractCall, PostConditionMode } from '@stacks/transactions';
-import { costPerPlay, DEFAULT_PLAY_FEE, playsCovered, RESERVE } from '../policy';
+import { costPerPlay, DEFAULT_PLAY_FEE, MAX_PLAY_FEE, playsCovered, RESERVE } from '../policy';
 import { copyAmountForPlays } from '../batches';
 import {
-  amountForPlaysAt, BATCH_MAX, feeFloor, holderShare, packSettlement, playsCoveredAt, RATE_MAX, RATE_MIN, SETTLE_CONTRACT, SETTLE_NAME, settleCallOptions,
-  settlementBytes, settlementCost, settlementFee, settlementMax, SOURCE, unpackSettlement, validateSettlement, type Settlement
+  affordsSettlement, amountForPlaysAt, BATCH_MAX, feeAfterRefusal, feeAfterWaiting, feeFloor, holderShare, packSettlement, playsCoveredAt, RATE_MAX, RATE_MIN,
+  SETTLE_CONTRACT, SETTLE_FEE_MAX, SETTLE_NAME, SETTLE_RAISE_AFTER_MS, settleCallOptions, settlementBytes, settlementCost, settlementFee, settlementFeeLadder,
+  settlementMax, SOURCE, unpackSettlement, validateSettlement, type Settlement
 } from '../settle';
 
 const KEY = '03' + '11'.repeat(32), ME = 'SP3FZPXJQEWZB7YNFH472WJYXZ3F4Q4WSF5S5K0Q8';
@@ -169,5 +170,98 @@ describe('what plays cost when they are settled together', () => {
     expect(holderShare(HOUSE)).toBeCloseTo(0.9541, 3);
     // 25 plays at 335 and the 360 fee come to 349.4 a play: the 25 row of the brief's table.
     expect(settlementCost(25, { rate: 335n, batch: 25 })).toBe(8_735n);
+  });
+});
+
+describe('when the fee is not enough', () => {
+  const MIN = 60_000, WAIT = SETTLE_RAISE_AFTER_MS;
+  it('starts where a settlement goes out today, doubles, and stops at the most the wallet box signs for a play', () => {
+    expect(SETTLE_FEE_MAX).toBe(MAX_PLAY_FEE);
+    expect(SETTLE_FEE_MAX).toBe(1_000n);
+    expect(WAIT).toBe(10 * MIN);
+    expect(settlementFeeLadder(1, DEFAULT_PLAY_FEE, CONTRACT)).toEqual([300n, 600n, 1_000n]);
+    expect(settlementFeeLadder(6, DEFAULT_PLAY_FEE, CONTRACT)).toEqual([300n, 600n, 1_000n]);
+    expect(settlementFeeLadder(13, DEFAULT_PLAY_FEE, CONTRACT)).toEqual([300n, 600n, 1_000n]);
+    expect(settlementFeeLadder(14, DEFAULT_PLAY_FEE, CONTRACT)).toEqual([305n, 610n, 1_000n]);
+    expect(settlementFeeLadder(25, DEFAULT_PLAY_FEE, CONTRACT)).toEqual([360n, 720n, 1_000n]);
+    expect(settlementFeeLadder(6)).toEqual([300n, 600n, 1_000n]);          // with no contract named, the planned name is used
+    expect(settlementFeeLadder(6, 265n)).toEqual([265n, 530n, 1_000n]);   // started at the least the network takes for six plays
+    // At every size: each step is more than the last (replacing needs strictly more), none is under the size or over the ceiling.
+    for (let n = 1; n <= BATCH_MAX; n++) {
+      const rungs = settlementFeeLadder(n, DEFAULT_PLAY_FEE, CONTRACT);
+      expect(rungs.length).toBeGreaterThan(1);
+      rungs.forEach((fee, i) => {
+        expect(fee).toBeGreaterThanOrEqual(feeFloor(settlementBytes(n, CONTRACT)));
+        expect(fee).toBeLessThanOrEqual(SETTLE_FEE_MAX);
+        if (i) expect(fee).toBeGreaterThan(rungs[i - 1]);
+      });
+      expect(rungs.at(-1)).toBe(SETTLE_FEE_MAX);
+    }
+  });
+  it('after a refusal, offers what the node asked for at once, or double when it did not say', () => {
+    expect(feeAfterRefusal(25, 300n, 360n, CONTRACT)).toBe(360n);         // 25 plays sent at 300: the node asks for the size
+    expect(feeAfterRefusal(6, 264n, 265n, CONTRACT)).toBe(265n);
+    expect(feeAfterRefusal(6, 300n, 450n, CONTRACT)).toBe(450n);          // whatever it asks for, as it stands
+    expect(feeAfterRefusal(6, 300n, 1_000n, CONTRACT)).toBe(1_000n);      // up to the ceiling itself
+    expect(feeAfterRefusal(6, 300n, undefined, CONTRACT)).toBe(600n);     // no figure given: double
+    expect(feeAfterRefusal(6, 600n, undefined, CONTRACT)).toBe(1_000n);   // double would pass the ceiling: the ceiling, once
+    expect(feeAfterRefusal(6, 300n, 300n, CONTRACT)).toBe(600n);          // a figure at or under what was refused says nothing: double
+    expect(feeAfterRefusal(6, 300n, 100n, CONTRACT)).toBe(600n);
+    expect(feeAfterRefusal(25, 100n, undefined, CONTRACT)).toBe(360n);    // never under the transaction's own size
+    expect(feeAfterRefusal(25, 0n, undefined, CONTRACT)).toBe(360n);
+    expect(feeAfterRefusal(25, 300n, 320n, CONTRACT)).toBe(360n);
+    expect(feeAfterRefusal(25, 300n)).toBe(600n);
+  });
+  it('after a refusal at the ceiling, or a node that wants more than the ceiling, offers nothing more', () => {
+    expect(feeAfterRefusal(6, 1_000n, undefined, CONTRACT)).toBeNull();
+    expect(feeAfterRefusal(6, 300n, 1_001n, CONTRACT)).toBeNull();
+    expect(feeAfterRefusal(6, 1_000n, 5_000n, CONTRACT)).toBeNull();
+    expect(feeAfterRefusal(25, 720n, 50_000n, CONTRACT)).toBeNull();
+  });
+  it('leaves a sent settlement alone for ten minutes, then replaces it at double, and at the ceiling just waits', () => {
+    expect(feeAfterWaiting(300n, 0)).toBeNull();
+    expect(feeAfterWaiting(300n, 9 * MIN + 59_999)).toBeNull();          // not yet
+    expect(feeAfterWaiting(300n, 10 * MIN)).toBe(600n);
+    expect(feeAfterWaiting(300n, 45 * MIN)).toBe(600n);                   // one step at a time, however long it has been
+    expect(feeAfterWaiting(600n, 10 * MIN)).toBe(1_000n);
+    expect(feeAfterWaiting(360n, 10 * MIN)).toBe(720n);
+    expect(feeAfterWaiting(720n, 10 * MIN)).toBe(1_000n);
+    expect(feeAfterWaiting(999n, 10 * MIN)).toBe(1_000n);
+    expect(feeAfterWaiting(1_000n, 10 * MIN)).toBeNull();                 // at the ceiling it waits: the plays stay owed
+    expect(feeAfterWaiting(1_000n, 24 * 60 * MIN)).toBeNull();
+    expect(feeAfterWaiting(0n, 10 * MIN)).toBeNull();                     // never "replaces" with the same fee
+  });
+  it('a raise is the same settlement again: the same plays, receipt and nonce, and only the fee differs', async () => {
+    const at = async (fee: bigint) => await makeUnsignedContractCall(settleCallOptions(CONTRACT, ME, KEY, { ...of(6), fee, nonce: 7n }) as any) as any;
+    const [first, second, third] = await Promise.all(settlementFeeLadder(6, DEFAULT_PLAY_FEE, CONTRACT).map(at));
+    for (const tx of [second, third]) {
+      expect(tx.auth.spendingCondition.nonce).toBe(first.auth.spendingCondition.nonce);   // the same place in the wallet's queue: only one can ever be mined
+      expect(tx.payload.functionArgs).toEqual(first.payload.functionArgs);                 // the same plays and the same receipt: it could never be paid twice
+      expect(tx.postConditions.values[0].amount).toBe(first.postConditions.values[0].amount); // no more may leave for the plays than before
+      expect(tx.serialize().length).toBe(first.serialize().length);                         // a fee is fixed-width: the size, and so the floor, does not move
+      expect(tx.txid()).not.toBe(first.txid());
+    }
+    expect([first, second, third].map((tx) => tx.auth.spendingCondition.fee)).toEqual([300n, 600n, 1_000n]);
+  });
+  it('no settlement can be built with a fee over the ceiling', () => {
+    const at = (n: number, fee: bigint) => () => settleCallOptions(CONTRACT, ME, KEY, { ...of(n), fee, nonce: 0n });
+    expect(at(6, 1_000n)).not.toThrow();
+    expect(at(6, 1_001n)).toThrow(/over the most a settlement may pay/);
+    expect(at(25, 1_000_000n)).toThrow(/over the most a settlement may pay/);  // a whole STX of fee by mistake
+  });
+  it('a raise only goes out if the wallet can still pay every play, the new fee, and keep its reserve', () => {
+    const six = of(6);                                                     // six plays signed for up to 300 each: 1,800
+    expect(affordsSettlement(RESERVE + 1_800n + 300n, six, 300n)).toBe(true);
+    expect(affordsSettlement(RESERVE + 1_800n + 299n, six, 300n)).toBe(false);
+    expect(affordsSettlement(RESERVE + 1_800n + 300n, six, 600n)).toBe(false);  // enough for the first fee, not for the raise: it must wait instead
+    expect(affordsSettlement(RESERVE + 1_800n + 600n, six, 600n)).toBe(true);
+    expect(affordsSettlement(RESERVE + 1_800n + 1_000n, six, 1_000n)).toBe(true);
+    expect(affordsSettlement(1_800n + 1_000n, six, 300n)).toBe(false);     // the reserve is not spent on plays or fees
+    // It goes by the signed maximum, not today's rate: that is the most the settlement could take.
+    expect(affordsSettlement(RESERVE + 6n * 500n + 300n, of(6, 500n), 300n)).toBe(true);
+    expect(affordsSettlement(RESERVE + 6n * 500n + 299n, of(6, 500n), 300n)).toBe(false);
+    // A player funded for its plays can always make the first send of each settlement.
+    const LIVE = { rate: 300n, batch: 6 };
+    expect(affordsSettlement(amountForPlaysAt(6, LIVE), six, settlementFee(6))).toBe(true);
   });
 });

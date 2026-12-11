@@ -12,10 +12,12 @@
  * One play is 24 bytes and twenty-five, the most the contract takes, are 144. The network refuses a transaction whose
  * fee is under one microSTX a byte. Up to thirteen plays the whole transaction is 300 bytes or less, so it goes out
  * for the 0.0003 STX fee one play pays today; from fourteen up its own size is the least it can pay (360 for 25).
+ * If that turns out not to be enough, the same settlement goes out again at a higher fee, up to a ceiling: see
+ * "when the fee is not enough" below.
  */
 import { AnchorMode, Cl, FungibleConditionCode, makeStandardSTXPostCondition, PostConditionMode } from '@stacks/transactions';
 import { StacksMainnet, type StacksNetwork } from '@stacks/network';
-import { DEFAULT_PLAY_FEE, RESERVE } from './policy';
+import { DEFAULT_PLAY_FEE, MAX_PLAY_FEE, RESERVE } from './policy';
 
 /** Where version 2 lives on mainnet. Not deployed: nothing may sign a settlement until this names a contract. */
 export const SETTLE_CONTRACT: string | null = null;
@@ -27,6 +29,10 @@ export const RATE_MAX = 10_000n;
 export const BATCH_MAX = 25;
 /** The network's floor: a transaction must pay at least one microSTX for each of its bytes. */
 export const FEE_PER_BYTE = 1n;
+/** The most a settlement's fee is ever raised to: what the wallet box will sign for one play today. */
+export const SETTLE_FEE_MAX = MAX_PLAY_FEE;
+/** How long a sent settlement is left alone before it is replaced at a higher fee. */
+export const SETTLE_RAISE_AFTER_MS = 10 * 60_000;
 /** Who is paying, as the payer declares it. A label carried in every event, not proof; other values are reserved. */
 export const SOURCE = { listener: 0, house: 1, sponsored: 2 } as const;
 
@@ -116,7 +122,8 @@ export function settlementFee(plays: number, fee = DEFAULT_PLAY_FEE, contract?: 
 /**
  * The one transaction shape for a settlement. Deny mode with a ceiling, not an exact amount: the contract pays its
  * current rate, which may be under the signed maximum, and skips a play it cannot pay, so the payer may be charged less
- * than plays x maximum, never more. The fee must cover the transaction's own size or the network will not take it.
+ * than plays x maximum, never more. The fee must cover the transaction's own size or the network will not take it,
+ * and may not pass the ceiling, so no mistake upstream can spend a wallet on fees.
  */
 export function settleCallOptions(contract: string, address: string, publicKey: string, r: SettleRequest, network: StacksNetwork = new StacksMainnet()) {
   validateSettlement(r);
@@ -125,6 +132,7 @@ export function settleCallOptions(contract: string, address: string, publicKey: 
   const [contractAddress, contractName] = contract.split('.');
   if (!contractAddress || !contractName) throw new Error('No settlement contract.');
   if (r.fee < feeFloor(settlementBytes(r.plays.length, contract))) throw new Error('The fee is under the least the network takes for a settlement this size.');
+  if (r.fee > SETTLE_FEE_MAX) throw new Error('The fee is over the most a settlement may pay.');
   return {
     contractAddress, contractName, functionName: 'settle-packed',
     functionArgs: [Cl.buffer(packSettlement(r))],
@@ -133,6 +141,56 @@ export function settleCallOptions(contract: string, address: string, publicKey: 
     postConditions: [makeStandardSTXPostCondition(address, FungibleConditionCode.LessEqual, settlementMax(r))]
   };
 }
+
+// ---- when the fee is not enough ----
+// Two different troubles, one answer: offer more for the SAME settlement (the same receipt and the same nonce), up to a
+// ceiling.
+//   refused  the node will not take the transaction at all. Nothing was sent, so it goes again at once.
+//   waiting  the node took it and no miner has. It sits, and every later transaction from this wallet sits behind it,
+//            because a wallet's transactions confirm in order. Sending the same nonce at a higher fee replaces it.
+// It can never pay twice: only one transaction with a given nonce is ever mined, and the receipt could not be used a
+// second time even if two were (u103). A raise costs a little more in fees and nothing else.
+// These are the sums only. Sending, waiting and sending again belong to the wallet box and the radio page.
+
+/**
+ * What to offer after the node refused `offered` as too low, or null when there is nothing more to offer.
+ * `expected` is the fee the node said it wants, when it said: that is offered as it stands. Without it the fee doubles.
+ * Either way the answer is never under the transaction's own size and never over SETTLE_FEE_MAX. A node that asks for
+ * more than the ceiling gets nothing.
+ */
+export function feeAfterRefusal(plays: number, offered: bigint, expected?: bigint, contract?: string): bigint | null {
+  const floor = feeFloor(settlementBytes(plays, contract));
+  const asked = expected !== undefined && expected > offered ? expected : null; // a figure at or under what was refused tells us nothing
+  let next = asked ?? offered * 2n;
+  if (next < floor) next = floor;
+  if (next <= SETTLE_FEE_MAX) return next;
+  return asked === null && offered < SETTLE_FEE_MAX ? SETTLE_FEE_MAX : null;
+}
+
+/**
+ * What to replace a sent settlement with once it has gone `waitedMs` without confirming, or null to leave it alone:
+ * it has not waited long enough, or it is already at the ceiling, where it simply waits and its plays stay owed.
+ * Replacing needs a strictly higher fee for the same nonce, so each step doubles. The clock starts again at each send.
+ */
+export function feeAfterWaiting(offered: bigint, waitedMs: number): bigint | null {
+  if (waitedMs < SETTLE_RAISE_AFTER_MS) return null;
+  const next = offered * 2n > SETTLE_FEE_MAX ? SETTLE_FEE_MAX : offered * 2n;
+  return next > offered ? next : null;
+}
+
+/** Every fee a settlement of this many plays may go out at, lowest first: the first offer, then each raise. */
+export function settlementFeeLadder(plays: number, fee = DEFAULT_PLAY_FEE, contract?: string): bigint[] {
+  const rungs = [settlementFee(plays, fee, contract)];
+  for (let next = feeAfterWaiting(rungs[0], SETTLE_RAISE_AFTER_MS); next !== null; next = feeAfterWaiting(next, SETTLE_RAISE_AFTER_MS)) rungs.push(next);
+  return rungs;
+}
+
+/**
+ * Whether a wallet holding `balance` can send this settlement at `fee`: every play at the signed maximum, the fee, and
+ * the return reserve left alone. To be checked before the first send and again before every raise. A raise the wallet
+ * cannot cover must not go out: the settlement would fail part-way (u1) and the higher fee would be spent for nothing.
+ */
+export const affordsSettlement = (balance: bigint, s: Settlement, fee: bigint) => balance - RESERVE >= settlementMax(s) + fee;
 
 // ---- sums: what plays cost once they are settled together ----
 

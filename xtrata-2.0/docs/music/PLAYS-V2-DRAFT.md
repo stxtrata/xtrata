@@ -141,7 +141,32 @@ fee has to be at least the size. These match the brief's table to the byte.
 
 One thing the sums show: at rate 300, batch 6, a player funded today for 50 plays covers 49. Whole settlements cost
 exactly 350 a play, but the last, smaller one still pays a whole network fee. A player funded for a multiple of six
-keeps every play.
+keeps every play. Decided on 11 Dec 2026: the round numbers stay, and new players are funded with the exact amount
+(see "Decided" below).
+
+**When the fee is not enough.** A fee can fail in two ways. The node can refuse the transaction outright as too low.
+Or the node takes it and no miner picks it up, so it sits, and every later transaction from the same wallet sits
+behind it, because a wallet's transactions confirm in order. The answer to both is to offer more for the same
+settlement, up to a ceiling:
+
+| Plays | First offer | Unconfirmed after 10 minutes | After another 10 | After that |
+|---|---|---|---|---|
+| 1 to 13 | 300 | 600 | 1,000 | it waits, and its plays stay owed |
+| 14 | 305 | 610 | 1,000 | it waits |
+| 25 | 360 | 720 | 1,000 | it waits |
+
+- Refused as too low: it goes again at once, at the fee the node asked for, or at double when the node did not say.
+- Never under the transaction's own size, and never over 1,000 microSTX, the most the wallet box signs for a play
+  today. A settlement cannot be built with a fee above that at all.
+- A raise is the same settlement again: the same plays, the same receipt and the same place in the wallet's queue.
+  Only one of them can ever be mined, and the receipt could not be used twice even if two were, so a raise can
+  never pay an artist twice.
+- A raise comes out of the payer's balance. The artists are paid the same rate either way.
+- A raise only goes out if the wallet can still pay every play at the signed maximum, the new fee, and keep its
+  return reserve. Otherwise the settlement would fail part-way and the higher fee would be spent for nothing.
+
+These are sums in `settle.ts`, tested. Nothing sends a settlement yet, so nothing raises one yet: that is Part B. The
+10 minutes and the 1,000 are starting values for the testnet run to confirm or change.
 
 **Execution cost: simulated only.** Printed by `node scripts/plays-v2-testnet-rehearsal.mjs --sim` on 11 Dec 2026
 (00:07 UTC), with version 2 deployed as Clarity 4. As Clarity 3 it prints the same figures, and so do the contract
@@ -181,7 +206,8 @@ written bytes 15,000,000.
 - The tests were checked against deliberately broken copies of the contract (a fee skimmed, a call that pays into
   another contract, the batch enforced, the owner changed at once, a payout address ignored, and so on): 31 breaks,
   and every one fails the test that should catch it.
-- **`settle.ts`:** 16 tests, including the real transaction built at every size from 1 to 25 plays.
+- **`settle.ts`:** 23 tests, including the real transaction built at every size from 1 to 25 plays, and the fee
+  ladder. 11 deliberate breaks of the ladder each fail the test that should catch them.
 - **Testnet: not run for this revision.** The script is written and can be repeated. It has been run end to end only
   against a local stand-in for the testnet API backed by the simulator, which checks the script's logic and nothing
   about the real network.
@@ -205,15 +231,28 @@ written bytes 15,000,000.
 
 `src/lib/listening-wallet/settle.ts` (tested, imported by nothing yet): the packed format, the one transaction shape a
 settlement may be (Deny mode, a ceiling of plays x signed maximum), the size of that transaction, a fee that is never
-under it, and the sums for plays left and amounts at any setting. `SETTLE_CONTRACT` is `null` until a reviewed contract
-is on mainnet.
+under it or over the ceiling, the fee ladder for a settlement that is refused or left waiting, and the sums for plays
+left and amounts at any setting. `SETTLE_CONTRACT` is `null` until a reviewed contract is on mainnet.
+
+## Decided
+
+Jim left these four to the builder on 11 Dec 2026. None of them changes the contract.
+
+| Question | Decision | Why |
+|---|---|---|
+| At rate 300, batch 6, a player funded for 50 plays covers 49 | Keep the round numbers. When version 2 goes live, fund new players with the exact amount the sums give (`amountForPlaysAt` in `settle.ts`): at most 250 microSTX more a player. Players funded before then may end one play short | 50, 250 and 1,000 are what listeners see. Multiples of six would not be |
+| Should the contract refuse its own address as a payout address? | No. The address stays unchecked | It would stop one bad address out of all the bad ones, and only by hard-coding the contract's own name, because Clarity 3 and Clarity 4 share no way for a contract to name itself. A wrong address only ever costs the holder who set it. The check belongs on the screen where an artist sets the address, when that is built |
+| May a former holder clear the entry they left? | No. Only the current holder, as the brief says | An entry does nothing while someone else holds the song. It is useful that it survives a round trip: a song listed on a market and then unlisted comes back with its payout address in place |
+| Owner calls must be made directly | Keep | Without it, a contract the owner was tricked into calling could propose a new owner and get round the two-step handover. A multi-sig or a DAO can still own the contract by calling as itself |
 
 ## Beyond the brief
 
 Small additions made while building. Strike any that should not stand.
 
 - Owner calls must be made directly, the same rule the brief sets for payout addresses. Without it, the two-step
-  handover could be walked through by any contract the owner was tricked into calling.
+  handover could be walked through by any contract the owner was tricked into calling. (Kept: see "Decided".)
+- The fee ladder in `settle.ts`, agreed with Jim on 11 Dec 2026. The brief sets the minimum fee and says a miner may
+  want more; it does not say what to do then.
 - `get-payee` and `get-payout`, so a player can see where a play would go before it signs.
 - `radio-paid-play` names the holder as well as the recipient, since the two now differ when a payout address is set.
 - The source tag is also on the receipt and on `radio-play-skipped`.
@@ -228,5 +267,9 @@ Small additions made while building. Strike any that should not stand.
   public feed's event reader (`public/radio/paid-play-event.mjs`) accepts only version 1 events: it looks for
   version 1's contract address, requires an amount of exactly 50, and reads a recipient only when it is a wallet.
   Version 2 events come from another contract, carry other amounts and may name a contract as the recipient.
+- Nothing sends a settlement, so nothing sends one again at a higher fee. The live version 1 player never raises a
+  fee on its own (the fee is fixed at 300, a refused play is marked failed, and a payment not seen for 30 minutes
+  can only be cleared by the listener). Version 2 needs the ladder wired in before it goes live, because one
+  settlement left waiting holds up every later one from the same wallet.
 - Listener players carrying plays over (Part B), house-paid plays (Part C) and the readers (Part D).
 - No independent review of the contract. No mainnet deploy without Jim.
