@@ -29,9 +29,11 @@ export type Campaign = {
   /** Exclusive end of the counting window (ms), or null while the campaign is still open. */
   to: number | null;
   /**
-   * Songs entered in the campaign (inscription ids on the current core). null = every song played
-   * in the window is listed, which is what the leaderboard shows until the entry list is set.
+   * First song that can enter: inscription ids on the current core are minted in order, so every
+   * song with this id or higher was inscribed after the campaign started. null = no lower limit.
    */
+  firstSong: number | null;
+  /** Songs entered by hand (ids on the current core), on top of firstSong. null = none. */
   entries: number[] | null;
   /** Shown to the partner so they can explain the numbers on their page. */
   rules: string;
@@ -43,9 +45,14 @@ export const CAMPAIGNS: Record<string, Campaign> = {
     name: 'Xtrata Music x Zero Authority DAO music bounty',
     partner: 'Zero Authority DAO',
     from: Date.UTC(2026, 11, 3),
-    to: null,
+    // Counting stops at the end of 22 Dec UTC (the last minute counted is 23:59).
+    to: Date.UTC(2026, 11, 23),
+    // New songs only: #6350 was the last inscription before the start (2 Dec 17:35 UTC) and
+    // #6351 the first after it (3 Dec 08:57 UTC), read from the core's mint log.
+    firstSong: 6351,
     entries: null,
-    rules: 'A play counts once a listener has heard 30 seconds of a song; each one is a paid receipt on Stacks. ' +
+    rules: 'Songs inscribed on Xtrata from 3 Dec 2026 (inscription #6351 onwards) are entered. Plays count from ' +
+      '3 Dec 00:00 to 22 Dec 23:59 UTC. A play counts once a listener has heard 30 seconds of a song; each one is a paid receipt on Stacks. ' +
       'listeners is the number of different listeners (a player counts as the main wallet it is linked to).'
   }
 };
@@ -79,7 +86,8 @@ export type TopPlays = {
   /** false while the index is still copying the contract log: counts can only go up. */
   complete: boolean;
   updated: string;
-  entriesListed: boolean;
+  /** Lowest song id entered (null = no lower limit) and any songs entered by hand. */
+  entry: {firstSong: number | null; songs: number[] | null};
   totals: {songs: number; plays: number; listeners: number};
   songs: TopPlaysSong[];
 };
@@ -113,10 +121,13 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
   const where = ['p.core = ?', 'p.block_time IS NOT NULL', 'p.block_time >= ?'];
   const args: unknown[] = [CURRENT_CORE, campaign.from];
   if (campaign.to !== null) { where.push('p.block_time < ?'); args.push(campaign.to); }
-  if (entries) {
-    if (!entries.length) where.push('0');
-    else { where.push(`p.song_id IN (${entries.map(() => '?').join(',')})`); args.push(...entries); }
-  }
+  // Entered = a new song (id >= firstSong) or one entered by hand. Neither set = every song.
+  const firstSong = campaign.firstSong !== null && Number.isSafeInteger(campaign.firstSong) ? campaign.firstSong : null;
+  const entered: string[] = [];
+  if (firstSong !== null) { entered.push('p.song_id >= ?'); args.push(firstSong); }
+  if (entries?.length) { entered.push(`p.song_id IN (${entries.map(() => '?').join(',')})`); args.push(...entries); }
+  if (entered.length) where.push(`(${entered.join(' OR ')})`);
+  else if (entries) where.push('0');
   const filter = where.join(' AND ');
 
   const [rows, totalRows] = await Promise.all([
@@ -146,7 +157,7 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
     contract: PAID_PLAYS_CONTRACT,
     complete: status === 'ready',
     updated: new Date(now).toISOString(),
-    entriesListed: entries !== null,
+    entry: {firstSong, songs: entries},
     totals: {songs: Number(total.songs ?? 0), plays: Number(total.plays ?? 0), listeners: Number(total.listeners ?? 0)},
     songs: rows.map((row, i) => {
       const id = Number(row.song_id);

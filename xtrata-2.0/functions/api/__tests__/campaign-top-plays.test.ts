@@ -37,7 +37,8 @@ function ready(db: any, checkedAt = NOW) {
   for (const [k, v] of [['cursor', pos], ['total', pos], ['checked_at', checkedAt], ['last_status', 0]] as const)
     db.sql.prepare('INSERT OR REPLACE INTO music_stats_state(key, value) VALUES(?, ?)').run(k, v);
 }
-const campaign = (over: Partial<Campaign> = {}): Campaign => ({...CAMPAIGNS.zeroauth, ...over});
+// Open window, no entry limit: the generic tests below. The real zeroauth settings have their own test.
+const campaign = (over: Partial<Campaign> = {}): Campaign => ({...CAMPAIGNS.zeroauth, to: null, firstSong: null, entries: null, ...over});
 const noNetwork = (async () => { throw Error('no network in tests'); }) as unknown as typeof fetch;
 
 describe('campaign top plays', () => {
@@ -61,7 +62,7 @@ describe('campaign top plays', () => {
       lastPlayAt: new Date(START + 3 * DAY).toISOString()
     });
     expect(result.songs[1]).toMatchObject({title: null, artist: null, artwork: null});
-    expect(result).toMatchObject({complete: true, entriesListed: false, window: {from: '2026-12-03T00:00:00.000Z', to: null}});
+    expect(result).toMatchObject({complete: true, entry: {firstSong: null, songs: null}, window: {from: '2026-12-03T00:00:00.000Z', to: null}});
   });
 
   it('respects the end of the window and the entry list', async () => {
@@ -76,7 +77,11 @@ describe('campaign top plays', () => {
     const entered = await readTopPlays({DB: db}, campaign({entries: [10, 30]}), NOW);
     expect(entered.songs.map(s => [s.id, s.plays])).toEqual([[10, 2], [30, 1]]);
     expect(entered.totals.plays).toBe(3);
-    expect(entered.entriesListed).toBe(true);
+    expect(entered.entry).toEqual({firstSong: null, songs: [10, 30]});
+    const newOnly = await readTopPlays({DB: db}, campaign({firstSong: 20}), NOW);
+    expect(newOnly.songs.map(s => s.id)).toEqual([20, 30]);
+    const newOrPicked = await readTopPlays({DB: db}, campaign({firstSong: 30, entries: [10]}), NOW);
+    expect(newOrPicked.songs.map(s => s.id)).toEqual([10, 30]);
     const none = await readTopPlays({DB: db}, campaign({entries: []}), NOW);
     expect(none.songs).toEqual([]);
   });
@@ -92,9 +97,25 @@ describe('campaign top plays', () => {
     expect(result.songs[0]).toMatchObject({plays: 3, listeners: 2});
   });
 
+  it('zeroauth: new songs from #6351, plays from 3 Dec 00:00 to 22 Dec 23:59 UTC', async () => {
+    const db = database();
+    play(db, 6350, 'SPA', START + DAY);                               // inscribed before the start: not entered
+    play(db, 6351, 'SPA', START - 1);                                 // played before the window
+    play(db, 6351, 'SPA', START);                                     // first counted moment
+    play(db, 6351, 'SPB', Date.UTC(2026, 11, 22, 23, 59, 59));        // last minute counts
+    play(db, 6351, 'SPC', Date.UTC(2026, 11, 23));                    // after the close
+    play(db, 6366, 'SPA', Date.UTC(2026, 11, 14));
+    ready(db);
+    const result = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
+    expect(result.songs.map(s => [s.id, s.plays, s.listeners])).toEqual([[6351, 2, 2], [6366, 1, 1]]);
+    expect(result.window).toEqual({from: '2026-12-03T00:00:00.000Z', to: '2026-12-23T00:00:00.000Z'});
+    expect(result.entry).toEqual({firstSong: 6351, songs: null});
+  });
+
   it('serves public, CORS-open JSON and rejects bad requests', async () => {
     const db = database();
-    play(db, 10, 'SPA', START + DAY);
+    play(db, 6400, 'SPA', START + DAY);
+    play(db, 6401, 'SPB', START + DAY);
     ready(db);
     const get = (path: string, method = 'GET') =>
       handleTopPlays(new Request('https://xtrata.xyz' + path, {method}), {DB: db}, path.split('/')[3], {transport: noNetwork, now: NOW});
@@ -102,7 +123,7 @@ describe('campaign top plays', () => {
     expect(ok.status).toBe(200);
     expect(ok.headers.get('access-control-allow-origin')).toBe('*');
     expect(ok.headers.get('cache-control')).toBe('public, max-age=30');
-    expect((await ok.json()).songs[0]).toMatchObject({id: 10, plays: 1});
+    expect((await ok.json()).songs[0]).toMatchObject({id: 6400, plays: 1});
     expect((await get('/api/campaigns/zeroauth/top-plays', 'OPTIONS')).status).toBe(204);
     expect((await get('/api/campaigns/zeroauth/top-plays', 'POST')).status).toBe(405);
     expect((await get('/api/campaigns/nope/top-plays')).status).toBe(404);
