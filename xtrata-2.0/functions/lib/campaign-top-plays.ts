@@ -1,3 +1,4 @@
+import {fillLikeTimes, LIKES_CONTRACT, refreshLikes, songLikes} from './campaign-likes';
 import {freshenPaidPlayIndex, hiroBase, hiroFetch, paidPlayIndexStatus, songDetails, type StatsEnv} from './music-stats';
 // @ts-ignore Plain JS module shared with the browser readers; it ships no declarations.
 import {PAID_PLAYS_CONTRACT} from '../../public/radio/paid-play-event.mjs';
@@ -51,8 +52,10 @@ export const CAMPAIGNS: Record<string, Campaign> = {
     // #6351 the first after it (3 Dec 08:57 UTC), read from the core's mint log.
     firstSong: 6351,
     entries: null,
-    rules: 'Songs inscribed on Xtrata from 3 Dec 2026 (inscription #6351 onwards) are entered. Plays count from ' +
-      '3 Dec 00:00 to 22 Dec 23:59 UTC. A play counts once a listener has heard 30 seconds of a song; each one is a paid receipt on Stacks. ' +
+    rules: 'Songs inscribed on Xtrata from 3 Dec 2026 (inscription #6351 onwards) are entered. Likes and plays count from ' +
+      '3 Dec 00:00 to 22 Dec 23:59 UTC. likes are on-chain likes in the Xtrata radio likes contract (one per listener wallet, and an unlike removes it); ' +
+      'songs are ranked by likes, then plays (add ?sort=plays to rank by plays). ' +
+      'A play counts once a listener has heard 30 seconds of a song; each one is a paid receipt on Stacks. ' +
       'listeners is the number of different listeners (a player counts as the main wallet it is linked to).'
   }
 };
@@ -70,8 +73,10 @@ export type TopPlaysSong = {
   id: number;
   title: string | null;
   artist: string | null;
-  /** Address that received the song's most recent counted play (the holder at that moment). */
-  holder: string;
+  /** Address that received the song's most recent counted play (the holder then); null if never played. */
+  holder: string | null;
+  /** On-chain likes (radio likes contract) at the close, or now while the campaign is open. */
+  likes: number;
   plays: number;
   listeners: number;
   lastPlayAt: string | null;
@@ -86,13 +91,17 @@ export type TopPlays = {
   partner: string;
   window: {from: string; to: string | null};
   rules: string;
+  /** Paid-plays contract. */
   contract: string;
-  /** false while the index is still copying the contract log: counts can only go up. */
+  likesContract: string;
+  /** What `songs` is ranked by first (the other is the tie-break). */
+  sort: SortBy;
+  /** false while plays or likes are still being copied or timed: counts may still change. */
   complete: boolean;
   updated: string;
   /** Lowest song id entered (null = no lower limit) and any songs entered by hand. */
   entry: {firstSong: number | null; songs: number[] | null};
-  totals: {songs: number; plays: number; listeners: number};
+  totals: {songs: number; plays: number; listeners: number; likes: number};
   songs: TopPlaysSong[];
 };
 
@@ -117,10 +126,13 @@ async function firstWorking(db: Db, build: (listener: string, from: string) => [
   throw last;
 }
 
-export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date.now(), limit = MAX_SONGS): Promise<TopPlays> {
+export type SortBy = 'likes' | 'plays';
+
+export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date.now(), limit = MAX_SONGS, sort: SortBy = 'likes'): Promise<TopPlays> {
   const db = env.DB;
   if (!db) throw Error('Missing D1 binding');
-  const {entries, firstSong, sql: enteredSql, args: enteredArgs} = enteredFilter(campaign);
+  const filterInfo = enteredFilter(campaign);
+  const {entries, firstSong, sql: enteredSql, args: enteredArgs} = filterInfo;
   // The window is half-open: [from, to). A play whose time is not known yet is not counted until
   // it has been looked up (see fillPlayTimes); `complete` stays false meanwhile.
   const where = ['p.core = ?', 'p.block_time IS NOT NULL', 'p.block_time >= ?'];
@@ -129,23 +141,42 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
   where.push(enteredSql); args.push(...enteredArgs);
   const filter = where.join(' AND ');
 
-  const [rows, totalRows] = await Promise.all([
+  const [playRows, totalRows, liked] = await Promise.all([
     firstWorking(db, (listener, from) => [
       `SELECT p.song_id, COUNT(*) AS plays, COUNT(DISTINCT ${listener}) AS listeners, MAX(p.block_time) AS last_at,
           (SELECT q.recipient FROM music_paid_plays q WHERE q.core = p.core AND q.song_id = p.song_id AND q.block_time >= ?
              ${campaign.to !== null ? 'AND q.block_time < ?' : ''} ORDER BY q.pos DESC LIMIT 1) AS holder
-        ${from} WHERE ${filter} GROUP BY p.song_id ORDER BY plays DESC, listeners DESC, last_at ASC, p.song_id ASC LIMIT ?`,
-      [campaign.from, ...(campaign.to !== null ? [campaign.to] : []), ...args, Math.max(1, Math.min(limit, MAX_SONGS))]
+        ${from} WHERE ${filter} GROUP BY p.song_id`,
+      [campaign.from, ...(campaign.to !== null ? [campaign.to] : []), ...args]
     ]),
     firstWorking(db, (listener, from) => [
-      `SELECT COUNT(*) AS plays, COUNT(DISTINCT ${listener}) AS listeners, COUNT(DISTINCT p.song_id) AS songs ${from} WHERE ${filter}`,
+      `SELECT COUNT(*) AS plays, COUNT(DISTINCT ${listener}) AS listeners ${from} WHERE ${filter}`,
       args
-    ])
+    ]),
+    songLikes(env, filterInfo, campaign.to, now)
   ]);
-  const details = await songDetails(db, rows.map(row => ({core: CURRENT_CORE, song_id: row.song_id})));
+
+  // Every entered song with a counted play or a like, scored on both.
+  const byId = new Map<number, {id: number; plays: number; listeners: number; lastAt: number | null; holder: string | null; likes: number}>();
+  for (const row of playRows) {
+    const id = Number(row.song_id);
+    byId.set(id, {id, plays: Number(row.plays), listeners: Number(row.listeners), lastAt: row.last_at ? Number(row.last_at) : null,
+      holder: row.holder ? String(row.holder) : null, likes: liked.likes.get(id) ?? 0});
+  }
+  for (const [id, likes] of liked.likes) {
+    if (!byId.has(id) && likes > 0) byId.set(id, {id, plays: 0, listeners: 0, lastAt: null, holder: null, likes});
+  }
+  const order = (a: {likes: number; plays: number; listeners: number; id: number}, b: typeof a) =>
+    (sort === 'likes' ? b.likes - a.likes || b.plays - a.plays : b.plays - a.plays || b.likes - a.likes)
+    || b.listeners - a.listeners || a.id - b.id;
+  const all = [...byId.values()].sort(order);
+  const shown = all.slice(0, Math.max(1, Math.min(limit, MAX_SONGS)));
+
+  const details = await songDetails(db, shown.map(row => ({core: CURRENT_CORE, song_id: row.id})));
   const status = await paidPlayIndexStatus(env).catch(() => 'syncing' as const);
-  const untimed = Number((await db.prepare(`SELECT COUNT(*) AS n FROM music_paid_plays p WHERE p.core = ? AND p.block_time IS NULL AND ${enteredSql}`)
+  const untimedPlays = Number((await db.prepare(`SELECT COUNT(*) AS n FROM music_paid_plays p WHERE p.core = ? AND p.block_time IS NULL AND ${enteredSql}`)
     .bind(CURRENT_CORE, ...enteredArgs).first() as any)?.n ?? 0);
+  const likesCopied = Number((await db.prepare("SELECT value FROM campaign_like_state WHERE key = 'complete'").first() as any)?.value ?? 0) === 1;
   const total = totalRows[0] ?? {};
 
   return {
@@ -156,23 +187,30 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
     window: {from: new Date(campaign.from).toISOString(), to: campaign.to === null ? null : new Date(campaign.to).toISOString()},
     rules: campaign.rules,
     contract: PAID_PLAYS_CONTRACT,
-    complete: status === 'ready' && untimed === 0,
+    likesContract: LIKES_CONTRACT,
+    sort,
+    complete: status === 'ready' && untimedPlays === 0 && likesCopied && liked.untimed === 0,
     updated: new Date(now).toISOString(),
     entry: {firstSong, songs: entries},
-    totals: {songs: Number(total.songs ?? 0), plays: Number(total.plays ?? 0), listeners: Number(total.listeners ?? 0)},
-    songs: rows.map((row, i) => {
-      const id = Number(row.song_id);
-      const info = details.get(id);
+    totals: {
+      songs: all.length,
+      plays: Number(total.plays ?? 0),
+      listeners: Number(total.listeners ?? 0),
+      likes: all.reduce((sum, row) => sum + row.likes, 0)
+    },
+    songs: shown.map((row, i) => {
+      const info = details.get(row.id);
       return {
         rank: i + 1,
-        id,
+        id: row.id,
         title: info?.title ?? null,
         artist: info?.artist ?? null,
-        holder: String(row.holder),
-        plays: Number(row.plays),
-        listeners: Number(row.listeners),
-        lastPlayAt: row.last_at ? new Date(Number(row.last_at)).toISOString() : null,
-        url: `${SITE}/inscription/${id}`,
+        holder: row.holder,
+        likes: row.likes,
+        plays: row.plays,
+        listeners: row.listeners,
+        lastPlayAt: row.lastAt ? new Date(row.lastAt).toISOString() : null,
+        url: `${SITE}/inscription/${row.id}`,
         artwork: info?.artwork ? SITE + info.artwork : null
       };
     })
@@ -194,11 +232,11 @@ function enteredFilter(campaign: Campaign) {
 /**
  * Looks up the block time of entered songs' plays that the index holds without one (newest first,
  * at most `max` per call) and stores it, so the window can be applied. Failures are left for the
- * next request. Returns how many were filled.
+ * next request. Returns how many were looked up (asked) and how many were filled.
  */
-export async function fillPlayTimes(env: StatsEnv, campaign: Campaign, transport: typeof fetch = fetch, max = TIME_LOOKUPS_PER_REQUEST): Promise<number> {
+export async function fillPlayTimes(env: StatsEnv, campaign: Campaign, transport: typeof fetch = fetch, max = TIME_LOOKUPS_PER_REQUEST): Promise<{asked: number; filled: number}> {
   const db = env.DB;
-  if (!db || max < 1) return 0;
+  if (!db || max < 1) return {asked: 0, filled: 0};
   const {sql, args} = enteredFilter(campaign);
   const rows = (await db.prepare(`SELECT p.txid FROM music_paid_plays p WHERE p.core = ? AND p.block_time IS NULL AND ${sql} ORDER BY p.pos DESC LIMIT ?`)
     .bind(CURRENT_CORE, ...args, max).all()).results as Array<{txid: string}>;
@@ -215,7 +253,7 @@ export async function fillPlayTimes(env: StatsEnv, campaign: Campaign, transport
   }));
   const writes = found.filter(Boolean);
   if (writes.length) await db.batch(writes);
-  return writes.length;
+  return {asked: rows.length, filled: writes.length};
 }
 
 const CORS = {
@@ -243,10 +281,18 @@ export async function handleTopPlays(
   const raw = new URL(request.url).searchParams.get('limit');
   const limit = raw === null ? MAX_SONGS : Number(raw);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_SONGS) return reply({error: `limit must be 1-${MAX_SONGS}`}, 400);
+  const sort = new URL(request.url).searchParams.get('sort') ?? 'likes';
+  if (sort !== 'likes' && sort !== 'plays') return reply({error: 'sort must be likes or plays'}, 400);
   try {
     await freshenPaidPlayIndex(env, {transport, now, waitUntil}).catch(() => undefined);
-    await fillPlayTimes(env, campaign, transport).catch(() => 0);
-    return reply(await readTopPlays(env, campaign, now, limit), 200, 'public, max-age=30');
+    await refreshLikes(env, transport, now).catch(() => false);
+    // One shared budget of time lookups per request: plays first, then likes. Like times only
+    // matter once the campaign has closed (before that every like counts).
+    const {asked} = await fillPlayTimes(env, campaign, transport).catch(() => ({asked: TIME_LOOKUPS_PER_REQUEST}));
+    const left = TIME_LOOKUPS_PER_REQUEST - asked;
+    if (campaign.to !== null && now >= campaign.to && left > 0)
+      await fillLikeTimes(env, enteredFilter(campaign), transport, left).catch(() => 0);
+    return reply(await readTopPlays(env, campaign, now, limit, sort), 200, 'public, max-age=30');
   } catch {
     return reply({error: 'Play counts are not activated yet. The operator must apply migration 022.'}, 503);
   }
