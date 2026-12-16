@@ -2,7 +2,7 @@
 import {describe, it, expect} from 'vitest';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
-import {CAMPAIGNS, handleTopPlays, readTopPlays, type Campaign} from '../../lib/campaign-top-plays';
+import {CAMPAIGNS, fillPlayTimes, handleTopPlays, readTopPlays, type Campaign} from '../../lib/campaign-top-plays';
 const {DatabaseSync} = createRequire(import.meta.url)('node:sqlite');
 
 function database({links = false} = {}) {
@@ -143,5 +143,69 @@ describe('campaign top plays', () => {
     const result = await readTopPlays({DB: db}, campaign(), NOW);
     expect(result.complete).toBe(false);
     expect(result.songs).toHaveLength(1);
+  });
+});
+
+describe('campaign play times', () => {
+  const tx = (n: number) => '0x' + n.toString(16).padStart(64, '0');
+  function untimed(db: any, song: number, payer: string) {
+    pos += 1;
+    db.sql.prepare('INSERT INTO music_paid_plays(txid, pos, payer, recipient, core, song_id, block_time) VALUES(?,?,?,?,?,?,NULL)')
+      .run(tx(pos), pos, payer, 'SPHOLDER', 3, song);
+    return tx(pos);
+  }
+  const hiro = (times: Record<string, number | null>) => {
+    const asked: string[] = [];
+    const transport = (async (url: string) => {
+      const txid = String(url).split('/').pop()!;
+      asked.push(txid);
+      const seconds = times[txid];
+      if (seconds === undefined) return new Response('{}', {status: 404});
+      return new Response(JSON.stringify({tx_id: txid, tx_status: seconds === null ? 'abort_by_response' : 'success', block_time: seconds}));
+    }) as unknown as typeof fetch;
+    return {transport, asked};
+  };
+
+  it('looks up missing play times for entered songs only, then counts them inside the window', async () => {
+    const db = database();
+    const inside = untimed(db, 6360, 'SPA');
+    const late = untimed(db, 6360, 'SPB');
+    const old = untimed(db, 315, 'SPC');                 // not entered: never looked up
+    ready(db);
+    const before = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
+    expect(before.songs).toEqual([]);
+    expect(before.complete).toBe(false);                 // times still missing
+    const {transport, asked} = hiro({[inside]: Date.UTC(2026, 11, 11) / 1000, [late]: Date.UTC(2026, 11, 24) / 1000});
+    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, transport)).toBe(2);
+    expect(asked.sort()).toEqual([inside, late].sort());
+    expect(asked).not.toContain(old);
+    const after = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
+    expect(after.songs.map(s => [s.id, s.plays])).toEqual([[6360, 1]]);
+    expect(after.songs[0].lastPlayAt).toBe('2026-12-11T00:00:00.000Z');
+    expect(after.complete).toBe(true);
+  });
+
+  it('caps lookups per request and leaves failed ones for later', async () => {
+    const db = database();
+    const ids = Array.from({length: 14}, () => untimed(db, 6400, 'SPA'));
+    ready(db);
+    const times = Object.fromEntries(ids.map(id => [id, Date.UTC(2026, 11, 10) / 1000])) as Record<string, number | null>;
+    times[ids[13]] = null;                               // a failed transaction is never given a time
+    const first = hiro(times);
+    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, first.transport)).toBe(9);
+    expect(first.asked).toHaveLength(10);
+    const second = hiro(times);
+    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, second.transport)).toBe(4);
+    const result = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
+    expect(result.songs[0].plays).toBe(13);
+  });
+
+  it('the endpoint fills times before answering', async () => {
+    const db = database();
+    const id = untimed(db, 6370, 'SPA');
+    ready(db);
+    const {transport} = hiro({[id]: Date.UTC(2026, 11, 12) / 1000});
+    const response = await handleTopPlays(new Request('https://xtrata.xyz/api/campaigns/zeroauth/top-plays'), {DB: db}, 'zeroauth', {transport, now: NOW});
+    expect((await response.json()).songs[0]).toMatchObject({id: 6370, plays: 1});
   });
 });

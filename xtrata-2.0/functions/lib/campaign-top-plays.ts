@@ -1,4 +1,4 @@
-import {freshenPaidPlayIndex, paidPlayIndexStatus, songDetails, type StatsEnv} from './music-stats';
+import {freshenPaidPlayIndex, hiroBase, hiroFetch, paidPlayIndexStatus, songDetails, type StatsEnv} from './music-stats';
 // @ts-ignore Plain JS module shared with the browser readers; it ships no declarations.
 import {PAID_PLAYS_CONTRACT} from '../../public/radio/paid-play-event.mjs';
 
@@ -58,6 +58,10 @@ export const CAMPAIGNS: Record<string, Campaign> = {
 };
 
 const SITE = 'https://xtrata.xyz';
+// The index copies plays from Hiro's v2 log endpoint, which carries no block time, so a play's
+// time is looked up from its transaction the first time a campaign needs it, then kept. A Pages
+// Function may make only ~50 outbound requests per call and the index refresh can use 37 of them.
+export const TIME_LOOKUPS_PER_REQUEST = 10;
 const CURRENT_CORE = 3;
 const MAX_SONGS = 200;
 
@@ -116,18 +120,13 @@ async function firstWorking(db: Db, build: (listener: string, from: string) => [
 export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date.now(), limit = MAX_SONGS): Promise<TopPlays> {
   const db = env.DB;
   if (!db) throw Error('Missing D1 binding');
-  const entries = campaign.entries?.filter(id => Number.isSafeInteger(id) && id >= 0) ?? null;
-  // The window is half-open: [from, to). Plays with no block time are not counted (none in practice).
+  const {entries, firstSong, sql: enteredSql, args: enteredArgs} = enteredFilter(campaign);
+  // The window is half-open: [from, to). A play whose time is not known yet is not counted until
+  // it has been looked up (see fillPlayTimes); `complete` stays false meanwhile.
   const where = ['p.core = ?', 'p.block_time IS NOT NULL', 'p.block_time >= ?'];
   const args: unknown[] = [CURRENT_CORE, campaign.from];
   if (campaign.to !== null) { where.push('p.block_time < ?'); args.push(campaign.to); }
-  // Entered = a new song (id >= firstSong) or one entered by hand. Neither set = every song.
-  const firstSong = campaign.firstSong !== null && Number.isSafeInteger(campaign.firstSong) ? campaign.firstSong : null;
-  const entered: string[] = [];
-  if (firstSong !== null) { entered.push('p.song_id >= ?'); args.push(firstSong); }
-  if (entries?.length) { entered.push(`p.song_id IN (${entries.map(() => '?').join(',')})`); args.push(...entries); }
-  if (entered.length) where.push(`(${entered.join(' OR ')})`);
-  else if (entries) where.push('0');
+  where.push(enteredSql); args.push(...enteredArgs);
   const filter = where.join(' AND ');
 
   const [rows, totalRows] = await Promise.all([
@@ -145,6 +144,8 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
   ]);
   const details = await songDetails(db, rows.map(row => ({core: CURRENT_CORE, song_id: row.song_id})));
   const status = await paidPlayIndexStatus(env).catch(() => 'syncing' as const);
+  const untimed = Number((await db.prepare(`SELECT COUNT(*) AS n FROM music_paid_plays p WHERE p.core = ? AND p.block_time IS NULL AND ${enteredSql}`)
+    .bind(CURRENT_CORE, ...enteredArgs).first() as any)?.n ?? 0);
   const total = totalRows[0] ?? {};
 
   return {
@@ -155,7 +156,7 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
     window: {from: new Date(campaign.from).toISOString(), to: campaign.to === null ? null : new Date(campaign.to).toISOString()},
     rules: campaign.rules,
     contract: PAID_PLAYS_CONTRACT,
-    complete: status === 'ready',
+    complete: status === 'ready' && untimed === 0,
     updated: new Date(now).toISOString(),
     entry: {firstSong, songs: entries},
     totals: {songs: Number(total.songs ?? 0), plays: Number(total.plays ?? 0), listeners: Number(total.listeners ?? 0)},
@@ -176,6 +177,45 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
       };
     })
   };
+}
+
+/** Which songs are entered: a new song (id >= firstSong) or one entered by hand. Neither set = every song. */
+function enteredFilter(campaign: Campaign) {
+  const entries = campaign.entries?.filter(id => Number.isSafeInteger(id) && id >= 0) ?? null;
+  const firstSong = campaign.firstSong !== null && Number.isSafeInteger(campaign.firstSong) ? campaign.firstSong : null;
+  const parts: string[] = [];
+  const args: number[] = [];
+  if (firstSong !== null) { parts.push('p.song_id >= ?'); args.push(firstSong); }
+  if (entries?.length) { parts.push(`p.song_id IN (${entries.map(() => '?').join(',')})`); args.push(...entries); }
+  const sql = parts.length ? `(${parts.join(' OR ')})` : entries ? '0' : '1';
+  return {entries, firstSong, sql, args};
+}
+
+/**
+ * Looks up the block time of entered songs' plays that the index holds without one (newest first,
+ * at most `max` per call) and stores it, so the window can be applied. Failures are left for the
+ * next request. Returns how many were filled.
+ */
+export async function fillPlayTimes(env: StatsEnv, campaign: Campaign, transport: typeof fetch = fetch, max = TIME_LOOKUPS_PER_REQUEST): Promise<number> {
+  const db = env.DB;
+  if (!db || max < 1) return 0;
+  const {sql, args} = enteredFilter(campaign);
+  const rows = (await db.prepare(`SELECT p.txid FROM music_paid_plays p WHERE p.core = ? AND p.block_time IS NULL AND ${sql} ORDER BY p.pos DESC LIMIT ?`)
+    .bind(CURRENT_CORE, ...args, max).all()).results as Array<{txid: string}>;
+  const found = await Promise.all(rows.map(async ({txid}) => {
+    if (!/^0x[0-9a-f]{64}$/.test(txid)) return null;
+    try {
+      const response = await hiroFetch(env, transport, `${hiroBase(env)}/extended/v1/tx/${txid}`);
+      if (!response.ok) return null;
+      const tx: any = await response.json();
+      const seconds = Number(tx?.block_time ?? tx?.burn_block_time);
+      if (tx?.tx_id?.toLowerCase() !== txid || tx?.tx_status !== 'success' || !Number.isSafeInteger(seconds) || seconds <= 0) return null;
+      return db.prepare('UPDATE music_paid_plays SET block_time = ? WHERE txid = ? AND block_time IS NULL').bind(seconds * 1000, txid);
+    } catch { return null; }
+  }));
+  const writes = found.filter(Boolean);
+  if (writes.length) await db.batch(writes);
+  return writes.length;
 }
 
 const CORS = {
@@ -205,6 +245,7 @@ export async function handleTopPlays(
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > MAX_SONGS) return reply({error: `limit must be 1-${MAX_SONGS}`}, 400);
   try {
     await freshenPaidPlayIndex(env, {transport, now, waitUntil}).catch(() => undefined);
+    await fillPlayTimes(env, campaign, transport).catch(() => 0);
     return reply(await readTopPlays(env, campaign, now, limit), 200, 'public, max-age=30');
   } catch {
     return reply({error: 'Play counts are not activated yet. The operator must apply migration 022.'}, 503);

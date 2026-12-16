@@ -54,12 +54,12 @@ export type MusicStats = {
 };
 
 // Same base-URL rules as the /hiro proxy (functions/lib/hiro-proxy.ts).
-const hiroBase = (env: StatsEnv) =>
+export const hiroBase = (env: StatsEnv) =>
   String(env.ARCADE_HIRO_API_BASE_MAINNET || env.HIRO_API_BASE_MAINNET || env.VITE_STACKS_API_MAINNET || 'https://api.mainnet.hiro.so')
     .trim().replace(/\/+$/, '');
 
 // Same key rotation as the /hiro proxy: each configured key in turn, then no key.
-async function hiroFetch(env: StatsEnv, transport: Transport, url: string): Promise<Response> {
+export async function hiroFetch(env: StatsEnv, transport: Transport, url: string): Promise<Response> {
   const attempts: Array<string | null> = [...getHiroApiKeys(env), null];
   let lastError: unknown;
   for (let index = 0; index < attempts.length; index++) {
