@@ -192,14 +192,14 @@ export async function refreshMusicStats(
   }
 }
 
-type SongDetails = {title: string | null; artist: string | null; artwork: string | null};
+export type SongDetails = {title: string | null; artist: string | null; artwork: string | null};
 
 /**
  * Title, artist and artwork for songs on the current core, from the radio catalogue that the
  * Songs page uses (radio_metadata). Only core 3 songs are catalogued, exactly as on /music/heroes.
  * Anything missing stays null so the page can say "Song #id" instead of inventing a name.
  */
-async function songDetails(db: Db, rows: any[]): Promise<Map<number, SongDetails>> {
+export async function songDetails(db: Db, rows: any[]): Promise<Map<number, SongDetails>> {
   const ids = [...new Set(rows.filter(row => Number(row.core) === 3).map(row => Number(row.song_id)))];
   const found = new Map<number, SongDetails>();
   if (!ids.length) return found;
