@@ -3,6 +3,7 @@ import {describe, it, expect} from 'vitest';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {CAMPAIGNS, fillPlayTimes, handleTopPlays, readTopPlays, type Campaign} from '../../lib/campaign-top-plays';
+import {LIKES_CONTRACT, parseLikeEvent, refreshLikes, fillLikeTimes} from '../../lib/campaign-likes';
 const {DatabaseSync} = createRequire(import.meta.url)('node:sqlite');
 
 function database({links = false} = {}) {
@@ -36,6 +37,10 @@ function play(db: any, song: number, payer: string, at: number, recipient = 'SPH
 function ready(db: any, checkedAt = NOW) {
   for (const [k, v] of [['cursor', pos], ['total', pos], ['checked_at', checkedAt], ['last_status', 0]] as const)
     db.sql.prepare('INSERT OR REPLACE INTO music_stats_state(key, value) VALUES(?, ?)').run(k, v);
+  // Likes copied and fresh, so no test reaches Hiro for them unless it means to.
+  db.sql.exec('CREATE TABLE IF NOT EXISTS campaign_like_state(key TEXT PRIMARY KEY, value INTEGER NOT NULL)');
+  for (const [k, v] of [['complete', 1], ['checked_at', checkedAt]] as const)
+    db.sql.prepare('INSERT OR REPLACE INTO campaign_like_state(key, value) VALUES(?, ?)').run(k, v);
 }
 // Open window, no entry limit: the generic tests below. The real zeroauth settings have their own test.
 const campaign = (over: Partial<Campaign> = {}): Campaign => ({...CAMPAIGNS.zeroauth, to: null, firstSong: null, entries: null, ...over});
@@ -54,7 +59,7 @@ describe('campaign top plays', () => {
     db.sql.prepare("INSERT INTO radio_metadata(token_id, title, artist, checked_at, status, cover) VALUES(10, 'Night Drive', 'Lost Element', 1, 'ok', 'x')").run();
     ready(db);
     const result = await readTopPlays({DB: db}, campaign(), NOW);
-    expect(result.totals).toEqual({songs: 2, plays: 5, listeners: 3});
+    expect(result.totals).toEqual({songs: 2, plays: 5, listeners: 3, likes: 0});
     expect(result.songs.map(s => [s.rank, s.id, s.plays, s.listeners])).toEqual([[1, 10, 3, 2], [2, 20, 2, 2]]);
     expect(result.songs[0]).toMatchObject({
       title: 'Night Drive', artist: 'Lost Element', holder: 'SPNEWHOLDER',
@@ -176,7 +181,7 @@ describe('campaign play times', () => {
     expect(before.songs).toEqual([]);
     expect(before.complete).toBe(false);                 // times still missing
     const {transport, asked} = hiro({[inside]: Date.UTC(2026, 11, 11) / 1000, [late]: Date.UTC(2026, 11, 24) / 1000});
-    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, transport)).toBe(2);
+    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, transport)).toEqual({asked: 2, filled: 2});
     expect(asked.sort()).toEqual([inside, late].sort());
     expect(asked).not.toContain(old);
     const after = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
@@ -192,10 +197,10 @@ describe('campaign play times', () => {
     const times = Object.fromEntries(ids.map(id => [id, Date.UTC(2026, 11, 10) / 1000])) as Record<string, number | null>;
     times[ids[13]] = null;                               // a failed transaction is never given a time
     const first = hiro(times);
-    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, first.transport)).toBe(9);
+    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, first.transport)).toEqual({asked: 10, filled: 9});
     expect(first.asked).toHaveLength(10);
     const second = hiro(times);
-    expect(await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, second.transport)).toBe(4);
+    expect((await fillPlayTimes({DB: db}, CAMPAIGNS.zeroauth, second.transport)).filled).toBe(4);
     const result = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
     expect(result.songs[0].plays).toBe(13);
   });
@@ -207,5 +212,146 @@ describe('campaign play times', () => {
     const {transport} = hiro({[id]: Date.UTC(2026, 11, 12) / 1000});
     const response = await handleTopPlays(new Request('https://xtrata.xyz/api/campaigns/zeroauth/top-plays'), {DB: db}, 'zeroauth', {transport, now: NOW});
     expect((await response.json()).songs[0]).toMatchObject({id: 6370, plays: 1});
+  });
+});
+
+describe('campaign likes', () => {
+  const likeTx = (n: number) => '0x' + (1_000_000 + n).toString(16).padStart(64, '0');
+  // A like-contract log event as Hiro serves it. n numbers the event (oldest = 1).
+  const likeEvent = (n: number, song: number, listener: string, liked: boolean, total: number) => ({
+    event_index: 0, event_type: 'smart_contract_log', tx_id: likeTx(n),
+    contract_log: {contract_id: LIKES_CONTRACT, topic: 'print', value: {
+      repr: `(tuple (event "radio-like") (id u${song}) (liked ${liked}) (listener '${listener}) (total u${total}) (version u1))`
+    }}
+  });
+  // Serves the log newest first, like Hiro's v2 logs endpoint, and tx lookups by txid.
+  function chain(log: any[], times: Record<string, number> = {}) {
+    const asked: string[] = [];
+    const transport = (async (url: string) => {
+      const u = new URL(String(url));
+      asked.push(u.pathname);
+      if (u.pathname.includes('/logs')) {
+        const offset = Number(u.searchParams.get('offset')), limit = Number(u.searchParams.get('limit'));
+        const newest = [...log].reverse();
+        return new Response(JSON.stringify({total: log.length, results: newest.slice(offset, offset + limit)}));
+      }
+      const txid = u.pathname.split('/').pop()!;
+      if (!(txid in times)) return new Response('{}', {status: 404});
+      return new Response(JSON.stringify({tx_id: txid, tx_status: 'success', block_time: times[txid] / 1000}));
+    }) as unknown as typeof fetch;
+    return {transport, asked};
+  }
+  const fresh = (db: any) => db.sql.prepare("UPDATE campaign_like_state SET value = 0 WHERE key = 'checked_at'").run();
+
+  it('parses like events and rejects other contracts', () => {
+    const e = likeEvent(1, 6365, 'SP2GSYJD8NKHY39Q91SM7D8ZCD2B29BPPWZE6Y7XX', true, 1);
+    expect(parseLikeEvent(e)).toEqual({txid: likeTx(1), eventIndex: 0, id: 6365, listener: 'SP2GSYJD8NKHY39Q91SM7D8ZCD2B29BPPWZE6Y7XX', liked: true, total: 1});
+    expect(parseLikeEvent({...e, contract_log: {...e.contract_log, contract_id: 'SPX.other'}})).toBeNull();
+  });
+
+  it('ranks by likes with plays alongside, lists liked songs with no plays, and follows unlikes', async () => {
+    const db = database();
+    play(db, 6400, 'SPA', START + DAY);
+    play(db, 6400, 'SPB', START + DAY);
+    play(db, 6400, 'SPC', START + DAY);
+    play(db, 6401, 'SPA', START + DAY);
+    ready(db);
+    const log = [
+      likeEvent(1, 6401, 'SPA', true, 1), likeEvent(2, 6401, 'SPB', true, 2), likeEvent(3, 6400, 'SPA', true, 1),
+      likeEvent(4, 6402, 'SPA', true, 1), likeEvent(5, 6401, 'SPC', true, 3), likeEvent(6, 6401, 'SPB', false, 2),
+      likeEvent(7, 315, 'SPA', true, 50)                      // an older song: not entered
+    ];
+    fresh(db);
+    expect(await refreshLikes({DB: db}, chain(log).transport, NOW)).toBe(true);
+    const result = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
+    expect(result.songs.map(s => [s.id, s.likes, s.plays])).toEqual([[6401, 2, 1], [6400, 1, 3], [6402, 1, 0]]);
+    expect(result.songs[2].holder).toBeNull();
+    expect(result.totals).toMatchObject({songs: 3, likes: 4, plays: 4});
+    expect(result.complete).toBe(true);
+    const byPlays = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW, 200, 'plays');
+    expect(byPlays.songs.map(s => s.id)).toEqual([6400, 6401, 6402]);
+    expect(byPlays.sort).toBe('plays');
+  });
+
+  it('copies only new events on later refreshes and waits between them', async () => {
+    const db = database();
+    ready(db);
+    const log = Array.from({length: 60}, (_, i) => likeEvent(i + 1, 6400 + (i % 3), 'SP' + i, true, Math.floor(i / 3) + 1));
+    fresh(db);
+    const first = chain(log);
+    expect(await refreshLikes({DB: db}, first.transport, NOW)).toBe(true);
+    expect(first.asked.length).toBe(2);
+    expect(Number(db.sql.prepare('SELECT COUNT(*) AS n FROM campaign_like_events').get().n)).toBe(60);
+    expect(Number(db.sql.prepare('SELECT MIN(pos) AS lo FROM campaign_like_events').get().lo)).toBe(1);
+    log.push(likeEvent(61, 6400, 'SPNEW', true, 21));
+    const soon = chain(log);
+    await refreshLikes({DB: db}, soon.transport, NOW + 1000);
+    expect(soon.asked).toEqual([]);                          // throttled
+    const later = chain(log);
+    await refreshLikes({DB: db}, later.transport, NOW + 60_000);
+    expect(later.asked.length).toBe(1);
+    expect(Number(db.sql.prepare('SELECT MAX(pos) AS hi FROM campaign_like_events').get().hi)).toBe(61);
+  });
+
+  it('a long first copy resumes from the oldest gap and leaves no holes', async () => {
+    const db = database();
+    ready(db);
+    const log = Array.from({length: 160}, (_, i) => likeEvent(i + 1, 6400, 'SP' + i, true, i + 1));
+    const count = () => Number(db.sql.prepare('SELECT COUNT(*) AS n FROM campaign_like_events').get().n);
+    fresh(db);
+    expect(await refreshLikes({DB: db}, chain(log).transport, NOW)).toBe(false);   // newest 50 + oldest 50
+    expect(count()).toBe(100);
+    // Each later call fills the oldest gap (50 more) until it meets the newest page.
+    expect(await refreshLikes({DB: db}, chain(log).transport, NOW + 30_000)).toBe(false);
+    expect(count()).toBe(150);
+    expect(await refreshLikes({DB: db}, chain(log).transport, NOW + 60_000)).toBe(true);
+    expect(count()).toBe(160);
+    const positions = db.sql.prepare('SELECT pos FROM campaign_like_events ORDER BY pos').all().map((r: any) => Number(r.pos));
+    expect(positions).toEqual(Array.from({length: 160}, (_, i) => i + 1));
+    expect((await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW)).songs[0].likes).toBe(160);
+  });
+
+  it('a failed read is not reported as complete', async () => {
+    const db = database();
+    ready(db);
+    fresh(db);
+    const failing = (async () => new Response('busy', {status: 503})) as unknown as typeof fetch;
+    expect(await refreshLikes({DB: db}, failing, NOW)).toBe(false);
+    expect((await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW)).complete).toBe(false);
+  });
+
+  it('after the close, likes count only up to 22 Dec 23:59 UTC', async () => {
+    const db = database();
+    ready(db);
+    const log = [likeEvent(1, 6400, 'SPA', true, 1), likeEvent(2, 6400, 'SPB', true, 2), likeEvent(3, 6400, 'SPC', true, 3)];
+    fresh(db);
+    await refreshLikes({DB: db}, chain(log).transport, NOW);
+    const AFTER = Date.UTC(2026, 11, 24);
+    // Before the close: all likes count, no times needed.
+    expect((await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW)).songs[0].likes).toBe(3);
+    // After it: untimed likes do not count yet and the result says it is not complete.
+    const pending = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, AFTER);
+    expect(pending.songs).toEqual([]);
+    expect(pending.complete).toBe(false);
+    const times = {[likeTx(1)]: Date.UTC(2026, 11, 10), [likeTx(2)]: Date.UTC(2026, 11, 22, 23, 59, 30), [likeTx(3)]: Date.UTC(2026, 11, 23, 0, 0, 5)};
+    const enteredNew = {sql: '(p.song_id >= ?)', args: [6351]};
+    expect(await fillLikeTimes({DB: db}, enteredNew, chain(log, times).transport)).toBe(3);
+    const closed = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, AFTER);
+    expect(closed.songs.map(s => [s.id, s.likes])).toEqual([[6400, 2]]);
+    expect(closed.complete).toBe(true);
+  });
+
+  it('the endpoint refreshes likes and accepts sort=plays', async () => {
+    const db = database();
+    play(db, 6400, 'SPA', START + DAY);
+    play(db, 6400, 'SPB', START + DAY);
+    ready(db);
+    fresh(db);
+    const {transport} = chain([likeEvent(1, 6401, 'SPA', true, 1)]);
+    const get = async (q = '') => (await handleTopPlays(new Request('https://xtrata.xyz/api/campaigns/zeroauth/top-plays' + q), {DB: db}, 'zeroauth', {transport, now: NOW})).json();
+    expect((await get()).songs.map((s: any) => s.id)).toEqual([6401, 6400]);
+    expect((await get('?sort=plays')).songs.map((s: any) => s.id)).toEqual([6400, 6401]);
+    const bad = await handleTopPlays(new Request('https://xtrata.xyz/x?sort=votes'), {DB: db}, 'zeroauth', {transport, now: NOW});
+    expect(bad.status).toBe(400);
   });
 });
