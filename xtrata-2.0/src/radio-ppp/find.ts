@@ -39,6 +39,16 @@ export function artistsOf(songs: Song[]): ArtistCount[] {
 }
 
 /**
+ * The newest songs first (inscription numbers are minted in order, so the highest numbers are the latest releases).
+ * `limit` caps how many are returned.
+ */
+export function latestSongs(songs: Song[], limit = LATEST_SHOWN): Song[] {
+  return songs.slice().sort((a, b) => b.id - a.id).slice(0, Math.max(0, limit));
+}
+export const LATEST_SHOWN = 10;
+export const LATEST_MAX = 50;
+
+/**
  * Songs matching what was typed: every word must appear in the title, the artist or the number ("#123" or "123").
  * `artist` narrows to one artist first. Title matches come before artist-only matches. Nothing typed and no artist: none.
  */
@@ -85,6 +95,11 @@ export interface FindDeps {
   leaveAlbum?(): void;
   /** Where the artist names go when they are not drawn under the search box (the radio page's Browse: below the albums). */
   artistsMount?: HTMLElement;
+  /**
+   * Latest releases: play the newest song (no id) or the picked one, then carry on to older releases. When absent,
+   * the list still shows and a tap plays just that song.
+   */
+  playLatest?(id?: number): void;
 }
 
 const el = (tag: string, cls = '', text = '') => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
@@ -102,8 +117,18 @@ export function createFindBox(mount: HTMLElement, deps: FindDeps) {
   const status = el('div', 'hint'), chips = el('div', 'find-artists' + (deps.grid ? ' find-artists--grid' : '')), list = el('ol', 'likesList find-list');
   status.setAttribute('role', 'status');
   const tools = el('div', 'likesTools'); tools.append(input);
-  if (deps.artistsMount) { mount.replaceChildren(tools, status, list); deps.artistsMount.replaceChildren(chips); }
-  else mount.replaceChildren(tools, status, chips, list);
+  // Latest releases: shown while nothing is typed and no artist is picked, newest first.
+  const latest = el('section', 'find-latest');
+  latest.id = 'latest';
+  latest.setAttribute('aria-label', 'Latest releases');
+  const latestHead = el('div', 'find-latest-head'), latestList = el('ol', 'likesList find-list find-latest-list');
+  const latestMore = el('button', 'find-latest-more') as HTMLButtonElement; latestMore.type = 'button';
+  latest.append(latestHead, latestList, latestMore);
+  let latestShown = LATEST_SHOWN;
+  latestMore.onclick = () => { latestShown = Math.min(LATEST_MAX, latestShown + LATEST_SHOWN); paint(); };
+  if (deps.artistsMount) { mount.replaceChildren(tools, status, latest, list); deps.artistsMount.replaceChildren(chips); }
+  else mount.replaceChildren(tools, status, latest, chips, list);
+  latest.hidden = true;
   input.oninput = () => { query = input.value; paint(); };
 
   function load() {
@@ -121,14 +146,14 @@ export function createFindBox(mount: HTMLElement, deps: FindDeps) {
         back.type = 'button'; back.onclick = () => deps.leaveAlbum!();
         status.append(' ', back);
       }
-      chips.replaceChildren(); list.replaceChildren(); return;
+      chips.replaceChildren(); list.replaceChildren(); latest.hidden = true; latestList.replaceChildren(); return;
     }
-    if (state === 'idle') { status.textContent = ''; return; }
-    if (state === 'loading') { status.textContent = 'Loading the catalogue…'; return; }
+    if (state === 'idle') { status.textContent = ''; latest.hidden = true; latestList.replaceChildren(); return; }
+    if (state === 'loading') { status.textContent = 'Loading the catalogue…'; latest.hidden = true; latestList.replaceChildren(); return; }
     if (state === 'failed' || !songs) {
       status.textContent = 'The catalogue is unavailable right now. ';
       const again = el('button', '', 'Try again') as HTMLButtonElement; again.type = 'button'; again.onclick = () => { state = 'idle'; load(); };
-      status.append(again); chips.replaceChildren(); list.replaceChildren();
+      status.append(again); chips.replaceChildren(); list.replaceChildren(); latest.hidden = true; latestList.replaceChildren();
       return;
     }
     const artists = artistsOf(songs);
@@ -158,16 +183,34 @@ export function createFindBox(mount: HTMLElement, deps: FindDeps) {
     }
     const found = findSongs(songs, query, artist);
     const now = deps.current();
-    list.replaceChildren(...found.songs.map((s) => {
+    const row = (s: Song, play: () => void, title: string) => {
       const li = el('li', 'lrow' + (s.id === now ? ' now' : ''));
       const b = el('button', 'lt', s.title) as HTMLButtonElement;
-      b.type = 'button'; b.title = `Play “${s.title}”${s.artist ? ` by ${s.artist}` : ''}`;
-      b.onclick = () => deps.play(s.id);
+      b.type = 'button'; b.title = title;
+      b.onclick = play;
       if (deps.explicit?.(s.id)) { const e = el('span', 'exp', 'E'); e.title = 'Explicit lyrics: only plays when you choose it'; b.append(' ', e); }
       if (deps.liked?.(s.id)) { const h = el('span', 'find-liked', '♥'); h.title = 'You like this song'; h.setAttribute('role', 'img'); h.setAttribute('aria-label', 'Liked'); li.append(b, h); } else li.append(b);
       li.append(el('span', 'find-by', `${s.artist ? s.artist + ' · ' : ''}#${s.id}`));
       return li;
-    }));
+    };
+    list.replaceChildren(...found.songs.map((s) => row(s, () => deps.play(s.id), `Play “${s.title}”${s.artist ? ` by ${s.artist}` : ''}`)));
+    // Latest releases, while nothing is being searched: newest first, and playing from one carries on to older ones.
+    const browsing = !query.trim() && !artist;
+    latest.hidden = !browsing || !songs.length;
+    if (latest.hidden) { latestHead.replaceChildren(); latestList.replaceChildren(); }
+    else {
+      const fromLatest = (id?: number) => (deps.playLatest ? deps.playLatest(id) : id != null ? deps.play(id) : undefined);
+      const newest = latestSongs(songs, latestShown);
+      const go = el('button', 'find-latest-play', '▶ Play newest first') as HTMLButtonElement;
+      go.type = 'button'; go.title = 'Start at the newest release and work back through older ones';
+      go.onclick = () => fromLatest(deps.playLatest ? undefined : newest[0]?.id);
+      latestHead.replaceChildren(el('h4', 'find-latest-title', 'Latest releases'), go);
+      latestList.replaceChildren(...newest.map((s) => row(s, () => fromLatest(s.id),
+        `Play “${s.title}”${s.artist ? ` by ${s.artist}` : ''}${deps.playLatest ? ', then older releases' : ''}`)));
+      const more = Math.min(LATEST_MAX, songs.length) > latestShown;
+      latestMore.hidden = !more;
+      latestMore.textContent = 'Show more';
+    }
     status.textContent = !query.trim() && !artist ? `${songs.length.toLocaleString()} songs by ${artists.length.toLocaleString()} artists. Search, or pick an artist.`
       : found.total === 0 ? 'Nothing matches. Try fewer words, or pick an artist.'
       : found.total > found.songs.length ? `Showing ${found.songs.length} of ${found.total.toLocaleString()}. Type more to narrow it down.`

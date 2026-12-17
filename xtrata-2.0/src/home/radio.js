@@ -725,6 +725,9 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
   // sequence per band). Neither shuffle nor loop persists across visits —
   // the heart (likes) is the only remembered button.
   let shuffleMode = false;
+  // CHAIN's running order: 'old' walks every song oldest first; 'new' starts at the newest release and works back
+  // (the "Newest first" station, and the radio page's Latest releases). Like shuffle, it is not remembered across visits.
+  let chainOrder = 'old';
   // Samples (the pay-per-play page, while nothing can be paid): every song plays only its opening, then the next
   // one starts. The opening is 30 seconds, or half of a song shorter than a minute: exactly where a paid play would
   // begin, so a sample is never a play. No jumping within a song. `sampleFree` is a song already past that point
@@ -755,6 +758,7 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
     albumCover: giftPlayer && albumCoverUrl ? { url: albumCoverUrl, tokenId: giftPlayer.cover } : null,
     likesStatus: chainState?.snapshot().status || 'disconnected', likesRetryAt: chainState?.snapshot().retryAt, likesCheckedAt: chainState?.snapshot().checkedAt, band, preset, nowPlaying, likes: chainState ? chainState.snapshot().likes.slice() : [], volumeStep,
     shuffle: shuffleMode,
+    order: chainOrder,
     sample: sampling(),
     // What is cued to follow this song (the radio page's "Up next"); null while nothing is cued.
     upNext: upNextView(),
@@ -902,7 +906,7 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
     band = next;
     persistExtras();
     if (on) {
-      writeScreen(band === 'gift' ? 'BAND: GIFT — ' + String(giftPlayer?.title || '').toUpperCase().slice(0, 28) : band === 'fm' ? 'BAND: FM — CURATED + CHAIN' : band === 'liked' ? (likes.length ? 'BAND: LIKED — YOUR STATION' : 'BAND: LIKED — CONNECT WALLET / LIKE ON-CHAIN') : 'BAND: CHAIN — FULL EXPLORATION');
+      writeScreen(band === 'gift' ? 'BAND: GIFT — ' + String(giftPlayer?.title || '').toUpperCase().slice(0, 28) : band === 'fm' ? 'BAND: FM — CURATED + CHAIN' : band === 'liked' ? (likes.length ? 'BAND: LIKED — YOUR STATION' : 'BAND: LIKED — CONNECT WALLET / LIKE ON-CHAIN') : chainOrder === 'new' && !shuffleMode ? 'BAND: CHAIN — NEWEST FIRST' : 'BAND: CHAIN — FULL EXPLORATION');
       sectionTimers.push(window.setTimeout(() => { if (currentTrackInfo) tickerStep(); }, 1600));
       // The current song keeps playing — only what's CUED changes.
       requeueForMode();
@@ -1055,6 +1059,18 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
     }
     emit();
   };
+
+  /** CHAIN's running order: 'old' (oldest first) or 'new' (newest first). What is cued re-cues; the song on air carries on. */
+  const setOrder = (next) => {
+    const value = next === 'new' ? 'new' : 'old';
+    if (value === chainOrder) return;
+    chainOrder = value;
+    if (on && band === 'chain') requeueForMode();
+    emit();
+  };
+  /** The newest song the radio would play: the head of CHAIN's newest-first order, skipping known duds and explicit songs. */
+  const newestSong = () => knownPool.slice().sort((a, b) => Number(b) - Number(a))
+    .find((id) => trackCache.get(id) !== null && !isCoolingDown(id) && !isExplicit(id)) || null;
 
   const setLoop = (nextOn) => {
     player.loop = Boolean(nextOn);
@@ -1222,12 +1238,12 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
   };
   // Ordered pool for shuffle-OFF playback: liked band follows your saved list;
   // FM plays the curated order (then known chain songs ascending, preset ALL);
-  // CHAIN walks every known song by ascending id.
+  // CHAIN walks every known song by ascending id, or by descending id when it plays newest first.
   const sequentialPool = () => {
     if (band === 'gift' && giftPlayer) return giftPlayer.tracks.slice();
     if (band === 'liked') return orderLiked(chainState.snapshot().likes.map((l) => String(l.tokenId)));
     const known = knownPool.slice().sort((a, b) => Number(a) - Number(b));
-    if (band === 'chain') return known;
+    if (band === 'chain') return chainOrder === 'new' ? known.reverse() : known;
     if (preset === 'music') return playlist.slice();
     const curatedSet = new Set(playlist);
     return [...playlist, ...known.filter((id) => !curatedSet.has(id))];
@@ -1280,7 +1296,9 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
         // so walking from index 0 burned every tune attempt on duds; starting
         // anywhere keeps in-order behaviour (walk onward from the seed) while
         // giving each session a different playlist.
-        const start = cur ? pool.indexOf(cur) : (band === 'gift' ? -1 : Math.floor(Math.random() * pool.length) - 1);
+        // Newest first always begins at the newest release: that is the point of it.
+        const fromTop = band === 'gift' || (band === 'chain' && chainOrder === 'new');
+        const start = cur ? pool.indexOf(cur) : (fromTop ? -1 : Math.floor(Math.random() * pool.length) - 1);
         const playableCount = pool.reduce((n, id) => n + (trackCache.get(id) === null ? 0 : 1), 0);
         const walk = (skipPlayed) => {
           for (let step = 1; step <= pool.length; step += 1) {
@@ -1961,6 +1979,22 @@ export const initXtrataRadio = ({ tokenIds = [], mount = null, resumePlayback = 
     setLoop, toggleLoop: () => setLoop(!player.loop),
     getState: () => stateSnapshot(),
     unlike: (id) => openOnchainLikes(id),
+    setOrder,
+    /**
+     * Latest releases: switch to CHAIN, newest first, in order, and play `id` (a song the listener picked from the
+     * latest list) or else the newest song. The radio then carries on to the next older song, and the next.
+     * Goes through api.playToken, so an album lock and the explicit-lyrics question still apply.
+     */
+    playLatest: (id) => {
+      if (gated()) { writeScreen(LOCKED_TEXT); return; }
+      shuffleMode = false;
+      chainOrder = 'new';
+      setBand('chain');
+      const target = id != null && /^\d{1,9}$/.test(String(id)) ? String(id) : newestSong();
+      if (target) api.playToken(target);
+      else if (!on) switchOn();   // the song list is still loading: a fresh start begins at the newest anyway
+      emit();
+    },
     playToken: (id) => {
       if (!allowed(id)) { writeScreen(LOCKED_TEXT); return; }
       forcedNext = String(id);

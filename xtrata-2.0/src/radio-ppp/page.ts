@@ -2340,6 +2340,12 @@ function start(root: HTMLElement) {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('catalogue unavailable'))))
       .then((d) => buildSongs(d?.tracks, (id, raw) => ({ title: radioTitle(id, placeholder(raw.title) ? '' : raw.title!), artist: radioArtist(id, raw.artist || '') }))),
     play: (id) => { (window as any).XtrataRadio?.playToken?.(id); },
+    // Latest releases: the radio's "Newest first" (src/home/radio.js playLatest), or just the song on an older radio.
+    playLatest: (id) => {
+      const radio = (window as any).XtrataRadio;
+      if (radio?.playLatest) radio.playLatest(id);
+      else if (id != null) radio?.playToken?.(id);
+    },
     current: () => { const n = Number((window as any).XtrataRadio?.getState?.()?.nowPlaying?.tokenId); return Number.isSafeInteger(n) ? n : null; },
     locked: () => !!ppp.snapshot().albumLock?.locked,
     explicit: (id) => !!(window as any).XtrataRadio?.isExplicit?.(id),
