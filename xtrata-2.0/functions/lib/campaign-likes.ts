@@ -118,7 +118,7 @@ export async function refreshLikes(env: StatsEnv, transport: typeof fetch = fetc
 }
 
 /** Looks up block times for like events of the given songs that have none. Returns how many were filled. */
-export async function fillLikeTimes(env: StatsEnv, songFilter: {sql: string; args: number[]}, transport: typeof fetch = fetch, max = 10): Promise<number> {
+export async function fillLikeTimes(env: StatsEnv, songFilter: {sql: string; args: Array<number | string>}, transport: typeof fetch = fetch, max = 10): Promise<number> {
   const db = env.DB!;
   if (max < 1) return 0;
   await ensureLikeTables(db);
@@ -144,7 +144,7 @@ export async function fillLikeTimes(env: StatsEnv, songFilter: {sql: string; arg
  * copied event counts (none can be later than a close that has not happened). After it, an event
  * counts only once its time is known to be before the close; `untimed` says how many are pending.
  */
-export async function songLikes(env: StatsEnv, songFilter: {sql: string; args: number[]}, to: number | null, now = Date.now()): Promise<{likes: Map<number, number>; untimed: number}> {
+export async function songLikes(env: StatsEnv, songFilter: {sql: string; args: Array<number | string>}, to: number | null, now = Date.now()): Promise<{likes: Map<number, number>; untimed: number}> {
   const db = env.DB!;
   await ensureLikeTables(db);
   const open = to === null || now < to;

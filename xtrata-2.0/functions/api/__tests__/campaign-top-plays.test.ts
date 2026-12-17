@@ -82,7 +82,7 @@ describe('campaign top plays', () => {
     const entered = await readTopPlays({DB: db}, campaign({entries: [10, 30]}), NOW);
     expect(entered.songs.map(s => [s.id, s.plays])).toEqual([[10, 2], [30, 1]]);
     expect(entered.totals.plays).toBe(3);
-    expect(entered.entry).toEqual({firstSong: null, songs: [10, 30]});
+    expect(entered.entry).toMatchObject({firstSong: null, songs: [10, 30]});
     const newOnly = await readTopPlays({DB: db}, campaign({firstSong: 20}), NOW);
     expect(newOnly.songs.map(s => s.id)).toEqual([20, 30]);
     const newOrPicked = await readTopPlays({DB: db}, campaign({firstSong: 30, entries: [10]}), NOW);
@@ -114,7 +114,7 @@ describe('campaign top plays', () => {
     const result = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
     expect(result.songs.map(s => [s.id, s.plays, s.listeners])).toEqual([[6351, 2, 2], [6366, 1, 1]]);
     expect(result.window).toEqual({from: '2026-12-03T00:00:00.000Z', to: '2026-12-23T00:00:00.000Z'});
-    expect(result.entry).toEqual({firstSong: 6351, songs: null});
+    expect(result.entry).toEqual({firstSong: 6351, songs: null, excludedArtists: ['Xtrata Arcade'], excludedSongs: [6356]});
   });
 
   it('serves public, CORS-open JSON and rejects bad requests', async () => {
@@ -353,5 +353,45 @@ describe('campaign likes', () => {
     expect((await get('?sort=plays')).songs.map((s: any) => s.id)).toEqual([6400, 6401]);
     const bad = await handleTopPlays(new Request('https://xtrata.xyz/x?sort=votes'), {DB: db}, 'zeroauth', {transport, now: NOW});
     expect(bad.status).toBe(400);
+  });
+});
+
+describe('campaign staff songs', () => {
+  const catalogue = (db: any, id: number, title: string, artist: string) =>
+    db.sql.prepare("INSERT INTO radio_metadata(token_id, title, artist, checked_at, status) VALUES(?, ?, ?, 1, 'ready')").run(id, title, artist);
+  const likeEvent = (n: number, song: number) => ({
+    event_index: 0, event_type: 'smart_contract_log', tx_id: '0x' + (2_000_000 + n).toString(16).padStart(64, '0'),
+    contract_log: {contract_id: LIKES_CONTRACT, topic: 'print', value: {repr: `(tuple (event "radio-like") (id u${song}) (liked true) (listener 'SPL${n}) (total u1) (version u1))`}}
+  });
+
+  it('leaves out staff songs by id and by catalogue artist, for plays and likes', async () => {
+    const db = database();
+    catalogue(db, 6356, 'Arcade Dreams', 'Xtrata Arcade');
+    catalogue(db, 6370, 'Another One', '  xtrata arcade ');      // same artist, any case or spacing
+    catalogue(db, 6360, "Le train s'en va", '3ai3');
+    play(db, 6356, 'SPA', START + DAY);
+    play(db, 6370, 'SPA', START + DAY);
+    play(db, 6360, 'SPA', START + DAY);
+    play(db, 6371, 'SPA', START + DAY);                         // not catalogued yet, not staff: counted
+    ready(db);
+    db.sql.prepare("UPDATE campaign_like_state SET value = 0 WHERE key = 'checked_at'").run();
+    const log = [likeEvent(1, 6356), likeEvent(2, 6370), likeEvent(3, 6360)];
+    const transport = (async (url: string) => {
+      const u = new URL(String(url));
+      const offset = Number(u.searchParams.get('offset'));
+      return new Response(JSON.stringify({total: log.length, results: [...log].reverse().slice(offset, offset + 50)}));
+    }) as unknown as typeof fetch;
+    await refreshLikes({DB: db}, transport, NOW);
+    const result = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
+    expect(result.songs.map(s => [s.id, s.likes, s.plays])).toEqual([[6360, 1, 1], [6371, 0, 1]]);
+    expect(result.totals).toMatchObject({songs: 2, plays: 2, likes: 1});
+  });
+
+  it('the id list keeps a known staff song out before it is catalogued', async () => {
+    const db = database();
+    play(db, 6356, 'SPA', START + DAY);
+    ready(db);
+    const result = await readTopPlays({DB: db}, CAMPAIGNS.zeroauth, NOW);
+    expect(result.songs).toEqual([]);
   });
 });

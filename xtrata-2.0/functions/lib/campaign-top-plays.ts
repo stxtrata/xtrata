@@ -36,6 +36,13 @@ export type Campaign = {
   firstSong: number | null;
   /** Songs entered by hand (ids on the current core), on top of firstSong. null = none. */
   entries: number[] | null;
+  /**
+   * Staff songs are not entered. Inscriptions come from per-job wizard wallets, so the creator
+   * address cannot tell staff apart: songs are left out by catalogue artist name (case-insensitive,
+   * from radio_metadata) and by id, so a known staff song stays out even before it is catalogued.
+   */
+  excludeArtists: string[];
+  excludeSongs: number[];
   /** Shown to the partner so they can explain the numbers on their page. */
   rules: string;
 };
@@ -52,8 +59,11 @@ export const CAMPAIGNS: Record<string, Campaign> = {
     // #6351 the first after it (3 Dec 08:57 UTC), read from the core's mint log.
     firstSong: 6351,
     entries: null,
+    // Xtrata team releases do not compete. #6356 is "Arcade Dreams" by Xtrata Arcade.
+    excludeArtists: ['Xtrata Arcade'],
+    excludeSongs: [6356],
     rules: 'Songs inscribed on Xtrata from 3 Dec 2026 (inscription #6351 onwards) are entered. Likes and plays count from ' +
-      '3 Dec 00:00 to 22 Dec 23:59 UTC. likes are on-chain likes in the Xtrata radio likes contract (one per listener wallet, and an unlike removes it); ' +
+      '3 Dec 00:00 to 22 Dec 23:59 UTC. Songs by the Xtrata team (such as Xtrata Arcade) are not entered. likes are on-chain likes in the Xtrata radio likes contract (one per listener wallet, and an unlike removes it); ' +
       'songs are ranked by likes, then plays (add ?sort=plays to rank by plays). ' +
       'A play counts once a listener has heard 30 seconds of a song; each one is a paid receipt on Stacks. ' +
       'listeners is the number of different listeners (a player counts as the main wallet it is linked to).'
@@ -100,7 +110,7 @@ export type TopPlays = {
   complete: boolean;
   updated: string;
   /** Lowest song id entered (null = no lower limit) and any songs entered by hand. */
-  entry: {firstSong: number | null; songs: number[] | null};
+  entry: {firstSong: number | null; songs: number[] | null; excludedArtists: string[]; excludedSongs: number[]};
   totals: {songs: number; plays: number; listeners: number; likes: number};
   songs: TopPlaysSong[];
 };
@@ -132,7 +142,7 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
   const db = env.DB;
   if (!db) throw Error('Missing D1 binding');
   const filterInfo = enteredFilter(campaign);
-  const {entries, firstSong, sql: enteredSql, args: enteredArgs} = filterInfo;
+  const {entries, firstSong, excludeArtists, excludeSongs, sql: enteredSql, args: enteredArgs} = filterInfo;
   // The window is half-open: [from, to). A play whose time is not known yet is not counted until
   // it has been looked up (see fillPlayTimes); `complete` stays false meanwhile.
   const where = ['p.core = ?', 'p.block_time IS NOT NULL', 'p.block_time >= ?'];
@@ -191,7 +201,7 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
     sort,
     complete: status === 'ready' && untimedPlays === 0 && likesCopied && liked.untimed === 0,
     updated: new Date(now).toISOString(),
-    entry: {firstSong, songs: entries},
+    entry: {firstSong, songs: entries, excludedArtists: excludeArtists, excludedSongs: excludeSongs},
     totals: {
       songs: all.length,
       plays: Number(total.plays ?? 0),
@@ -217,16 +227,26 @@ export async function readTopPlays(env: StatsEnv, campaign: Campaign, now = Date
   };
 }
 
-/** Which songs are entered: a new song (id >= firstSong) or one entered by hand. Neither set = every song. */
+/**
+ * Which songs are entered: a new song (id >= firstSong) or one entered by hand (neither set = every
+ * song), minus staff songs (by id, or by catalogue artist). Used for plays and likes alike.
+ */
 function enteredFilter(campaign: Campaign) {
   const entries = campaign.entries?.filter(id => Number.isSafeInteger(id) && id >= 0) ?? null;
   const firstSong = campaign.firstSong !== null && Number.isSafeInteger(campaign.firstSong) ? campaign.firstSong : null;
+  const excludeSongs = (campaign.excludeSongs ?? []).filter(id => Number.isSafeInteger(id) && id >= 0);
+  const excludeArtists = (campaign.excludeArtists ?? []).map(a => a.trim().toLowerCase()).filter(Boolean);
   const parts: string[] = [];
-  const args: number[] = [];
+  const args: Array<number | string> = [];
   if (firstSong !== null) { parts.push('p.song_id >= ?'); args.push(firstSong); }
   if (entries?.length) { parts.push(`p.song_id IN (${entries.map(() => '?').join(',')})`); args.push(...entries); }
-  const sql = parts.length ? `(${parts.join(' OR ')})` : entries ? '0' : '1';
-  return {entries, firstSong, sql, args};
+  let sql = parts.length ? `(${parts.join(' OR ')})` : entries ? '0' : '1';
+  if (excludeSongs.length) { sql += ` AND p.song_id NOT IN (${excludeSongs.map(() => '?').join(',')})`; args.push(...excludeSongs); }
+  if (excludeArtists.length) {
+    sql += ` AND p.song_id NOT IN (SELECT token_id FROM radio_metadata WHERE lower(trim(artist)) IN (${excludeArtists.map(() => '?').join(',')}))`;
+    args.push(...excludeArtists);
+  }
+  return {entries, firstSong, excludeSongs, excludeArtists: campaign.excludeArtists ?? [], sql: `(${sql})`, args};
 }
 
 /**
