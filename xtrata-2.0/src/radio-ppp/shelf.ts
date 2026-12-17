@@ -1,5 +1,5 @@
 /**
- * "My albums" on the radio page: every album in the listener's numbered wallets (server: GET /radio/gift/shelf).
+ * "Your albums" on the radio page: every album in the listener's numbered wallets (server: GET /radio/gift/shelf).
  * Search, sort, pin and recent all work on the device, over as many albums as the listener holds. Choosing one opens its
  * wallet; the radio then plays that album as the current looping playlist. Pins and recents are public, per-device
  * conveniences kept in local storage.
@@ -102,7 +102,7 @@ export function createShelf(deps: ShelfDeps) {
     pinOnly.setAttribute('aria-pressed', String(pinnedOnly));
 
     const parts: HTMLElement[] = [];
-    if (s.slot > 0) parts.push(button('← My player', () => deps.open(0), 'quiet'));
+    if (s.slot > 0) parts.push(button('← Your player', () => deps.open(0), 'quiet'));
     if (!list.length) parts.push(el('p', 'No album matches that.', 'ppp-mute'));
     else {
       const ol = el('ul', '', 'ppp-shelf-list');

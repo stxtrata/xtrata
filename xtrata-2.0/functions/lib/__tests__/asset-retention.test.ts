@@ -72,7 +72,7 @@ describe.skipIf(!sqliteAvailable)('asset retention', () => {
   });
 });
 
-describe.skipIf(!sqliteAvailable)('Keep my files route', () => {
+describe.skipIf(!sqliteAvailable)('Keep your files route', () => {
   it('extends an undeployed draft once by 14 days, then refuses; refuses committed collections', async () => {
     const { onRequest: retention } = await import('../../collections/[collectionId]/retention');
     const f = await fixture();

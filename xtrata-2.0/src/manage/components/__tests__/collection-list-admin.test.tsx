@@ -22,7 +22,7 @@ describe('collection picker', () => {
     await screen.findByText('Audionauts 1.0');
     expect(listUrls()[0]).not.toContain('artistAddress');
     expect(screen.getByText(CREATOR)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Show only my collections' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show only your collections' }));
     await waitFor(() => expect(listUrls().at(-1)).toContain(`artistAddress=${OWNER}`));
   });
 
@@ -32,6 +32,6 @@ describe('collection picker', () => {
     await screen.findByText('Audionauts 1.0');
     expect(listUrls()[0]).toContain(`artistAddress=${CREATOR}`);
     expect(screen.queryByRole('button', { name: "Show every creator's collections" })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Show only my collections' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Show only your collections' })).toBeNull();
   });
 });

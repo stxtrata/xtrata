@@ -431,7 +431,7 @@
       home: 'Xtrata — Create something the internet cannot forget',
       inscribe: 'Inscribe — Xtrata',
       xplorer: 'Xtrata Xplorer',
-      'my-wallet': 'My Wallet — Xtrata',
+      'my-wallet': 'Your Wallet — Xtrata',
       market: 'Market — Xtrata',
       drops: 'Drops — Sponsored claims, zero network fees — Xtrata',
       wizard: 'Inscription Wizard — Xtrata'
@@ -10332,7 +10332,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
 
       // Market escrow is still seller-controlled ownership. Load it alongside
       // direct NFT holdings so a listed inscription never disappears from the
-      // seller's My Wallet view.
+      // seller's Your Wallet view.
       void refreshWalletMarketListings(viewingAddress);
 
       setStatus(dom.walletGridStatus, '<strong>Grid</strong> loading wallet holdings', 'loading', 'blue');
@@ -11303,7 +11303,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
       return true;
     };
 
-    // Default My Wallet view: a connected wallet WITH inscriptions opens its
+    // Default Your Wallet view: a connected wallet WITH inscriptions opens its
     // own latest page; otherwise Music by Various, so there's always content.
     const openMyWalletDefaultView = async () => {
       let openedOwnWallet = false;
@@ -11694,7 +11694,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
       const retry = document.createElement('button');
       retry.type = 'button';
       retry.className = 'market-chip';
-      retry.textContent = 'Pay my own network fee instead';
+      retry.textContent = 'Pay your own network fee instead';
       retry.addEventListener('click', () => {
         void marketBuy(listing, { forceSelfPaid: true });
       });
@@ -11750,7 +11750,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
         const payOwn = document.createElement('button');
         payOwn.type = 'button';
         payOwn.className = 'market-chip';
-        payOwn.textContent = 'Pay my own network fee instead';
+        payOwn.textContent = 'Pay your own network fee instead';
         payOwn.addEventListener('click', () => {
           void marketBuy(listing, { forceSelfPaid: true });
         });
@@ -13061,7 +13061,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
         const emptyMessage = {
           loading: 'loading listings…',
           failed: 'could not load listings.',
-          ready: 'no live listings right now — list one from My Wallet.'
+          ready: 'no live listings right now — list one from Your Wallet.'
         }[marketState.listingsPhase] ?? 'loading listings…';
         marketDom.status.innerHTML = `<span><strong>Market</strong> ${emptyMessage}</span>`;
         return;
@@ -15921,7 +15921,7 @@ const openCuratedGallery = async (galleryId, options = {}) => {
       void jumpToRandomInscription();
     });
 
-    // Grid keyboard navigation (Xplorer + My Wallet): ←/→ turn pages, ↑/↓ move
+    // Grid keyboard navigation (Xplorer + Your Wallet): ←/→ turn pages, ↑/↓ move
     // the selection. Skipped while typing, while the fullscreen viewer is open
     // (it has its own arrow handling), or with modifier keys held.
     document.addEventListener('keydown', (event) => {

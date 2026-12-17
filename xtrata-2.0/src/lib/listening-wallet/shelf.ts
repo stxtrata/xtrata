@@ -1,5 +1,5 @@
 /**
- * "My albums": the albums a listener holds in their numbered wallets. A listener may hold hundreds, so everything
+ * "Your albums": the albums a listener holds in their numbered wallets. A listener may hold hundreds, so everything
  * here is plain data in, plain data out: search, sort, pin and recent, with no limit on how many albums there are.
  */
 import type { PlayerView } from './gift-players';

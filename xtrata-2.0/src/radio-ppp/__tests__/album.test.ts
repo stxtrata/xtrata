@@ -88,7 +88,7 @@ describe('an open album is a player', () => {
     expect(h.radio.toggleLike).toHaveBeenCalled();
   });
 
-  it('out of plays: one button adds plays from My player, counted in plays', async () => {
+  it('out of plays: one button adds plays from Your player, counted in plays', async () => {
     const album = await open({ giftPlays: 0, balance: 3_000n, step: 'fund' });
     expect(text(album)).toContain("You've played this album out");
     expect(text(album.querySelector('.al-chip')!)).toBe('No plays left');
@@ -226,13 +226,13 @@ describe('an open album is a player', () => {
     expect((album.querySelector('.al-play') as HTMLButtonElement).disabled).toBe(false);
   });
 
-  it('More holds everything else: add plays, My music, the radio, sending music, this device', async () => {
+  it('More holds everything else: add plays, Your music, the radio, sending music, this device', async () => {
     const album = await open();
     buttonNamed(album, /^More/).click();
     expect(document.documentElement.dataset.sheet).toBe('more');
     const sheet = album.querySelector('.al-sheet')!;
     expect([...sheet.querySelectorAll('.al-topup')].map(text)).toEqual(['+100', '+250', '+500']);
-    expect(text(sheet)).toContain('Moved from My player · 831 plays there.');
+    expect(text(sheet)).toContain('Moved from Your player · 831 plays there.');
     buttonNamed(sheet, /This device/).click();
     expect(document.documentElement.dataset.sheet).toBe('device');
     expect((document.querySelector('.ppp-wallets') as HTMLDetailsElement).open).toBe(true);
@@ -244,9 +244,9 @@ describe('an open album is a player', () => {
     expect(called('openAlbum')).toEqual([[0]]);
   });
 
-  it('My music opens the albums with the radio above them', async () => {
+  it('Your music opens the albums with the radio above them', async () => {
     const album = await open();
-    buttonNamed(album, /My music/).click();
+    buttonNamed(album, /Your music/).click();
     expect(document.documentElement.dataset.sheet).toBe('music');
     expect(text(document.getElementById('sheetExtra')!)).toContain('Xtrata Radio');
   });
@@ -268,7 +268,7 @@ describe('an album arriving by link', () => {
     expect(text(document.querySelector('.ppp-key')!)).not.toContain('sent you'); // said once, in the album view
     buttonNamed(album, /Open album/).click();
     expect(called('create')).toHaveLength(1);
-    buttonNamed(album, /used Xtrata Music here before/).click();
+    buttonNamed(album, /Used Xtrata Music here before/).click();
     expect(called('unlock')).toEqual([[true]]);
   });
 

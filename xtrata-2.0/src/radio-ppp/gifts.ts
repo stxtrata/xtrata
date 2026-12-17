@@ -305,7 +305,7 @@ export function createGifts(deps: GiftDeps) {
     else if (incoming!.retry) out.push(el('p', incoming!.retry.text, 'ppp-warn'), button('Try now', () => { clearTimeout(retryTimer); incoming!.retry = undefined; void claim(s); }, 'quiet'));
     // Already theirs (the server allows one copy of an album per passkey): not a failure. This copy can go to a friend.
     if (incoming!.error && /already have this album/i.test(incoming!.error))
-      out.push(el('p', 'You already have this album: it is in My albums. This copy is still free, so pass it on to a friend who would love it.', 'ppp-mute'), ...passOn(), button('Forget this gift link here', setAside, 'quiet'));
+      out.push(el('p', 'You already have this album: it is in Your albums. This copy is still free, so pass it on to a friend who would love it.', 'ppp-mute'), ...passOn(), button('Forget this gift link here', setAside, 'quiet'));
     else if (incoming!.error) out.push(el('p', incoming!.error, 'ppp-bad'), button('Try again', () => { incoming!.error = undefined; void claim(s); }));
     return out;
   }
@@ -345,7 +345,7 @@ export function createGifts(deps: GiftDeps) {
     const swap = asNew ? deps.replaceOld?.(s) ?? null : null;
     if (asNew && swap)
       return [el('p', '🎁 A free player is waiting, and this device already has a player you made before. Replace the old one to end up with a single player that has 24 backup words: its balance is sent back first, then it is removed from this device. Or keep both as two separate players.', 'ppp-mute'),
-        button('Replace my old player', swap, 'primary'), button('Keep both players', asNew, 'quiet'), button('Not now', setAside, 'quiet')];
+        button('Replace your old player', swap, 'primary'), button('Keep both players', asNew, 'quiet'), button('Not now', setAside, 'quiet')];
     if (asNew)
       return [el('p', '🎁 This device already has a player you made before. You can claim this free one as a new, separate player with its own passkey. Your existing player, and anything in it, stays exactly as it is; you can switch between them with “Use a different listening wallet”.', 'ppp-mute'),
         button('Claim it as a new player', asNew, 'primary'), button('Not now', setAside, 'quiet')];

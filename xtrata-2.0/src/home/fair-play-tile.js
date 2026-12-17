@@ -8,7 +8,7 @@ export const FAIR_PLAY_COPY = Object.freeze({
   headline: ['Free music.', 'Every play pre-paid.'],
   line: 'Claim a music player that arrives loaded with plays we have already paid for. Every time you press play, the artist gets paid.',
   strong: 'You pay nothing.',
-  cta: 'Claim my free player',
+  cta: 'Claim your free player',
   note: ['No app. No account.', 'Opens with your face or fingerprint.'],
   card: { name: 'Xtrata Music Player', tag: 'Free', plays: '500', playsLabel: 'Plays loaded', left: 'Paid for by Xtrata', right: 'Plays go to the artist' },
   chips: ['+1 play paid to the artist', 'You paid: nothing'],

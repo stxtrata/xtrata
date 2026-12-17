@@ -4077,7 +4077,7 @@ export default function MintScreen(props: MintScreenProps) {
                     checked={tokenUriChoice === 'custom'}
                     onChange={() => setTokenUriChoice('custom')}
                   />
-                  <span>Enter my own URI</span>
+                  <span>Enter your own URI</span>
                 </label>
               </div>
               {tokenUriChoice === 'default' && (

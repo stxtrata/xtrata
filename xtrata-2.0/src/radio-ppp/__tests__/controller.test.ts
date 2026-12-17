@@ -752,7 +752,7 @@ describe('album wallets (numbered wallets of one passkey)', () => {
       expect(small.chain.broadcasts).toHaveLength(0);
     });
 
-    it('adds plays to the open album from My player, counted in plays', async () => {
+    it('adds plays to the open album from Your player, counted in plays', async () => {
       const s = await open({ album: 20_000n, root: 500_000n }); // too small a gift to float: only the top-up moves money
       const album = s.ppp.snapshot().listening!;
       expect(s.ppp.snapshot().playCost).toBe(350n);
@@ -770,7 +770,7 @@ describe('album wallets (numbered wallets of one passkey)', () => {
       expect(s.chain.broadcasts).toHaveLength(1);
     });
 
-    it('refuses to add plays when My player cannot cover it, or no album is open', async () => {
+    it('refuses to add plays when Your player cannot cover it, or no album is open', async () => {
       const s = await open({ album: 20_000n, root: 10_000n });
       await s.ppp.topUpAlbum(100);
       expect(s.ppp.snapshot().error).toMatch(/does not hold enough/);
