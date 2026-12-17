@@ -1702,9 +1702,8 @@ d.setAttribute('data-skin','1');d.setAttribute('data-tab','listen');}catch(e){}}
       $('findBox').open=true;
     }
     ROOT.setAttribute('data-btab','search');
-    // radio.xtrata.xyz/radio#latest opens Browse on Latest releases (the list draws once the catalogue has loaded).
-    if(location.hash==='#latest'){setTimeout(function(){setTab('browse');setBtab('search',true);
-      var tries=0,w=setInterval(function(){var l=$('latest');if(l&&!l.hidden){clearInterval(w);l.scrollIntoView({block:'start'})}else if(++tries>40)clearInterval(w)},250)},0)}
+    // radio.xtrata.xyz/radio#latest opens Browse on Search, where Latest releases leads (it draws once the catalogue has loaded).
+    if(location.hash==='#latest'){setTimeout(function(){setTab('browse');setBtab('search',true)},0)}
     Array.prototype.forEach.call($('browseTabs').children,function(b){b.addEventListener('click',function(){setBtab(b.dataset.bt,true)})});
     window.addEventListener('xtrata:radio-albums',function(e){
       var has=!!(e.detail&&e.detail.has);
@@ -2156,7 +2155,7 @@ function showUnavailable(){
 fetch('/radio/listening-wallet/config',{cache:'no-store',signal:AbortSignal.timeout(15000)})
   .then(function(r){return r.ok?r.json():{}})
   .then(function(c){
-    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=97f8e0b55b63');
+    if(c?.enabled && (!paidHost || c.here)) return import('/radio/ppp.js?v=7be47746bcb5');
     showUnavailable();
   }).catch(showUnavailable);
 </script>

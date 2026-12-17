@@ -2356,6 +2356,8 @@ function start(root: HTMLElement) {
     leaveAlbum: () => openFromShelf(0)
   }) : null;
   findBox?.addEventListener('toggle', () => { if (findBox.open) find?.load(); });
+  // Browse may already be open by the time this script arrives (a radio#latest link opens it straight away): load now.
+  if (findBox?.open) find?.load();
   let findSeen = '';
   /** The songs the listener likes, as the radio knows them (its own list, already kept up to date by the radio). */
   const likedNow = (): Set<number> => {
