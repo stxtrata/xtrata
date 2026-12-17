@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The new look's Browse: "My albums" is a tab of Browse, an album picked there opens and the page goes to Listen.
+ * The new look's Browse: "Your albums" is a tab of Browse, an album picked there opens and the page goes to Listen.
  * This runs the real panel code (page.ts) with the controller faked, against the markup the radio page gives it.
  */
 const h = vi.hoisted(() => ({ snap: {} as any, changed: () => {}, returnFunds: null as any, topUp: vi.fn(), topUpAlbum: vi.fn(), openAlbum: vi.fn(), bind: vi.fn(), arriving: vi.fn(), route: null as null | ((url: string, init?: any) => Response | undefined), radio: null as any, session: { isConnected: false } as any, signed: [] as any[] }));
@@ -76,7 +76,7 @@ const start = async (over: object = {}, skin = true, view = '') => {
 };
 const rows = () => [...document.querySelectorAll('#shelfBox .ppp-shelf-list li')];
 
-describe('Browse: My albums', () => {
+describe('Browse: Your albums', () => {
   it('draws the albums in the Browse tab, not in the panel, and tells the page there are albums', async () => {
     const seen = await start();
     await vi.waitFor(() => expect(rows()).toHaveLength(3));
@@ -107,11 +107,11 @@ describe('Browse: My albums', () => {
     expect(seen.some((e) => e.type === 'xtrata:radio-listen')).toBe(false);
   });
 
-  it('"My player" at the top goes back to the listener\'s own player, then to Listen', async () => {
+  it('"Your player" at the top goes back to the listener\'s own player, then to Listen', async () => {
     const seen = await start({ slot: 2 });
     await vi.waitFor(() => expect(rows()).toHaveLength(3));
     h.openAlbum.mockImplementation(async (n: number) => { h.snap = { ...h.snap, slot: n }; });
-    const back = [...document.querySelectorAll('#shelfBox button')].find((b) => /My player/.test(b.textContent ?? ''))! as HTMLButtonElement;
+    const back = [...document.querySelectorAll('#shelfBox button')].find((b) => /Your player/.test(b.textContent ?? ''))! as HTMLButtonElement;
     back.click();
     await vi.waitFor(() => expect(seen.some((e) => e.type === 'xtrata:radio-listen')).toBe(true));
     expect(h.openAlbum).toHaveBeenCalledWith(0);
@@ -134,7 +134,7 @@ describe('Browse: My albums', () => {
     expect(h.openAlbum).toHaveBeenCalledWith(0);
   });
 
-  it('"View all albums" on You goes to Browse > My albums', async () => {
+  it('"View all albums" on You goes to Browse > Your albums', async () => {
     const seen = await start({ slot: 2 });
     await vi.waitFor(() => expect(rows()).toHaveLength(3));
     h.changed();

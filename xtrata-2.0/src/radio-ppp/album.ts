@@ -1,7 +1,7 @@
 /**
  * Album First: what a listener who was sent an album sees on /radio. A player, not a wallet: the cover, the artist,
  * the songs and how many plays are left. Everything else (the radio, the wallet, history, sending music) stays exactly
- * as it was and is reached from "More" or "My music", which open the existing panels as sheets.
+ * as it was and is reached from "More" or "Your music", which open the existing panels as sheets.
  *
  * The view only reads the panel's snapshot and the radio's state and calls the same actions the panel does: it holds
  * no money logic. public/radio.html hides the rest of the page while `html[data-view="album"]` is set.
@@ -37,7 +37,7 @@ export interface AlbumInput {
   busy: boolean;
   /** Getting started with this album, as three lights (Album, Passkey, Listen): which one glows. Absent: no lights. */
   step?: number;
-  /** Plays My player could move into this album, when known. */
+  /** Plays Your player could move into this album, when known. */
   myPlays?: number;
   topUps: readonly number[];
   /** A gift admin: the More menu offers the album-making section. */
@@ -47,7 +47,7 @@ export interface AlbumInput {
 export interface AlbumDeps {
   radio(): any;
   topUp(plays: number): void;
-  /** Leave the album for My player (the open radio). */
+  /** Leave the album for Your player (the open radio). */
   openPlayer(): void;
 }
 
@@ -96,7 +96,7 @@ const time = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
 /** Where each "More" row leads: the existing panel folds, opened as a sheet. */
-const SHEET_TITLE: Record<Exclude<AlbumSheet, '' | 'more'>, string> = { music: 'My music', device: 'This device', gifts: 'Albums (admin)' };
+const SHEET_TITLE: Record<Exclude<AlbumSheet, '' | 'more'>, string> = { music: 'Your music', device: 'This device', gifts: 'Albums (admin)' };
 const SHEET_FOLDS: Record<Exclude<AlbumSheet, '' | 'more'>, string[]> = { music: ['.ppp-shelf'], device: ['.ppp-wallets', '.ppp-recent', '.ppp-more'], gifts: ['.ppp-gifts'] };
 
 /**
@@ -308,10 +308,10 @@ export function createAlbumView(mount: HTMLElement, deps: AlbumDeps, opts: { lis
       h('div', { class: 'al-card-h' }, h('b', {}, `Add plays to ${i.player.title}`), h('span', { class: 'al-mono' }, i.plays === null || i.plays === undefined ? '' : `${i.plays.toLocaleString()} left`)),
       topUpButtons(i, false),
       h('p', { class: 'al-mute al-small' }, i.playsComing ? 'Plays are on their way. Add more once they arrive.'
-        : i.myPlays === undefined ? 'Checking My player…'
-        : enough ? `Moved from My player · ${plural(i.myPlays, 'play', 'plays')} there.`
-        : 'My player needs plays first.'),
-      !enough && !i.playsComing && i.myPlays !== undefined ? btn({ class: 'al-link', onClick: () => { setSheet(''); deps.openPlayer(); } }, 'Open My player') : null);
+        : i.myPlays === undefined ? 'Checking Your player…'
+        : enough ? `Moved from Your player · ${plural(i.myPlays, 'play', 'plays')} there.`
+        : 'Your player needs plays first.'),
+      !enough && !i.playsComing && i.myPlays !== undefined ? btn({ class: 'al-link', onClick: () => { setSheet(''); deps.openPlayer(); } }, 'Open Your player') : null);
     const row = (icon: string, title: string, sub: string, run: () => void) => btn({ class: 'al-row', onClick: run },
       h('span', { class: 'al-row-i', html: icon }), h('span', { class: 'al-row-t' }, h('b', {}, title), h('small', {}, sub)), h('span', { class: 'al-row-go', html: ICON.right }));
     const how = h('div', { class: 'al-how' + (howOpen ? ' is-open' : '') },
@@ -321,7 +321,7 @@ export function createAlbumView(mount: HTMLElement, deps: AlbumDeps, opts: { lis
       h('div', { class: 'al-sheet-h' }, h('b', {}, 'More'), btn({ class: 'al-icon', 'aria-label': 'Close', onClick: () => setSheet(''), html: ICON.close })),
       i.mode === 'open' ? add : null,
       h('div', { class: 'al-rows' },
-        row(ICON.grid, 'My music', 'Your albums and the radio', () => setSheet('music')),
+        row(ICON.grid, 'Your music', 'Your albums and the radio', () => setSheet('music')),
         row(ICON.radio, 'Xtrata Radio', 'FM · Liked · every song', () => { setSheet(''); deps.openPlayer(); }),
         i.canMake ? row(ICON.gift, 'Albums (admin)', 'Make an album and fund copies', () => setSheet('gifts')) : null,
         row(ICON.device, 'This device', 'Backup, history, Stacks wallet, returns', () => setSheet('device')),
@@ -359,7 +359,7 @@ export function createAlbumView(mount: HTMLElement, deps: AlbumDeps, opts: { lis
     mount.hidden = false;
     const top = h('header', { class: 'al-top' },
       h('a', { class: 'al-brand', href: '/radio' }, xtrataMark('al-logo'), 'Xtrata ', h('b', {}, 'Music')),
-      i.mode === 'open' ? btn({ class: 'al-icon', 'aria-label': 'My music', onClick: () => setSheet('music'), html: ICON.grid }) : null);
+      i.mode === 'open' ? btn({ class: 'al-icon', 'aria-label': 'Your music', onClick: () => setSheet('music'), html: ICON.grid }) : null);
     const body = h('div', { class: 'al-body al-body--' + i.mode }, ...(i.mode === 'open' ? player(i) : intro(i)));
     mount.replaceChildren(top, body, ...(sheet === 'more' ? [h('div', { class: 'al-scrim', onClick: () => setSheet('') }), moreSheet(i)] : []));
   }

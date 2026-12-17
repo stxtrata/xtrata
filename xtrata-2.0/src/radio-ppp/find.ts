@@ -140,9 +140,9 @@ export function createFindBox(mount: HTMLElement, deps: FindDeps) {
     const locked = deps.locked();
     input.disabled = locked;
     if (locked) {
-      status.textContent = 'An album is open and plays only its own songs. Go back to My player to find other music.';
+      status.textContent = 'An album is open and plays only its own songs. Go back to Your player to find other music.';
       if (deps.leaveAlbum) {
-        const back = el('button', 'find-back', 'Back to My player') as HTMLButtonElement;
+        const back = el('button', 'find-back', 'Back to Your player') as HTMLButtonElement;
         back.type = 'button'; back.onclick = () => deps.leaveAlbum!();
         status.append(' ', back);
       }

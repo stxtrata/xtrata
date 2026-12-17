@@ -36,7 +36,7 @@ is separate and is not used. Never expose the companion on the public network.
 
 ## Settle in
 
-1. Choose **Create my support wallet**. An existing wallet is reused.
+1. Choose **Create your support wallet**. An existing wallet is reused.
 2. Copy the address and send STX on **Stacks mainnet**, with a recommended balance of 1 STX (higher balances are allowed). Refresh the balance to check your deposit.
 3. Play a song. This is free until you explicitly turn on support.
 4. Review the fee under **Payment details**, approve automatic payments, then

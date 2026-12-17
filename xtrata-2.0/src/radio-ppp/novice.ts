@@ -41,8 +41,8 @@ export const hasBannedWord = (text: string | null | undefined) => BANNED_WORDS.t
 /** Button labels that say the same thing without the crypto word. */
 export const PLAIN_LABEL: Record<string, string> = {
   'Start listening · no wallet needed': 'Start listening',
-  'Claim my gift · no wallet needed': 'Open my gift',
-  'I already have a listening wallet': 'I’ve listened here before',
+  'Claim your gift · no wallet needed': 'Open your gift',
+  'Already have a listening wallet': 'Listened here before?',
   'Use a different listening wallet': 'Use a different passkey'
 };
 

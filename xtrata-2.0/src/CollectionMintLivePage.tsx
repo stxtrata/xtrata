@@ -3891,12 +3891,12 @@ export default function CollectionMintLivePage(props: CollectionMintLivePageProp
             {walletSession.address && myHoldingsCount > 0 && (
               <p className="collection-live-page__my-holdings">
                 You own {myHoldingsCount} from {collectionTitle} ·{' '}
-                <a href="/my-wallet">View in My wallet</a>
+                <a href="/my-wallet">View in Your wallet</a>
               </p>
             )}
             {myHoldingsUnknown && (
               <p className="collection-live-page__my-holdings collection-live-page__my-holdings--muted">
-                Couldn't check your holdings right now. <a href="/my-wallet">Open My wallet</a>
+                Couldn't check your holdings right now. <a href="/my-wallet">Open Your wallet</a>
               </p>
             )}
             {showMintGuide && (
@@ -4111,7 +4111,7 @@ export default function CollectionMintLivePage(props: CollectionMintLivePageProp
               </div>
               {walletSession.address && (
                 <a className="button button--ghost button--mini" href="/my-wallet">
-                  View in My wallet
+                  View in Your wallet
                 </a>
               )}
             </div>

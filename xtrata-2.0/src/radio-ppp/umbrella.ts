@@ -4,7 +4,7 @@
  *
  * The section is short: the main name, the wallets, one "Add a wallet" button, and two folds (songs across the
  * wallets; taking a wallet out of someone else's player). Adding is a guided walk, one step at a time:
- *   1. What joining means (the warning), "I understand, continue".
+ *   1. What joining means (the warning), "Understood, continue".
  *   2. Which wallet: switch accounts in Xverse or Leather (not this page's Switch button), then its SP address or
  *      .btc name. A name is looked up and shown with its full address before going on.
  *   3. Sign in Xverse or Leather. A signature from another account is caught here, before the box is asked, and the
@@ -187,7 +187,7 @@ export function createUmbrella(deps: UmbrellaDeps) {
         el('p', 'Only add a wallet of yours, or of someone you make music with.', 'ppp-mute')
       );
       const row = el('div', '', 'ppp-walk-actions');
-      row.append(button('I understand, continue', () => { step = 'choose'; deps.changed(); }, 'primary'), ' ', cancel());
+      row.append(button('Understood, continue', () => { step = 'choose'; deps.changed(); }, 'primary'), ' ', cancel());
       box.append(row);
       return box;
     }
@@ -229,7 +229,7 @@ export function createUmbrella(deps: UmbrellaDeps) {
           if (wrongSigner === root || wallets(root).includes(wrongSigner)) { walkSay(`${deps.who(wrongSigner)} is ${wrongSigner === root ? 'this player itself' : 'under this player already'}. Switch the extension to the wallet above, then sign again.`); return; }
           target = wrongSigner; targetName = deps.nameOf(wrongSigner) || ''; wrongSigner = ''; walkNote = ''; deps.changed();
         }, 'tiny');
-        row.append(button('I switched: sign again', () => void signAndConfirm(root), 'primary'), ' ', instead, ' ', cancel());
+        row.append(button('Switched? Sign again', () => void signAndConfirm(root), 'primary'), ' ', instead, ' ', cancel());
         box.append(row);
         if (walkNote) box.append(el('p', walkNote, 'ppp-warn'));
         return box;
@@ -254,7 +254,7 @@ export function createUmbrella(deps: UmbrellaDeps) {
         el('p', 'Your player’s box is lit up higher on this page. Check the address there and tap “Add it”.')
       );
       const row = el('div', '', 'ppp-walk-actions');
-      row.append(button('Show me the box', () => deps.showBox(), 'primary'));
+      row.append(button('Show the box', () => deps.showBox(), 'primary'));
       box.append(row);
       return box;
     }

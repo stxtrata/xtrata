@@ -136,7 +136,7 @@ export interface PppDeps {
 }
 
 /**
- * Album top-ups offered from My player, counted in plays: the listener only ever sees plays. The STX moved is
+ * Album top-ups offered from Your player, counted in plays: the listener only ever sees plays. The STX moved is
  * worked out from the play cost of the day (`topUpCost`), so the album gets exactly that many plays.
  */
 export const TOP_UP_PLAYS = [100, 250, 500] as const;
@@ -1047,7 +1047,7 @@ export function createPppController(deps: PppDeps) {
   }
 
   /**
-   * "Pay as I listen until I switch it off": up to 1 STX of plays per approval. The wallet still
+   * "Pay as you listen until you switch it off": up to 1 STX of plays per approval. The wallet still
    * refuses any play the balance cannot cover (songs then play free until a top-up), and the
    * session ends when the page closes; the next visit resumes with one passkey tap.
    */
@@ -1112,11 +1112,11 @@ export function createPppController(deps: PppDeps) {
     if (status?.state !== 'unlocked' || !status.address) throw new Error('Unlock the listening wallet first.');
     if (walletLacks('slots') || walletLacks('move')) throw new Error('The listening wallet box needs an update before it can move funds. Try again shortly.');
     const open = status.slot ?? 0;
-    if (from === to || ![from, to].includes(open) || ![from, to].includes(0)) throw new Error('Funds move between My player and the open album only.');
+    if (from === to || ![from, to].includes(open) || ![from, to].includes(0)) throw new Error('Funds move between Your player and the open album only.');
     const root = status.root ?? status.address;
     const fromAddr = from === 0 ? root : status.address, toAddr = to === 0 ? root : status.address;
     const { balance: bal, nonce } = await deps.chain.account(fromAddr);
-    if (bal < amount + MOVE_FEE + RESERVE) throw new Error(from === 0 ? 'My player does not hold enough for that. Add STX to it first.' : 'This album does not hold enough to move.');
+    if (bal < amount + MOVE_FEE + RESERVE) throw new Error(from === 0 ? 'Your player does not hold enough for that. Add STX to it first.' : 'This album does not hold enough to move.');
     const r = await bridge!.request<MoveResult>('listening.signMove', { from, to, amount: amount.toString(), fee: MOVE_FEE.toString(), nonce: nonce.toString(), balance: bal.toString() });
     const tx = deserializeTransaction(r.raw) as any;
     if (r.from !== fromAddr || r.to !== toAddr || r.amount !== amount.toString() || cvToJSON(tx.payload.recipient).value !== toAddr || String(tx.payload.amount) !== amount.toString())
@@ -1322,7 +1322,7 @@ export function createPppController(deps: PppDeps) {
       balance = undefined; balanceAt = -Infinity; preview = null; previewFailed = false;
       const root = status.root;
       if (root && slot > 0) deps.store.set(key('slot', root), String(slot)); // the album a new listener lands on
-      say(slot === 0 ? 'My player ✓' : 'Album opened ✓');
+      say(slot === 0 ? 'Your player ✓' : 'Album opened ✓');
     }),
 
     unlock: (anyPasskey = false): Promise<void> => {
@@ -1397,7 +1397,7 @@ export function createPppController(deps: PppDeps) {
       say('Top-up sent ✓ Likes carry on once it confirms, usually a few minutes.');
     }),
 
-    /** Add plays to the open album from My player (the first wallet). One of `TOP_UP_PLAYS`. */
+    /** Add plays to the open album from Your player (the first wallet). One of `TOP_UP_PLAYS`. */
     topUpAlbum: (plays: number): Promise<void> => task('Adding plays…', async () => {
       guardMatch();
       if (!albumOpen()) throw new Error('Open the album you want to add plays to first.');
@@ -1626,7 +1626,7 @@ export function createPppController(deps: PppDeps) {
     /**
      * Buy an edition with the player's own STX (claude/radio-pay-from-player.md). The wallet box shows the artist's full
      * address, the amounts and the fee, and signs a transaction that can move exactly the price. Paid by the passkey's own
-     * wallet ("My player"), whichever album is open. Resolves with the txid, or rejects with why it cannot (not enough in
+     * wallet ("Your player"), whichever album is open. Resolves with the txid, or rejects with why it cannot (not enough in
      * the player, a payment still confirming, an older box). Not a task: the shop shows its own progress.
      */
     payFromPlayer: async (o: { order: string; to: string; amount: string; memo: string; split?: { contract: string; artistAmount: string; playsTo: string; plays: string; playsMemo: string; slot: number }; shares?: SharesView }, title?: string): Promise<string> => {

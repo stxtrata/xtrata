@@ -59,7 +59,7 @@ Closing it closes Xtrata Music and stops new support payments.
 These steps apply to the Mac/Linux source companion or the Windows desktop app.
 On Windows, wait for the desktop preview rather than using the source package.
 
-1. Select **Create my support wallet**. If you have used this installation
+1. Select **Create your support wallet**. If you have used this installation
    before, the app reuses its separate local wallet. This does not send money
    or enable payments.
 2. Select **Copy funding address**. In your usual Stacks wallet, send STX on

@@ -1,5 +1,5 @@
 /**
- * Small artwork for songs and albums, shared by the open album's song list and the "My albums" shelf (one cache, one
+ * Small artwork for songs and albums, shared by the open album's song list and the "Your albums" shelf (one cache, one
  * queue, so the page never reads two songs at once).
  */
 const listeners = new Set<() => void>();

@@ -751,7 +751,7 @@ export default function MyWalletScreen(props: MyWalletScreenProps) {
       <div className="panel">
         <div className="panel__header">
           <div>
-            <h2>My wallet</h2>
+            <h2>Your wallet</h2>
             <p>Shows tokens owned by the selected wallet address.</p>
           </div>
           <div className="panel__actions panel__actions--column">

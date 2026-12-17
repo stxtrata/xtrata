@@ -394,7 +394,7 @@ export function createListeningEngine(deps: {
             lines: [...createPanel.lines, sameTab
               ? 'The next screen makes it, then brings you straight back here.'
               : 'On this browser the passkey is made on a wallet.xtrata.xyz page that opens in a new tab. Make it there, then come back to this tab.'],
-            confirmLabel: sameTab ? 'Create my player' : 'Make my passkey (new tab)'
+            confirmLabel: sameTab ? 'Create your player' : 'Make your passkey (new tab)'
           }, async () => { setPending({ at: now(), tries: 0, userId: u, label: l }); deps.passkey.openCreator!(exclude, l, u); return true; });
         }
         const wanted = userId;
@@ -402,8 +402,8 @@ export function createListeningEngine(deps: {
           kind: 'confirm-passkey',
           ...(sameTab
             ? { title: 'One more tap', summary: 'Use Face ID or your passcode once more and your player is ready.', lines: [`If your phone shows a list, choose "${label}".`], confirmLabel: 'Finish' }
-            : { title: 'Made your passkey?', summary: `In the new tab, tap "Create my player". Then come back here, tap below and choose "${label}".`,
-                lines: ['The wallet is ready as soon as that passkey is confirmed.'], confirmLabel: 'I made it: use my passkey' })
+            : { title: 'Made your passkey?', summary: `In the new tab, tap "Create your player". Then come back here, tap below and choose "${label}".`,
+                lines: ['The wallet is ready as soon as that passkey is confirmed.'], confirmLabel: 'Passkey made? Use it' })
         }, async () => {
           const r = await deps.passkey.evaluate();
           if (r.userHandle !== wanted) {
@@ -588,7 +588,7 @@ export function createListeningEngine(deps: {
           'Check this is your own wallet address before confirming.'
         ],
         warnings: current ? [`Returns currently go to ${current}. Confirming replaces it. If you did not ask for this, press Cancel.`] : undefined,
-        confirmLabel: current ? 'Yes, change it' : 'This is my wallet'
+        confirmLabel: current ? 'Yes, change it' : 'This is your wallet'
       }, async () => undefined);
       if (identity !== id) throw new Error('Wallet locked before linking finished.');
       const rec = record(credentialId);
@@ -631,7 +631,7 @@ export function createListeningEngine(deps: {
       return { ...binding, rootSignature: signSlotBinding(binding, root.privateKey), slotSignature: signSlotBinding(binding, derived.privateKey) };
     },
 
-    // Money between the passkey's own wallets (My player <-> an album, or the first-wallet likes float). The destination is a
+    // Money between the passkey's own wallets (Your player <-> an album, or the first-wallet likes float). The destination is a
     // wallet NUMBER derived here, never an address from the page, so it can only ever land with the same listener: no panel.
     'listening.signMove': async (params: unknown): Promise<MoveResult> => {
       const open = requireUnlocked();
@@ -705,7 +705,7 @@ export function createListeningEngine(deps: {
           'Anyone who sees these words can take everything in this player. Make sure nobody is watching your screen.',
           'Write them on paper. Do not take a screenshot, and never type them into a website. Xtrata will never ask for them.'
         ],
-        confirmLabel: 'Show my 24 words'
+        confirmLabel: 'Show your 24 words'
       }, async () => {
         const r = await deps.passkey.evaluate(id0);
         try {
@@ -718,7 +718,7 @@ export function createListeningEngine(deps: {
       const words = phrase.split(' ');
       await deps.ui.act({
         kind: 'phrase', title: 'Write these 24 words down', summary: 'On paper, in this order. Three are asked back next.',
-        lines: [], words, confirmLabel: 'I have written them down'
+        lines: [], words, confirmLabel: 'Written down: continue'
       }, async () => true);
       // Three of them, asked back: a tap each, no typing.
       const order = Array.from(crypto.getRandomValues(new Uint32Array(words.length)), (r, i) => [r, i]).sort((a, b) => a[0] - b[0]).slice(0, 3).map((x) => x[1]).sort((a, b) => a - b);
@@ -912,7 +912,7 @@ export function createListeningEngine(deps: {
           `Its plaque will read: ${says.name ? `${says.name}, ` : ''}${hero.address}, ${says.plays.toLocaleString('en')} paid plays. This cannot be changed afterwards.`,
           `Network fee ${stx(fee)} STX from this player. Nothing else is spent: the claim is refused by the network if it would move any more of your STX.`
         ],
-        confirmLabel: 'Claim my record'
+        confirmLabel: 'Claim your record'
       }, async () => undefined);
       if (identity !== open || (root ?? open) !== hero) throw new Error('Wallet locked before the claim was signed.');
       if (signing) throw new Error('Still signing. Try again in a moment.');
@@ -1293,7 +1293,7 @@ export function createListeningEngine(deps: {
      * Remove the OPEN player from this device's list (for someone replacing an old player with a new one). It must be
      * unlocked, so only someone holding its passkey can do this, and the box asks in its own panel. Only this device's
      * note of the player goes: the passkey is not touched (a page cannot delete one, and this box never asks the phone
-     * to), so the player can always be opened again with "I already have a listening wallet". The box cannot see
+     * to), so the player can always be opened again with "Already have a listening wallet". The box cannot see
      * balances, so the panel says plainly to empty it first; nothing here can move or lose money.
      */
     'listening.forget': (): Promise<{ forgotten: string; left: number }> => interact(async () => {

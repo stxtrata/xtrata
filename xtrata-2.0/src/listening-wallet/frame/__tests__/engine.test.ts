@@ -1096,7 +1096,7 @@ describe('claiming a Music Hero record', () => {
     expect(String(pc.amount)).toBe('0');
     // The listener was shown, inside the box, what the record itself says.
     const panel = s.panels.at(-1)!;
-    expect(panel).toMatchObject({ kind: 'award', title: 'Claim your Gold record', confirmLabel: 'Claim my record' });
+    expect(panel).toMatchObject({ kind: 'award', title: 'Claim your Gold record', confirmLabel: 'Claim your record' });
     expect(panel.summary).toContain('No. 0412 · jim.btc');
     expect(panel.lines.join(' ')).toContain(`jim.btc, ${ADDRESS}, 50 paid plays`);
   });

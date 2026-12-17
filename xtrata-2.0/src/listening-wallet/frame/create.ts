@@ -42,7 +42,7 @@ if (!request) {
       if (backUrl) {
         // Made in the radio's own tab: straight back, with nothing to close or find.
         $('c-next').textContent = 'Taking you back to your player…';
-        $('c-close').textContent = 'Back to my player';
+        $('c-close').textContent = 'Back to your player';
         setTimeout(() => location.replace(backUrl), 900);
       }
     } catch (e) {

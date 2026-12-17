@@ -222,7 +222,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
 <div class="wrap">
   <header class="top">
     <a class="brand" href="/players"><img src="/radio/icons/app-192.png" alt="" width="34" height="34" /><b>Xtrata <em>Music</em></b></a>
-    <nav><span class="live"><i></i>Live now</span><a href="https://radio.xtrata.xyz/radio.html">I have a player</a></nav>
+    <nav><span class="live"><i></i>Live now</span><a href="https://radio.xtrata.xyz/radio.html">Have a player?</a></nav>
   </header>
 
   <div class="hero">
@@ -231,7 +231,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
       <h1>Pick a disc.<br /><em>Press play.</em></h1>
       <p class="lead"><span id="k-total">1,000</span> free music players. Every play pays the artist the moment it starts. <span id="range" hidden></span></p>
       <div class="cta-row" id="hero-cta">
-        <button class="btn primary big glow" id="hero-go" type="button" hidden>Get my free player</button>
+        <button class="btn primary big glow" id="hero-go" type="button" hidden>Get your free player</button>
       </div>
       <p class="small">Face or fingerprint. No app, no account, nothing to buy. Your first song starts as soon as you claim.</p>
       <div class="pills">
@@ -245,7 +245,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
         <p class="notice" id="notice" hidden></p>
         <div class="wall-head">
           <p id="count">Loading the players&hellip;</p>
-          <button class="btn lucky" id="surprise" type="button" hidden>Surprise me</button>
+          <button class="btn lucky" id="surprise" type="button" hidden>Random pick</button>
         </div>
         <div class="grid-box short" id="grid-box">
           <div class="grid" id="grid" role="list" aria-label="The players"></div>
@@ -283,7 +283,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
   <section>
     <h2>Three taps to your first song</h2>
     <ol class="taps">
-      <li><i>1</i><strong>Pick a disc</strong><span>Any one on the wall. Or hit Surprise me and let luck choose.</span></li>
+      <li><i>1</i><strong>Pick a disc</strong><span>Any one on the wall. Or hit Random pick and let luck choose.</span></li>
       <li><i>2</i><strong>Face or fingerprint</strong><span>That&rsquo;s your key. The player lives on your device. No password, no sign-up form.</span></li>
       <li><i>3</i><strong>Music starts</strong><span>Your first song plays the moment you claim. The plays are already paid for, and liking a song adds it to your own playlist.</span></li>
     </ol>
@@ -323,7 +323,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
   <footer><strong>Every play pays the artist. <em>Pick a disc.</em></strong><span>Your player lives on your device and opens with your face or fingerprint. Already have a player? <a href="https://radio.xtrata.xyz/radio.html">Open it</a>.</span></footer>
 </div>
 
-<div class="stick" id="stick"><button class="btn primary" id="stick-go" type="button">Get my free player</button></div>
+<div class="stick" id="stick"><button class="btn primary" id="stick-go" type="button">Get your free player</button></div>
 
 <div class="bar" id="bar" hidden>
   <div class="bar-in">
@@ -463,7 +463,7 @@ dialog::backdrop{background:rgba(0,0,0,.7)}
     if(TIER[c])detail(n,TIER[c]);
   });
   function flash(text){var n=$('notice');n.hidden=false;n.textContent=text;clearTimeout(flash.t);flash.t=setTimeout(function(){if(view)render(view);},5000);}
-  // "Surprise me" and every "Get my free player" button do the same thing: a random free disc, straight to claiming it.
+  // "Random pick" and every "Get your free player" button do the same thing: a random free disc, straight to claiming it.
   function surprise(){
     if(!view)return; var free=[];
     for(var i=0;i<view.spots.length;i++)if(view.spots.charAt(i)==='.')free.push(i+1);

@@ -197,7 +197,7 @@ export function createCompile(deps: CompileDeps) {
       if (note) box.append(el('p', note, 'ppp-warn'));
       const go = button(working ? 'Confirm in the box…' : 'Make the album', () => void make(root, all ?? []), 'primary');
       go.disabled = working || deps.busy();
-      const show = button('Show me the box', () => deps.showBox());
+      const show = button('Show the box', () => deps.showBox());
       box.append(actions(go, ...(working ? [show] : [button('Back', () => { step = 'name'; note = ''; deps.changed(); })]), cancel()));
       return box;
     }

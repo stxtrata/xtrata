@@ -276,7 +276,7 @@ function start(root: HTMLElement) {
     now: Date.now
   });
 
-  // An album (or My player, slot 0) picked from the shelf or the search box. If it opened, the new look goes to Listen, where
+  // An album (or Your player, slot 0) picked from the shelf or the search box. If it opened, the new look goes to Listen, where
   // the radio has already started it at its first song, or is still on it if it was open; if it could not (the player is
   // locked, say), the You screen is where the reason and the unlock are.
   const openFromShelf = (slot: number) => {
@@ -286,7 +286,7 @@ function start(root: HTMLElement) {
       window.dispatchEvent(new CustomEvent(s.slot === slot && !s.error ? 'xtrata:radio-listen' : 'xtrata:radio-panel'));
     });
   };
-  /** Tell the page whether there are albums to show, so Browse can offer "My albums" (only when it changes). */
+  /** Tell the page whether there are albums to show, so Browse can offer "Your albums" (only when it changes). */
   let albumsAnnounced: boolean | undefined;
   const announceAlbums = (has: boolean) => {
     if (has === albumsAnnounced) return;
@@ -1382,20 +1382,20 @@ function start(root: HTMLElement) {
   };
   for (const ms of [1500, 4000, 9000]) setTimeout(() => render(ppp.snapshot()), ms);
 
-  /** Add plays to the open album from My player: one tap per amount, greyed out when My player cannot cover it. */
+  /** Add plays to the open album from Your player: one tap per amount, greyed out when Your player cannot cover it. */
   function topUpAlbumRow(s: Snapshot, cls = ''): HTMLElement {
     const box = el('div', '', 'ppp-topup');
     const mine = myPlays(s);
-    box.append(el('span', 'Add plays from My player: ', 'ppp-mute'));
+    box.append(el('span', 'Add plays from Your player: ', 'ppp-mute'));
     for (const plays of TOP_UP_PLAYS) {
       const b = button(`+${plays.toLocaleString()}`, () => void ppp.topUpAlbum(plays), cls) as HTMLButtonElement;
       b.disabled = mine === undefined || mine < plays || s.depositPending || !!s.busy;
       box.append(b);
     }
-    if (mine !== undefined && mine < TOP_UP_PLAYS[0]) box.append(el('p', 'My player needs plays first (switch to My player above).', 'ppp-mute'));
+    if (mine !== undefined && mine < TOP_UP_PLAYS[0]) box.append(el('p', 'Your player needs plays first (switch to Your player above).', 'ppp-mute'));
     return box;
   }
-  /** Plays My player (the first wallet) can move into an album: it keeps its reserve and the move's network fee. */
+  /** Plays Your player (the first wallet) can move into an album: it keeps its reserve and the move's network fee. */
   const myPlays = (s: Snapshot): number | undefined => {
     const bal = s.likeFunds?.balance;
     if (bal === undefined || !s.playCost) return undefined;
@@ -1589,7 +1589,7 @@ function start(root: HTMLElement) {
     const listeningRow = () => {
       if (!s.listening) return;
       const copy = copyButton('copy-listening', 'Copy', () => s.listening || '', 'tiny', () => render(ppp.snapshot()));
-      rows.push(...fact(s.slot > 0 ? 'Album wallet' : s.linked ? 'My player (technical)' : 'My player wallet', short(s.listening), 'ppp-addr-short', copy));
+      rows.push(...fact(s.slot > 0 ? 'Album wallet' : s.linked ? 'Your player (technical)' : 'Your player wallet', short(s.listening), 'ppp-addr-short', copy));
     };
     if (!s.linked) listeningRow();
     // Which main wallet this listening wallet serves: its likes and paid plays count for that wallet.
@@ -1689,10 +1689,10 @@ function start(root: HTMLElement) {
         // A live gift link is for a brand-new wallet, so claiming it leads. Someone who already has a listening
         // wallet (e.g. synced from another device) can still unlock it, or put the gift aside for now.
         const gift = gifts.liveGift();
-        actions.push(button(gift ? 'Claim my gift · no wallet needed' : s.solo ? 'Start listening · no wallet needed' : s.others.length && s.main ? `Set up for ${who(s.main)}` : 'Start listening', () => void ppp.create(replace.claiming() ? { another: true } : undefined), 'primary'));
+        actions.push(button(gift ? 'Claim your gift · no wallet needed' : s.solo ? 'Start listening · no wallet needed' : s.others.length && s.main ? `Set up for ${who(s.main)}` : 'Start listening', () => void ppp.create(replace.claiming() ? { another: true } : undefined), 'primary'));
         if (!gift && !s.solo && s.main && s.others.length) actions.push(button('Switch wallet', connectStacks));
-        if (!gift && s.solo) actions.push(button('I have a Stacks wallet', connectStacks));
-        actions.push(button('I already have a listening wallet', () => void ppp.unlock(true)));
+        if (!gift && s.solo) actions.push(button('Use a Stacks wallet', connectStacks));
+        actions.push(button('Already have a listening wallet', () => void ppp.unlock(true)));
         if (gift) actions.push(button('Not now', () => gifts.setAside(), 'quiet'));
         break;
       case 'locked':
@@ -1711,7 +1711,7 @@ function start(root: HTMLElement) {
         key.push(el('p', `Link to ${who(s.main)} · free`));
         lines.push(el('p', 'Linking is a signature, not a transaction: no fee and no spending permission. Afterwards, funds can only be returned to this main wallet, and your likes and paid plays count for it.'));
         lines.push(el('p', 'The listening wallet will show the full address. Check it is yours before confirming.', 'ppp-warn'));
-        actions.push(button(s.serverLinked ? 'Confirm my wallet' : 'Link to my wallet', () => void ppp.link(), 'primary'));
+        actions.push(button(s.serverLinked ? 'Confirm your wallet' : 'Link to your wallet', () => void ppp.link(), 'primary'));
         break;
       case 'loading':
         key.push(el('p', 'Checking the listening wallet balance…', 'ppp-mute'));
@@ -1730,7 +1730,7 @@ function start(root: HTMLElement) {
           // No wallet to deposit from: the address is the whole interface. Anyone can send to it.
           lines.push(el('p', 'Ask a friend, or send from an exchange or any Stacks wallet, to this address. About 1 STX is plenty. Whatever is left can be returned to whoever sent it.'));
           lines.push(el('p', s.listening || '', 'ppp-addr-full'));
-          if (s.listening && !s.depositPending) actions.push(copyButton('copy-address', 'Copy my address', () => s.listening || '', 'primary', () => render(ppp.snapshot())));
+          if (s.listening && !s.depositPending) actions.push(copyButton('copy-address', 'Copy your address', () => s.listening || '', 'primary', () => render(ppp.snapshot())));
         } else lines.push(el('p', `Or send STX from an exchange to the listening wallet address (Copy above).`, 'ppp-mute'));
         if (s.depositPending && s.depositTxid) { const p = el('p', 'Funds on their way · paying starts by itself when they land. ', 'ppp-warn'); p.append(link('View', explorer(s.depositTxid))); key.push(p); }
         // No deposit button while plays (a gift, or a deposit) are on their way: a button that cannot be pressed only confuses, so there is none.
@@ -1743,7 +1743,7 @@ function start(root: HTMLElement) {
         if (s.phrase) {
           key.push(el('p', 'Over 1 STX · back up your player to keep playing', 'ppp-bad'));
           key.push(el('p', 'Write down your 24 backup words and this player can hold more than 1 STX from then on. Or return the extra instead.', 'ppp-mute'));
-          actions.push(button('Back up my player · 24 words', () => void ppp.backup(), 'primary'));
+          actions.push(button('Back up your player · 24 words', () => void ppp.backup(), 'primary'));
         } else {
           key.push(el('p', 'Over 1 STX · return the excess to keep paying', 'ppp-bad'));
           key.push(el('p', 'This player was made before backup words existed, so it cannot hold more than 1 STX: a lost passkey would be lost money. Return the extra to your wallet.', 'ppp-mute'));
@@ -1801,10 +1801,10 @@ function start(root: HTMLElement) {
     }
     // Quieter actions live in the "Wallet & history" fold.
     if (['ready', 'fund'].includes(s.step) && (s.returnTo || s.gift) && (s.balance ?? 0n) > 0n)
-      more.push(button(s.linked ? 'Return all to my wallet' : s.gift ? 'Return what is left…' : `Return all to ${who(s.returnTo)}`, () => void ppp.returnFunds('all'), 'quiet'));
+      more.push(button(s.linked ? 'Return all to your wallet' : s.gift ? 'Return what is left…' : `Return all to ${who(s.returnTo)}`, () => void ppp.returnFunds('all'), 'quiet'));
     if (s.slot > 0 && s.gift?.player && ['ready', 'fund'].includes(s.step) && s.giftPlays > 20) more.push(topUpAlbumRow(s, 'quiet'));
     // A player with backup words: write them down (in the wallet box, never on this page) so a lost passkey is not a lost player.
-    if (s.phrase && ['ready', 'fund', 'over'].includes(s.step)) more.push(button(s.backedUp ? 'Show my 24 backup words again' : 'Back up my player · 24 words', () => void ppp.backup(), 'quiet'));
+    if (s.phrase && ['ready', 'fund', 'over'].includes(s.step)) more.push(button(s.backedUp ? 'Show your 24 backup words again' : 'Back up your player · 24 words', () => void ppp.backup(), 'quiet'));
     if (['ready', 'fund', 'link', 'over'].includes(s.step)) more.push(button('Lock', () => void ppp.lock(), 'quiet'));
     if (showFrame && !asking) more.push(button(walletShown ? 'Hide listening wallet box' : 'Show listening wallet box', () => { walletShown = !walletShown; render(ppp.snapshot()); }, 'quiet'));
 
@@ -1874,7 +1874,7 @@ function start(root: HTMLElement) {
       key.push(box);
     }
     // Album First: a listener with an album (arriving by link, open, or the one this device had open) sees the album
-    // view; this panel stays underneath, reached from its "More" and "My music" sheets.
+    // view; this panel stays underneath, reached from its "More" and "Your music" sheets.
     const albumNow = albumState(s);
     const album = albumPage ? albumNow : null;
     // A gift link in play goes first: it is why this visitor is here. In the album view only its progress shows.
@@ -1898,7 +1898,7 @@ function start(root: HTMLElement) {
       key.unshift(el('p', `This is ${who(s.creditedTo)}'s listening wallet. Plays and likes count for ${who(s.creditedTo)}. Connect its Stacks wallet (the button at the bottom of this page) to see its likes here too.`, 'ppp-ok'));
     $('.ppp-key').replaceChildren(...key);
     // The two places a listener can be: the open-world player (wallet 0), and the album that is open (or was last). Every
-    // other album is picked from "My albums", which then takes the second tab's place.
+    // other album is picked from "Your albums", which then takes the second tab's place.
     const switcher = document.querySelector('.ppp-switch') as HTMLElement | null;
     if (switcher) {
       const latestAlbum = shelf.latest();
@@ -1914,7 +1914,7 @@ function start(root: HTMLElement) {
           return b;
         };
         const albumTitle = inAlbum ? s.gift?.player?.title ?? 'Album' : latestAlbum!.title;
-        // "View all albums" opens the "My albums" fold: every album on this device, one tap to open.
+        // "View all albums" opens the "Your albums" fold: every album on this device, one tap to open.
         const all = button('View all albums' + (shelf.count() > 1 ? ` (${shelf.count()})` : ''), () => {
           // The new look keeps the albums on Browse.
           if (shelfInBrowse()) { window.dispatchEvent(new CustomEvent('xtrata:radio-browse', { detail: { tab: 'albums' } })); return; }
@@ -1927,7 +1927,7 @@ function start(root: HTMLElement) {
         }, 'ppp-all-albums');
         all.setAttribute('aria-expanded', String(!!(document.querySelector('.ppp-shelf') as HTMLDetailsElement | null)?.open));
         switcher.replaceChildren(
-          tab('🎧 My player', inAlbum ? s.likeFunds?.balance : s.balance, !inAlbum, () => { if (inAlbum) void ppp.openAlbum(0); }),
+          tab('🎧 Your player', inAlbum ? s.likeFunds?.balance : s.balance, !inAlbum, () => { if (inAlbum) void ppp.openAlbum(0); }),
           tab('💿 ' + albumTitle, inAlbum ? s.balance : undefined, inAlbum, () => { if (!inAlbum && latestAlbum) void ppp.openAlbum(latestAlbum.slot); }),
           all
         );
@@ -1946,7 +1946,7 @@ function start(root: HTMLElement) {
     } else if (shelfFold) {
       shelfFold.hidden = !shelfBox;
       const shelfSummary = shelfFold.querySelector('summary');
-      if (shelfSummary) shelfSummary.textContent = shelf.count() > 0 ? `♪ My albums (${shelf.count()})` : '♪ My albums';
+      if (shelfSummary) shelfSummary.textContent = shelf.count() > 0 ? `♪ Your albums (${shelf.count()})` : '♪ Your albums';
       const shelfBody = shelfFold.querySelector('.ppp-shelf-body');
       if (shelfBox && shelfBody && !shelfBody.contains(shelfBox)) shelfBody.replaceChildren(shelfBox);
     }
@@ -2009,7 +2009,7 @@ function start(root: HTMLElement) {
         const friend = el('p', 'Know someone who loves music? When there is a giveaway on, send them the page and they can claim a free player of their own.');
         const fl = el('p'); fl.append(link('See the giveaway →', 'https://xtrata.xyz/giveaway'));
         body.replaceChildren(
-          item('Give your player a name', name, how, el('p', s.listening!, 'ppp-addr-full'), copyButton('copy-yours-address', 'Copy my player’s code', () => ppp.snapshot().listening || '', 'tiny', () => render(ppp.snapshot())), go),
+          item('Give your player a name', name, how, el('p', s.listening!, 'ppp-addr-full'), copyButton('copy-yours-address', 'Copy your player’s code', () => ppp.snapshot().listening || '', 'tiny', () => render(ppp.snapshot())), go),
           item('Link it to a wallet you already have', linkUp),
           item('Bring a friend in', friend, fl));
       }
@@ -2122,7 +2122,7 @@ function start(root: HTMLElement) {
       claimLink: a.claimTx ? explorer(a.claimTx) : undefined,
       status, asking: !!s.busy || s.armed, busy: !!s.busy,
       main: s.main ? who(s.main) : null, canLink: s.step === 'link', linked: !!s.linked,
-      copyAddress: () => copyButton('award-player-address', 'Copy my player’s address', () => player, 'tiny', () => render(ppp.snapshot())),
+      copyAddress: () => copyButton('award-player-address', 'Copy your player’s address', () => player, 'tiny', () => render(ppp.snapshot())),
       go,
       claim: (name) => { awardEngaged = true; void ppp.claimAward(name); },
       refresh: () => void ppp.awardRefresh(),
@@ -2211,7 +2211,7 @@ function start(root: HTMLElement) {
         const send = el('details', '', 'ppp-award__send');
         const to = document.createElement('input');
         to.type = 'text'; to.placeholder = 'SP… address to send it to'; to.autocomplete = 'off'; to.spellcheck = false; to.setAttribute('aria-label', 'Address to send your record to');
-        const go = button('Send my record…', () => void ppp.sendAward(to.value), '');
+        const go = button('Send your record…', () => void ppp.sendAward(to.value), '');
         go.disabled = !!s.busy;
         send.append(el('summary', 'Send this record to someone'),
           el('p', `It is yours to give or sell. Whoever holds it keeps a record that still names you, and your player goes back to plain without it. This cannot be undone.`, 'ppp-mute'), to, go);
@@ -2230,13 +2230,13 @@ function start(root: HTMLElement) {
       const row = el('div', '', 'ppp-award__row');
       if (named) {
         kids.push(el('p', `Its plaque will carry ${named} beside your player’s address. What is on it cannot be changed afterwards.`, 'ppp-mute'));
-        row.append(button('Claim my record', () => { awardEngaged = true; void ppp.claimAward('auto'); }, 'primary'), button('Use my address only', () => { awardEngaged = true; void ppp.claimAward('none'); }, 'quiet'));
+        row.append(button('Claim your record', () => { awardEngaged = true; void ppp.claimAward('auto'); }, 'primary'), button('Use your address only', () => { awardEngaged = true; void ppp.claimAward('none'); }, 'quiet'));
       } else if (a.name === null) {
         kids.push(el('p', 'Its plaque will carry your player’s address. Want a .btc name on it? Link a wallet that has one (see “Make it yours” below), then check again. What is on it cannot be changed afterwards.', 'ppp-mute'));
-        row.append(button('Claim my record', () => { awardEngaged = true; void ppp.claimAward('none'); }, 'primary'), button('Check for a name again', () => void ppp.awardRefresh(), 'quiet'));
+        row.append(button('Claim your record', () => { awardEngaged = true; void ppp.claimAward('none'); }, 'primary'), button('Check for a name again', () => void ppp.awardRefresh(), 'quiet'));
       } else {
         kids.push(el('p', 'Could not check for a .btc name just now. Check again, or claim with your player’s address alone.', 'ppp-warn'));
-        row.append(button('Check for a name again', () => void ppp.awardRefresh(), 'primary'), button('Claim with my address only', () => void ppp.claimAward('none'), 'quiet'));
+        row.append(button('Check for a name again', () => void ppp.awardRefresh(), 'primary'), button('Claim with your address only', () => void ppp.claimAward('none'), 'quiet'));
       }
       row.querySelectorAll('button').forEach((b) => { (b as HTMLButtonElement).disabled = !!s.busy; });
       kids.push(row, el('p', 'Free to claim: your player pays only a tiny network fee.', 'ppp-mute'));
@@ -2293,7 +2293,7 @@ function start(root: HTMLElement) {
     else if (s.message && !asking) status.push(el('p', s.message, 'ppp-cyan'));
     else if (s.notice) status.push(el('p', s.notice, 'ppp-warn'));
     if (a.mode === 'open' && likeTried && s.likeFunds?.album && s.likeFunds.low && !s.likeFunds.pending)
-      status.push(el('p', 'Likes are paused: My player needs a few plays to sign them.', 'ppp-warn'));
+      status.push(el('p', 'Likes are paused: Your player needs a few plays to sign them.', 'ppp-warn'));
     let hint = 'Kept on this device with Face ID or your passkey. No app or account needed.';
     let primary: AlbumInput['primary'] = null, secondary: AlbumInput['secondary'] = null;
     if (a.mode === 'locked') {
@@ -2307,13 +2307,13 @@ function start(root: HTMLElement) {
         const going = preview.phase === 'playing';
         const sounding = going && !!radio?.getState?.()?.playing;
         primary = { label: sounding ? 'Pause' : going ? 'Carry on' : 'Play the first song', run: () => { if (going) radio?.playPause?.(); else if (first) radio?.playToken?.(first.id); } };
-        secondary = { label: 'Make my player and hear it all', run: () => void ppp.create() };
+        secondary = { label: 'Make your player and hear it all', run: () => void ppp.create() };
         hint = 'The first song is free. Nothing to set up yet.';
       } else if (s.step === 'intro') {
         const heardFirst = preview.phase === 'done' && preview.album === a.player.id;
         if (heardFirst && !status.length) status.push(el('p', 'That was the first song. Make your player to hear the rest: one tap with Face ID or your fingerprint.', 'ppp-cyan'));
         primary = { label: heardFirst ? 'Keep listening' : 'Open album', run: () => void ppp.create() };
-        secondary = { label: "I've used Xtrata Music here before", run: () => void ppp.unlock(true) };
+        secondary = { label: "Used Xtrata Music here before?", run: () => void ppp.unlock(true) };
       } else if (s.step === 'locked') {
         primary = { label: 'Open album', run: () => void ppp.unlock() };
         secondary = { label: 'Use a different passkey', run: () => void ppp.unlock(true) };

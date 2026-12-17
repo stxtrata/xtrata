@@ -311,7 +311,7 @@ function GateContent({ children }: ArtistManagerGateProps) {
                 <div className="mint-actions">
                   <a className="button" href="https://x.com/XtrataLayers" target="_blank" rel="noreferrer">Request access</a>
                   <button type="button" className="button button--ghost" onClick={() => void copyAddress()}>
-                    {copied ? 'Address copied' : 'Copy my wallet address'}
+                    {copied ? 'Address copied' : 'Copy your wallet address'}
                   </button>
                 </div>
                 <p className="meta-value">Send @XtrataLayers your wallet address. This list is separate from any collector allowlist you set up for your own mint.</p>

@@ -74,7 +74,7 @@ describe('making the passkey in a new tab (WebKit)', () => {
     // first sign-in offers any passkey, the stability check then asks for exactly that one
     expect(b.evaluated).toEqual([undefined, 'cred-new']);
     expect(b.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey', 'verify-passkey']);
-    expect(b.panels[0].confirmLabel).toBe('Make my passkey (new tab)');
+    expect(b.panels[0].confirmLabel).toBe('Make your passkey (new tab)');
   });
 
   it('refuses an older passkey synced to this device, even when this device has no record of it', async () => {
@@ -138,7 +138,7 @@ describe('making the passkey in the same tab (WebKit, on a radio the create page
     expect(r.address).toBe((await deriveListeningIdentity(prfOf(2))).address);
     expect(b.evaluated).toEqual([undefined]); // no "Confirm your passkey" after it: that would be a third prompt
     expect(b.panels.map((p) => p.kind)).toEqual(['create', 'confirm-passkey']);
-    expect(b.panels.map((p) => p.confirmLabel)).toEqual(['Create my player', 'Finish']);
+    expect(b.panels.map((p) => p.confirmLabel)).toEqual(['Create your player', 'Finish']);
     expect(b.panels[1].title).toBe('One more tap');
     expect(JSON.stringify(b.panels)).not.toMatch(/new tab/i);
   });

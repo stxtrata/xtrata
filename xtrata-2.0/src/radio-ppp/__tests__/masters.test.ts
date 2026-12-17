@@ -43,7 +43,7 @@ describe('the Masters tab', () => {
     const t = setup({ '/radio/release/songs': () => ({ songs: [] }), '/radio/release/by': () => ({ releases: [] }), '/radio/counts': () => COUNTS }, { addWallet: () => { asked++; } });
     t.m.render(ME);
     await flush(); await flush();
-    // Release music shows; My releases does not (nothing to manage: an image or an award record is not a master).
+    // Release music shows; Your releases does not (nothing to manage: an image or an award record is not a master).
     expect(t.seen).toEqual([false]);
     expect(t.release).toEqual([true]);
     expect(t.mount.children.length).toBe(0);
@@ -458,7 +458,7 @@ describe('choosing songs for an edition: grouped, searchable, in a running order
   });
 });
 
-describe('Release music and My releases (round 1)', () => {
+describe('Release music and Your releases (round 1)', () => {
   const settle = async () => { for (let i = 0; i < 8; i++) await flush(); };
   function harness() {
     const mount = document.createElement('div');
@@ -482,11 +482,11 @@ describe('Release music and My releases (round 1)', () => {
     const q = (k: string) => mount.querySelector(`[data-k="${k}"]`) as HTMLElement;
     return { mount, m, q, heard };
   }
-  it('My releases first: what is out, a Release music button, the songs held folded away', async () => {
+  it('Your releases first: what is out, a Release music button, the songs held folded away', async () => {
     const t = harness();
     t.m.render(ME); await settle();
     const text = t.mount.textContent!;
-    expect(t.mount.querySelector('h3')!.textContent).toBe('My releases');
+    expect(t.mount.querySelector('h3')!.textContent).toBe('Your releases');
     expect(text.indexOf('♫ Release music')).toBeLessThan(text.indexOf('Your masters'));
     expect(text).toContain('None yet. Release a single, EP or album');
     expect(t.mount.querySelector('.mst-pick')).toBeNull();
@@ -502,9 +502,9 @@ describe('Release music and My releases (round 1)', () => {
     expect(t.heard).toEqual([3646]);
     expect(t.q('hear-3646').textContent).toBe('❚❚');
     expect(t.q('pick-3646').getAttribute('aria-pressed')).toBe('false'); // hearing it does not choose it
-    // Cancel goes back to My releases; opening Release music again keeps a release half made.
+    // Cancel goes back to Your releases; opening Release music again keeps a release half made.
     (t.mount.querySelector('.mst-acts .mst-ghost') as HTMLElement).click();
-    expect(t.mount.querySelector('h3')!.textContent).toBe('My releases');
+    expect(t.mount.querySelector('h3')!.textContent).toBe('Your releases');
     t.m.open('new'); t.q('pick-3645').click();
     t.m.open('new');
     expect(t.q('pick-3645').getAttribute('aria-pressed')).toBe('true');
