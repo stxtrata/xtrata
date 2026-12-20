@@ -22,9 +22,19 @@ import { initAudionautBanner, stopAudionautBanner } from './audionaut-banner.js'
 import { initArcadeChampion, stopArcadeChampion } from './arcade-champion.js';
 import { initGiveawayHero, stopGiveawayHero } from './giveaway-hero.js';
 import { buildFairPlayTile, fairPlayLive, msUntilFairPlay, previewFairPlay } from './fair-play-tile.js';
+import {
+  MUSIC_BOUNTY_API,
+  buildMusicBountyBanner,
+  fillLeaders,
+  formatMusicBountyCountdown,
+  msUntilMusicBountyChange,
+  musicBountyPhase,
+  pickLeaders
+} from './music-bounty-banner.js';
 
 const HOME_ACTION_EVENT = 'xtrata:homepage-action';
 const HOME_MOUNT_IDS = [
+  'homeMusicBounty',
   'homeFairPlay',
   'homeStrip',
   'featuredObjectStage',
@@ -386,6 +396,56 @@ const formatDuration = (seconds) => {
 // ---------------------------------------------------------------------------
 // Strip: one rotating line under the nav.
 // The Fair Play banner appears for everyone at 18:00 UK on 19 Nov 2026 (it redraws itself at that moment).
+// Music bounty banner: live countdown and the leading songs, then a short "closed" state, then hidden.
+let musicBountyTimer = null;
+let musicBountyTick = null;
+let musicBountyLeaders = null;
+const loadMusicBountyLeaders = async (root) => {
+  try {
+    const response = await fetch(MUSIC_BOUNTY_API, { cache: 'no-store' });
+    if (!response.ok) return;
+    musicBountyLeaders = pickLeaders(await response.json());
+    if (root.isConnected) fillLeaders(element, root, musicBountyLeaders);
+  } catch {
+    // The banner still works without the leaderboard.
+  }
+};
+const renderMusicBounty = () => {
+  const mount = document.getElementById('homeMusicBounty');
+  if (!mount) return;
+  window.clearTimeout(musicBountyTimer);
+  window.clearInterval(musicBountyTick);
+  musicBountyTimer = null;
+  musicBountyTick = null;
+  const now = nowMs();
+  const phase = musicBountyPhase(now);
+  if (phase === 'hidden') {
+    mount.replaceChildren();
+    mount.hidden = true;
+    return;
+  }
+  const root = buildMusicBountyBanner(element, actionLink, { phase, now });
+  mount.replaceChildren(root);
+  mount.hidden = false;
+  if (musicBountyLeaders) fillLeaders(element, root, musicBountyLeaders);
+  void loadMusicBountyLeaders(root);
+  if (phase === 'live') {
+    let ticks = 0;
+    musicBountyTick = window.setInterval(() => {
+      const clock = root.querySelector('[data-mb-clock]');
+      if (clock) clock.textContent = formatMusicBountyCountdown(nowMs());
+      ticks += 1;
+      if (ticks % 5 === 0) void loadMusicBountyLeaders(root);
+    }, 60000);
+  }
+  const wait = msUntilMusicBountyChange(now);
+  if (wait !== null) {
+    musicBountyTimer = window.setTimeout(() => {
+      if (document.documentElement.dataset.page === 'home') renderMusicBounty();
+    }, wait);
+  }
+};
+
 let fairPlayTimer = null;
 const renderFairPlay = () => {
   const mount = document.getElementById('homeFairPlay');
@@ -720,6 +780,7 @@ const renderWall = () => {
       if (!offset || document.documentElement.dataset.page !== 'home') return;
       const before = wallFeatureId(nowMs());
       clockOffset = offset;
+      renderMusicBounty();
       renderFairPlay();
       if (wallFeatureId(nowMs()) !== before) renderWall();
       else if (wallMidnightTimer) {
@@ -1179,6 +1240,10 @@ const clearHomepage = () => {
   wallMidnightTimer = null;
   window.clearTimeout(fairPlayTimer);
   fairPlayTimer = null;
+  window.clearTimeout(musicBountyTimer);
+  musicBountyTimer = null;
+  window.clearInterval(musicBountyTick);
+  musicBountyTick = null;
   wallState = null;
   HOME_MOUNT_IDS.forEach((id) => {
     const node = document.getElementById(id);
@@ -1213,6 +1278,7 @@ export const initHomepage = () => {
   initAudionautBanner();
   initArcadeChampion();
   initGiveawayHero();
+  renderMusicBounty();
   renderFairPlay();
   renderStrip();
   renderWall();
