@@ -8,7 +8,7 @@ const calls: string[] = [];
 const input = (over: Partial<AwardWalkInput> = {}): AwardWalkInput => ({
   screen: 'ready', tier: { id: 'gold', name: 'Gold', mark: '★' }, number: 412, need: 50, player: ME, name: null, art: '/awards/gold#n=412', status: [], asking: false, busy: false,
   main: null, canLink: false, linked: false,
-  copyAddress: () => Object.assign(document.createElement('button'), { textContent: 'Copy my player’s address' }),
+  copyAddress: () => Object.assign(document.createElement('button'), { textContent: 'Copy your player’s address' }),
   go: (s) => calls.push('go:' + s), claim: (n) => calls.push('claim:' + n), refresh: () => calls.push('refresh'), connect: () => calls.push('connect'), link: () => calls.push('link'),
   later: () => calls.push('later'), done: () => calls.push('done'), ...over
 });
@@ -27,7 +27,7 @@ describe('the Music Hero award, one screen at a time', () => {
     expect(mount.querySelector('.aw-art iframe')!.getAttribute('src')).toBe('/awards/gold#n=412');
     expect(mount.querySelector('.aw-art iframe')!.getAttribute('sandbox')).toBe('allow-scripts');
     expect(text()).toContain('Your Gold record is ready');
-    press(/Claim my Gold record/); press(/Later/);
+    press(/Claim your Gold record/); press(/Later/);
     expect(calls).toEqual(['go:name', 'later']);
   });
 
@@ -35,12 +35,12 @@ describe('the Music Hero award, one screen at a time', () => {
     const v = createAwardWalk(mount);
     v.render(input({ screen: 'name', name: 'jim.btc' }));
     expect(text()).toContain('Your record will carry jim.btc beside your player’s address.');
-    press(/Claim with jim\.btc/); press(/Use my address only/);
+    press(/Claim with jim\.btc/); press(/Use your address only/);
     v.render(input({ screen: 'name', name: null }));
-    press(/I have a name in Leather or Xverse/); press(/I want to get a name/); press(/Claim with my address/);
+    press(/Have a name in Leather or Xverse/); press(/Get a name/); press(/Claim with your address/);
     v.render(input({ screen: 'name', name: undefined }));
     expect(text()).toContain('Could not check for a .btc name just now.');
-    press(/Check again/); press(/Claim with my address only/);
+    press(/Check again/); press(/Claim with your address only/);
     expect(calls).toEqual(['claim:auto', 'claim:none', 'go:have', 'go:get', 'claim:none', 'refresh', 'claim:none']);
     expect(text()).toContain('What is on the plaque cannot be changed afterwards.');
   });
@@ -49,11 +49,11 @@ describe('the Music Hero award, one screen at a time', () => {
     const v = createAwardWalk(mount);
     v.render(input({ screen: 'have' }));
     expect(lights()).toBe('is-now:Connect -:Link -:Name');
-    press(/Connect my wallet/);
+    press(/Connect your wallet/);
     v.render(input({ screen: 'have', main: 'jim.btc', canLink: true }));
     expect(lights()).toBe('is-done:Connect is-now:Link -:Name');
     expect(text()).toContain('nothing is spent');
-    press(/Link my player/);
+    press(/Link your player/);
     v.render(input({ screen: 'have', main: 'jim.btc', linked: true, name: 'jim.btc' }));
     expect(lights()).toBe('is-done:Connect is-done:Link is-now:Name');
     press(/Claim with jim\.btc/);
@@ -62,7 +62,7 @@ describe('the Music Hero award, one screen at a time', () => {
     press(/Check again/);
     v.render(input({ screen: 'have', main: 'SP10W2…9TM7', canLink: false }));
     expect(text()).toContain('Linking is not open for SP10W2…9TM7 right now.');
-    press(/Show me how/); press(/Back/);
+    press(/See how/); press(/Back/);
     expect(calls).toEqual(['connect', 'link', 'claim:auto', 'refresh', 'go:get', 'go:name']);
     expect([nameStepNow({ main: null, linked: false }), nameStepNow({ main: 'x', linked: false }), nameStepNow({ main: 'x', linked: true })]).toEqual([0, 1, 2]);
   });
@@ -73,7 +73,7 @@ describe('the Music Hero award, one screen at a time', () => {
     expect(mount.querySelector('.aw-steps a')!.getAttribute('href')).toBe('https://bns.one');
     expect(text()).toContain(ME);
     expect(mount.querySelector('.aw-art')).toBeNull();
-    press(/I have my name: check again/);
+    press(/Got the name\? Check again/);
     expect(calls).toEqual(['refresh', 'go:name']);
   });
 
@@ -87,7 +87,7 @@ describe('the Music Hero award, one screen at a time', () => {
     expect(lights()).toBe('is-done:Earned is-done:Claim is-done:Yours');
     expect(mount.querySelector('.aw-art iframe')!.getAttribute('src')).toBe('/i/48213');
     expect(text()).toContain('Gold record No. 0412 · Xtrata inscription #48213');
-    press(/See it in my player/);
+    press(/See it in your player/);
     expect(calls).toEqual(['done']);
   });
 

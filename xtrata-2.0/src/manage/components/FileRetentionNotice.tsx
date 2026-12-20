@@ -23,7 +23,7 @@ const formatLeft = (ms: number) => {
 
 /**
  * Temporary-file retention for a draft: when files expire, a visible countdown
- * once under 24 hours, and the one-time "Keep my files" 14-day extension.
+ * once under 24 hours, and the one-time "Keep your files" 14-day extension.
  * Deployed or published collections keep files until minted.
  */
 export default function FileRetentionNotice({ collectionId, refreshKey = 0, compact = false }: {
@@ -62,7 +62,7 @@ export default function FileRetentionNotice({ collectionId, refreshKey = 0, comp
     setBusy(true); setMessage('');
     try {
       const response = await fetch(`/collections/${encodeURIComponent(collectionId)}/retention`, { method: 'POST' });
-      setRetention(await parseManageJsonResponse<Retention>(response, 'Keep my files'));
+      setRetention(await parseManageJsonResponse<Retention>(response, 'Keep your files'));
       setMessage(`Done. Your files are now kept for another ${retention.extensionDays} days.`);
     } catch (error) {
       setMessage(toManageApiErrorMessage(error, 'Could not extend your files.'));
@@ -82,7 +82,7 @@ export default function FileRetentionNotice({ collectionId, refreshKey = 0, comp
       {retention.extensionsLeft > 0 ? (
         <div className="mint-actions">
           <button type="button" className={urgent ? 'button' : 'button button--ghost'} disabled={busy} onClick={() => void extend()}>
-            {busy ? 'Saving…' : `Keep my files ${retention.extensionDays} more days`}
+            {busy ? 'Saving…' : `Keep your files ${retention.extensionDays} more days`}
           </button>
           <span className="meta-value">You can do this once per collection.</span>
         </div>

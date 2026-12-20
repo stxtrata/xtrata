@@ -55,7 +55,7 @@ it('asks the radio connect pop-up first, and opens the Stacks chooser only when 
   btn.click();await vi.waitFor(()=>expect(chooser).toHaveBeenCalledTimes(2));await new Promise(r=>setTimeout(r,0));
   expect(mock.connect).not.toHaveBeenCalled(); // closed
   btn.click();await vi.waitFor(()=>expect(mock.connect).toHaveBeenCalledTimes(1));
-  // The panel's own "I have a Stacks wallet" goes straight to the Stacks chooser.
+  // The panel's own "Use a Stacks wallet" goes straight to the Stacks chooser.
   w.XtrataRadioConnectStacks!();await vi.waitFor(()=>expect(mock.connect).toHaveBeenCalledTimes(2));
   expect(chooser).toHaveBeenCalledTimes(3);
  }finally{delete w.XtrataRadioConnectChooser;delete document.documentElement.dataset.pppSolo;}

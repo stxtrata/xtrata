@@ -5,9 +5,9 @@
  *
  * It only calls actions the panel already has and holds no money logic.
  *   checking  the page does not know yet who this is: a quiet holding screen, never the full radio flashing by
- *   gift      a free starter player is waiting on this device: "Claim my player"
- *   new       no player on this device and no gift: "Make my player"
- *   back      this device has a player, locked: "Unlock my player"
+ *   gift      a free starter player is waiting on this device: "Claim your player"
+ *   new       no player on this device and no gift: "Make your player"
+ *   back      this device has a player, locked: "Unlock your player"
  *   arriving  a player was just made and its plays are on their way
  *   landed    the plays have arrived: what this player is, and "Start listening"
  *   empty     a player with no plays: say so plainly, and lead to "Add plays"
@@ -104,14 +104,14 @@ export const PLAYER_PROMISES = [
 ] as const;
 
 export const WELCOME_TEXT = {
-  gift: { title: 'Your disc is ready', primary: 'Claim my free player', play: 'Play', hint: 'Free. Face ID or fingerprint.', returning: 'I already have a player', full: 'Look around first' },
-  installedNew: { title: 'Open your player', body: 'Use your face or fingerprint to open the player you already have.', primary: 'Open my player', hint: 'Face ID or fingerprint.', fresh: 'I’m new: make my player' },
-  new: { title: 'Music that pays the artist', body: 'Every play counts for whoever owns the song. Make your player once and you’re in.', primary: 'Make my player',
-    hint: 'One tap with Face ID or your fingerprint. No app, no account, no password.', returning: 'I’ve listened here before', full: 'Look around first' },
-  back: { title: 'Welcome back', body: 'Unlock your player and carry on listening.', primary: 'Unlock my player', hint: 'One tap with Face ID or your fingerprint.', returning: 'Use a different passkey', full: 'Look around first' },
+  gift: { title: 'Your disc is ready', primary: 'Claim your free player', play: 'Play', hint: 'Free. Face ID or fingerprint.', returning: 'Already have a player', full: 'Look around first' },
+  installedNew: { title: 'Open your player', body: 'Use your face or fingerprint to open the player you already have.', primary: 'Open your player', hint: 'Face ID or fingerprint.', fresh: 'New here? Make your player' },
+  new: { title: 'Music that pays the artist', body: 'Every play counts for whoever owns the song. Make your player once and you’re in.', primary: 'Make your player',
+    hint: 'One tap with Face ID or your fingerprint. No app, no account, no password.', returning: 'Listened here before?', full: 'Look around first' },
+  back: { title: 'Welcome back', body: 'Unlock your player and carry on listening.', primary: 'Unlock your player', hint: 'One tap with Face ID or your fingerprint.', returning: 'Use a different passkey', full: 'Look around first' },
   backClaim: { title: 'A free player is waiting', body: 'This device already has a player you made before. You can claim the free one as a new, separate player with its own passkey. Your existing player, and anything in it, stays exactly as it is.',
-    primary: 'Claim it as a new player', hint: 'One tap with Face ID or your fingerprint. You can switch between your players at any time.', unlock: 'Open my existing player instead',
-    replace: 'Replace my old player', replaceHint: 'Its balance is sent back first, then it is removed from this device. You end up with one player that has 24 backup words.', both: 'Keep both players' },
+    primary: 'Claim it as a new player', hint: 'One tap with Face ID or your fingerprint. You can switch between your players at any time.', unlock: 'Open your existing player instead',
+    replace: 'Replace your old player', replaceHint: 'Its balance is sent back first, then it is removed from this device. You end up with one player that has 24 backup words.', both: 'Keep both players' },
   arriving: { title: 'Your player is made', body: 'Your plays are on their way to it. This usually takes about a minute: keep this page open and it carries on by itself.', playing: 'Your player is made' },
   landed: { title: 'You’re in', primary: 'Start listening', playing: 'Keep listening' },
   empty: { title: 'Your player is ready', body: 'It has no plays yet. Add some and every song you hear pays its artist.', primary: 'Add plays', full: 'Look around the radio' },

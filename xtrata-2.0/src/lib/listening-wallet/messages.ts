@@ -197,7 +197,7 @@ export interface ReturnResult extends SignedResult {
 }
 
 /**
- * `listening.signMove`: sign a transfer between two wallets of the SAME passkey (e.g. from My player to an album wallet).
+ * `listening.signMove`: sign a transfer between two wallets of the SAME passkey (e.g. from Your player to an album wallet).
  * The destination is a wallet NUMBER, derived in the box, so the page can never aim it at another address; the money
  * stays with the listener, which is why no panel is shown. `from` defaults to the open wallet. The page supplies the
  * source wallet's balance and nonce (the box cannot read the chain) and broadcasts the result.

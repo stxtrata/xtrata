@@ -331,7 +331,7 @@ export default function CollectionListPanel(props: CollectionListPanelProps) {
               onClick={() => setShowAllCreators((current) => !current)}
               disabled={isLoading || pendingCollectionId !== null}
             >
-              {showAllCreators ? 'Show only my collections' : "Show every creator's collections"}
+              {showAllCreators ? 'Show only your collections' : "Show every creator's collections"}
             </button>
             <InfoTooltip text="Xtrata owner only: list collections from every creator, so you can open one and use the Xtrata-only contract actions on it." />
           </span>

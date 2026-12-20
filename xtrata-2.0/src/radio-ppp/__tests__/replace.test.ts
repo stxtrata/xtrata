@@ -36,7 +36,7 @@ describe('replacing an old player', () => {
     expect(x.r.lines(snap())).toBeNull();
     x.r.start(snap());
     expect(x.r.active()).toBe(true);
-    x.press(await x.ready(snap()), /Stop · keep my old player/);
+    x.press(await x.ready(snap()), /Stop · keep your old player/);
     expect(x.r.active()).toBe(false);
     expect(x.store.size).toBe(0);
     expect(x.w.forgets + x.w.returns).toBe(0);
@@ -46,7 +46,7 @@ describe('replacing an old player', () => {
     const x = setup(); x.r.start(snap());
     const l = x.r.lines(snap({ step: 'locked', balance: undefined }));
     expect(x.text(l)).toContain('step 1 of 3');
-    x.press(l, /Unlock my old player/);
+    x.press(l, /Unlock your old player/);
     expect(x.w.unlocks).toBe(1);
   });
 
@@ -54,7 +54,7 @@ describe('replacing an old player', () => {
     const x = setup(); x.r.start(snap());
     const l = await x.ready(snap({ balance: 987_000n }));
     expect(x.text(l)).toContain('It holds 0.987 STX. Send it back to jim.btc first');
-    expect(x.labels(l)).toEqual(['Send everything back', 'Stop · keep my old player']);
+    expect(x.labels(l)).toEqual(['Send everything back', 'Stop · keep your old player']);
     x.press(l, /Send everything back/);
     expect(x.w.returns).toBe(1);
     expect(x.w.forgets).toBe(0);
@@ -65,13 +65,13 @@ describe('replacing an old player', () => {
     const l = await x.ready(snap({ balance: 50_000n, returnTo: undefined }));
     expect(x.text(l)).toContain('There is nowhere set to send it');
     expect(x.text(l)).not.toContain('top right');
-    expect(x.labels(l)).toEqual(['Connect Stacks wallet', 'Stop · keep my old player']);
+    expect(x.labels(l)).toEqual(['Connect Stacks wallet', 'Stop · keep your old player']);
   });
 
   it('waits while anything is on its way, and while the balance is not known', async () => {
     const x = setup(); x.r.start(snap());
-    expect(x.labels(await x.ready(snap({ entries: [{ status: 'pending' }] })))).toEqual(['Stop · keep my old player']);
-    expect(x.labels(await x.ready(snap({ depositPending: true })))).toEqual(['Stop · keep my old player']);
+    expect(x.labels(await x.ready(snap({ entries: [{ status: 'pending' }] })))).toEqual(['Stop · keep your old player']);
+    expect(x.labels(await x.ready(snap({ depositPending: true })))).toEqual(['Stop · keep your old player']);
     expect(x.text(await x.ready(snap({ balance: undefined })))).toContain('Checking what it holds');
   });
 
@@ -79,7 +79,7 @@ describe('replacing an old player', () => {
     const a = setup({ albums: 2 }); a.r.start(snap());
     const la = await a.ready(snap());
     expect(a.text(la)).toContain('This player has 2 albums of its own. Replacing it would leave them behind, so it stays.');
-    expect(a.labels(la)).toEqual(['Keep both players instead', 'Stop · keep my old player']);
+    expect(a.labels(la)).toEqual(['Keep both players instead', 'Stop · keep your old player']);
     a.press(la, /Keep both players instead/);
     expect(a.w.both).toBe(1);
     expect(a.r.active()).toBe(false);
@@ -88,9 +88,9 @@ describe('replacing an old player', () => {
     const c = setup({ albums: 'fail' }); c.r.start(snap());
     const lc = await c.ready(snap());
     expect(c.text(lc)).toContain('Could not check whether this player has albums');
-    expect(c.labels(lc)).not.toContain('Remove my old player');
+    expect(c.labels(lc)).not.toContain('Remove your old player');
     const d = setup({ albums: 1, keepBoth: false }); d.r.start(snap());
-    expect(d.labels(await d.ready(snap()))).toEqual(['Stop · keep my old player']);
+    expect(d.labels(await d.ready(snap()))).toEqual(['Stop · keep your old player']);
     expect(a.w.shelfCalls[0]).toContain('root=' + OLD);
   });
 
@@ -100,7 +100,7 @@ describe('replacing an old player', () => {
     expect(x.text(l)).toContain('step 2 of 3');
     expect(x.text(l)).toContain('the 0.0021 STX left is less than the network fee to move it');
     expect(x.text(l)).toContain('What stays behind with the old player: its likes, its play history and any progress toward a Music Hero award');
-    x.press(l, /Remove my old player/); await flush();
+    x.press(l, /Remove your old player/); await flush();
     expect(x.w.forgets).toBe(1);
     expect(x.r.claiming()).toBe(true);
     const after = x.r.lines(snap({ step: 'intro', listening: undefined, balance: undefined }));
@@ -110,11 +110,11 @@ describe('replacing an old player', () => {
 
   it('if the wallet box refuses or is closed, nothing moves on', async () => {
     const x = setup(); x.r.start(snap()); x.w.forgetFails = 'Empty this player first. Nothing was removed.';
-    x.press(await x.ready(snap()), /Remove my old player/); await flush();
+    x.press(await x.ready(snap()), /Remove your old player/); await flush();
     expect(x.r.claiming()).toBe(false);
     expect(x.text(x.r.lines(snap()))).toContain('Empty this player first. Nothing was removed.');
     x.w.forgetFails = 'Cancelled';
-    x.press(x.r.lines(snap()), /Remove my old player/); await flush();
+    x.press(x.r.lines(snap()), /Remove your old player/); await flush();
     expect(x.r.claiming()).toBe(false);
     expect(x.text(x.r.lines(snap()))).not.toContain('Cancelled');
   });
@@ -127,7 +127,7 @@ describe('replacing an old player', () => {
     expect(x.text(l)).toContain('First, write down your new player’s 24 backup words');
     expect(x.text(l)).toContain('keep the one called “Xtrata player · A1B2”, which is this new player');
     expect(x.text(l)).toContain('only after the backup words are written down');
-    x.press(l, /Back up my player/);
+    x.press(l, /Back up your player/);
     expect(x.w.backups).toBe(1);
     const done = x.r.lines(snap({ listening: NEW, phrase: true, backedUp: true, passkeyName: 'Xtrata player · A1B2' }));
     expect(x.text(done)).toContain('24 backup words are written down ✓');

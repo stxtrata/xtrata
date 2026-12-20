@@ -149,7 +149,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
 
   /**
    * Tell the page which of You's two cards to show (only when it changes): `release` (Release music) for any player,
-   * `has` (My releases) once there is something to manage.
+   * `has` (Your releases) once there is something to manage.
    */
   const announce = (release: boolean, has: boolean) => {
     const k = `${release}:${has}`;
@@ -576,7 +576,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       ].filter(Boolean)) facts.append(el('li', '', line));
       box.append(card, list, facts, el('p', 'mst-hint', 'Next, your player shows this and asks you to sign it. A signature, not a payment: nothing is spent.'));
       const acts = el('div', 'mst-acts');
-      acts.append(btn('mst-go', 'Sign in my player', () => void make(), 'sign'), btn('mst-ghost', 'Back', () => { making = 'form'; prepared = null; problem = ''; bump(); }));
+      acts.append(btn('mst-go', 'Sign in your player', () => void make(), 'sign'), btn('mst-ghost', 'Back', () => { making = 'form'; prepared = null; problem = ''; bump(); }));
       box.append(acts);
       return box;
     }
@@ -706,8 +706,8 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     // Releasing: the builder alone, nothing above it to scroll past. No songs under the player yet: how to bring them in.
     if (making !== 'closed') { parts.unshift(el('h3', 'mst-h', 'Release music')); parts.push(songs?.length ? builder() : noSongs()); }
     else {
-      // My releases: what is out, then a new one, then the songs held, folded away for reference.
-      parts.unshift(el('h3', 'mst-h', 'My releases'));
+      // Your releases: what is out, then a new one, then the songs held, folded away for reference.
+      parts.unshift(el('h3', 'mst-h', 'Your releases'));
       {
         const b = btn('mst-go mst-new', '♫ Release music', () => startNew(), 'new');
         if (!deps.signEdition) b.disabled = true;
@@ -796,7 +796,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
       .finally(bump);
     bump();
   }
-  /** Open on a new release (`new`), or on My releases (`list`): from You's two buttons. */
+  /** Open on a new release (`new`), or on Your releases (`list`): from You's two buttons. */
   function open(mode: 'new' | 'list') {
     if (mode === 'new') { if (making === 'closed') startNew(); }
     else if (making !== 'review') { deps.audition?.stop(); making = 'closed'; bump(); }
@@ -812,7 +812,7 @@ export function createMasters(mount: HTMLElement, deps: MastersDeps) {
     if (!a) { announce(false, false); return; }
     // Read again when the time is up, or when the player's other wallets change (one joined or taken out).
     if (!loading && !working && (deps.now() - loadedAt > REFRESH_MS || otherWallets(a).join(',') !== othersKey)) void load(a);
-    // Release music is offered to every player: one whose songs are elsewhere is shown how to bring them in. My releases
+    // Release music is offered to every player: one whose songs are elsewhere is shown how to bring them in. Your releases
     // only once there is something to manage (a verified song held, or a release made). A failed first read keeps it hidden.
     announce(true, !!songs?.length || !!releases?.length);
     if (songs?.length || releases?.length || making !== 'closed') paint();

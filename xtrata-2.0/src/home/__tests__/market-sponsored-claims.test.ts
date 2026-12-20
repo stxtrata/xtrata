@@ -95,7 +95,7 @@ describe('sponsored buy is wired into the public market page', () => {
     // Says what happened, quotes the cost, and offers the choice.
     expect(sponsoredBuyFn).toMatch(/sponsored checkout unavailable/i);
     expect(sponsoredBuyFn).toMatch(/estimatedFeeUstx/);
-    expect(sponsoredBuyFn).toMatch(/Pay my own network fee instead/);
+    expect(sponsoredBuyFn).toMatch(/Pay your own network fee instead/);
     expect(sponsoredBuyFn).toMatch(/forceSelfPaid: true/);
   });
 
@@ -104,7 +104,7 @@ describe('sponsored buy is wired into the public market page', () => {
   });
 
   it('a recoverable sponsored failure offers a self-paid retry', () => {
-    expect(marketSection).toContain('Pay my own network fee instead');
+    expect(marketSection).toContain('Pay your own network fee instead');
     expect(marketSection).toMatch(/marketBuy\(listing, \{ forceSelfPaid: true \}\)/);
   });
 

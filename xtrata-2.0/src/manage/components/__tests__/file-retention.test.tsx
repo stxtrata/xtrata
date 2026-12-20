@@ -15,7 +15,7 @@ describe('file retention notice', () => {
       { committed: false, earliestExpiry: Date.now() + 14 * 86400000, expiringWithin24h: 0, extensionsUsed: 1, extensionsLeft: 0, extensionDays: 14 });
     render(<FileRetentionNotice collectionId="c" />);
     expect(await screen.findByText(/will be deleted in 3 hours/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Keep my files 14 more days' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Keep your files 14 more days' }));
     expect(await screen.findByText(/kept for another 14 days/)).toBeTruthy();
     expect(screen.getByText(/used this collection's one extension/)).toBeTruthy();
   });

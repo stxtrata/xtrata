@@ -50,7 +50,7 @@ describe('source package for nontechnical listeners', () => {
 
   it('documents the whole setup and payment choice in ordinary language', () => {
     const readme = text('docs/radio/MUSIC-SUPPORT-INSTALL.md');
-    for (const phrase of ['The short version', 'Mac: step by step', 'Windows: step by step', 'Create my support wallet', 'Funding never turns payments on', 'Updating safely', 'Troubleshooting', 'What this package cannot do']) {
+    for (const phrase of ['The short version', 'Mac: step by step', 'Windows: step by step', 'Create your support wallet', 'Funding never turns payments on', 'Updating safely', 'Troubleshooting', 'What this package cannot do']) {
       expect(readme).toContain(phrase);
     }
   });

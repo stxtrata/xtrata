@@ -398,7 +398,7 @@ tr:last-child td { border-bottom: 0; }
     </div>
     <div class="faq">
       <details><summary>I inscribed but I have no tickets</summary><p>Tickets only count for the wallet that made the inscription. Check that you inscribed through Xtrata on or after 1 October with the same wallet you are searching, then press Refresh. New actions appear a few minutes after they confirm on chain.</p></details>
-      <details><summary>My wallet is not listed</summary><p>The board lists every wallet that has made an inscription, collected an Audionaut or used a ticket action since 1 October. If you have done none of these with that wallet yet, it will not appear. A wallet that has not inscribed has no tickets in the draw.</p></details>
+      <details><summary>Your wallet is not listed</summary><p>The board lists every wallet that has made an inscription, collected an Audionaut or used a ticket action since 1 October. If you have done none of these with that wallet yet, it will not appear. A wallet that has not inscribed has no tickets in the draw.</p></details>
       <details><summary>Why are my tickets "held"?</summary><p>An inscription (1 to 5 tickets by size) or an Audionaut (5 tickets) puts you in the draw and unlocks the rest. Until your wallet has one, other actions are counted but not entered. They switch on the moment you inscribe or collect.</p></details>
       <details><summary>How many tickets is an inscription worth?</summary><p>It depends on the size of the file. Up to 1 MB (1,048,576 bytes) is 1 ticket, over 1 MB is 2, over 2 MB is 3, over 3 MB is 4, and over 4 MB is 5. Five is the most one inscription can earn, however large the file. Every inscription you make from 1 October is scored on its own and added up. If the page cannot see an inscription's size yet it counts 1 ticket until the next full read of the chain. Draw 1 was frozen before this rule and counted an inscription as 1 ticket; size tickets apply from Draw 2.</p></details>
       <details><summary>Do repeat actions add more tickets?</summary><p>Each different action adds one ticket, so playing ten songs is one ticket. Inscriptions are the exception: every inscription earns its own tickets by size, so ten inscribed songs earn at least ten. Collecting Audionauts is worth 5 tickets per wallet, however many you collect: one Audionaut or ten, it is 5. Every high score you commit on-chain is its own ticket.</p></details>
@@ -750,7 +750,7 @@ tr:last-child td { border-bottom: 0; }
     m.appendChild(hd);
 
     var en = el('div', 'me-end');
-    if (mine) { var lk = el('a', '', 'My tickets ↓'); lk.href = '#chk-h'; en.appendChild(lk); }
+    if (mine) { var lk = el('a', '', 'Your tickets ↓'); lk.href = '#chk-h'; en.appendChild(lk); }
     var sw = btn(wbusy ? 'Please wait…' : 'Switch', 'ghost', connectClick); sw.id = 'wcon'; sw.disabled = wbusy; en.appendChild(sw);
     var dc = btn('Disconnect', 'ghost', disconnectClick); dc.id = 'wdis'; dc.disabled = wbusy; en.appendChild(dc);
     m.appendChild(en);

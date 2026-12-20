@@ -96,10 +96,10 @@ describe('novice mode: the main path uses plain words', () => {
     const root = await open(STEPS[2][1]);
     expect(text(root.querySelector('.ppp-key'))).toContain('No plays yet.');
     expect(text(root.querySelector('.ppp-body'))).toContain(ME); // "How plays work" still has the address to send to
-    expect(buttons(root.querySelector('.ppp-actions2'))).toContain('Copy my address');
+    expect(buttons(root.querySelector('.ppp-actions2'))).toContain('Copy your address');
     const intro = await open(STEPS[0][1]);
-    expect(buttons(intro.querySelector('.ppp-actions:not(.ppp-actions2)'))).toEqual(['Start listening', 'I’ve listened here before']);
-    expect(buttons(intro.querySelector('.ppp-actions2'))).toContain('I have a Stacks wallet');
+    expect(buttons(intro.querySelector('.ppp-actions:not(.ppp-actions2)'))).toEqual(['Start listening', 'Listened here before?']);
+    expect(buttons(intro.querySelector('.ppp-actions2'))).toContain('Use a Stacks wallet');
     [...intro.querySelectorAll('button')].find((b) => b.textContent === 'Start listening')!.click();
     expect(h.calls.filter(([n]) => n === 'create')).toHaveLength(1);
   });
@@ -113,7 +113,7 @@ describe('novice mode: the main path uses plain words', () => {
     const root = await open(STEPS[2][1], null);
     expect(document.documentElement.dataset.novice).toBeUndefined();
     expect(text(root.querySelector('.ppp-key'))).toMatch(/1 STX ≈/);
-    expect(buttons(root.querySelector('.ppp-actions:not(.ppp-actions2)'))).toContain('Copy my address');
+    expect(buttons(root.querySelector('.ppp-actions:not(.ppp-actions2)'))).toContain('Copy your address');
     expect(h.radio.setSample).toHaveBeenLastCalledWith(true); // out of plays: samples, not silence
     expect(document.getElementById('album')!.hidden).toBe(true);
   });
@@ -145,7 +145,7 @@ describe('novice preview: one free first song from a shared album', () => {
     say({ playing: true, nowPlaying: { tokenId: 315, title: 'Entertainment' } });
     expect(JSON.parse(localStorage.getItem('xtrata.radio.novice.previewed.v1')!)).toEqual([PLAYER.id]); // used from the first note
     expect(named(/Pause/)).toBeTruthy();
-    expect(named(/Make my player/)).toBeTruthy();
+    expect(named(/Make your player/)).toBeTruthy();
     // The radio moves on to the second song: the preview is over.
     say({ playing: true, nowPlaying: { tokenId: 319, title: 'Russian Rampage' } });
     expect(h.radio.setGiftStop).toHaveBeenLastCalledWith('MAKE YOUR PLAYER TO LISTEN');
@@ -198,10 +198,10 @@ describe('novice welcome: a newcomer sees one short page, not the whole radio', 
     expect(html().dataset.welcome).toBe('new');
     expect(text(page())).toContain('Music that pays the artist');
     expect(text(page())).not.toMatch(BANNED_WORDS);
-    expect(buttons(page())).toEqual(['Make my player', 'I’ve listened here before', 'Look around first']);
-    named(/Make my player/)!.click();
+    expect(buttons(page())).toEqual(['Make your player', 'Listened here before?', 'Look around first']);
+    named(/Make your player/)!.click();
     expect(h.calls.filter(([n]) => n === 'create')).toHaveLength(1);
-    named(/listened here before/)!.click();
+    named(/Listened here before/)!.click();
     expect(h.calls.filter(([n]) => n === 'unlock')).toEqual([['unlock', [true]]]);
   });
 
@@ -209,12 +209,12 @@ describe('novice welcome: a newcomer sees one short page, not the whole radio', 
     await open({ ...NEW, busy: 'Waiting for your passkey…' });
     expect(html().dataset.asking).toBe('1');
     expect(text(page())).toContain('Continue in the box below.');
-    expect(named(/Make my player/)).toBeUndefined();
+    expect(named(/Make your player/)).toBeUndefined();
     h.snap = { ...h.snap, busy: null, error: 'The passkey request was cancelled or timed out. Try again when ready.' };
     h.changed();
     expect(html().dataset.asking).toBeUndefined();
     expect(text(page())).toContain('cancelled or timed out');
-    expect(named(/Make my player/)).toBeTruthy();
+    expect(named(/Make your player/)).toBeTruthy();
   });
 
   it('"Look around first" opens the full radio for this visit', async () => {
@@ -230,7 +230,7 @@ describe('novice welcome: a newcomer sees one short page, not the whole radio', 
     await open({ step: 'locked', balance: undefined, session: null, giftStop: { reason: 'locked', text: 'UNLOCK TO LISTEN' } });
     expect(html().dataset.welcome).toBe('back');
     expect(text(page())).not.toMatch(BANNED_WORDS);
-    named(/Unlock my player/)!.click();
+    named(/Unlock your player/)!.click();
     expect(h.calls.filter(([n]) => n === 'unlock')).toEqual([['unlock', []]]);
   });
 
@@ -290,7 +290,7 @@ describe('a free starter player: claimed, arriving, landed', () => {
     expect(text(page())).toContain('277 plays inside. Every play pays the artist.');
     expect(text(page())).not.toMatch(/It pays the artist|Likes build your playlist|Look around first/); // the three tiles and the second link are gone
     expect(text(page())).not.toMatch(BANNED_WORDS);
-    expect([...page().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Play', 'I already have a player']);
+    expect([...page().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Play', 'Already have a player']);
     // Nothing is asked for, and nothing sounds, until the visitor's own tap.
     expect(h.calls.filter(([n]) => n === 'create')).toHaveLength(0);
     expect(h.radio.playToken).not.toHaveBeenCalled();
@@ -310,8 +310,8 @@ describe('a free starter player: claimed, arriving, landed', () => {
     await open(NEW);
     await vi.waitFor(() => expect(html().dataset.welcome).toBe('new'));
     expect(text(page())).toContain('Open your player');
-    expect([...page().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open my player', 'I’m new: make my player', 'Look around first']);
-    named(/Open my player/)!.click();
+    expect([...page().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Open your player', 'New here? Make your player', 'Look around first']);
+    named(/Open your player/)!.click();
     expect(h.calls.filter(([n]) => n === 'unlock').at(-1)).toEqual(['unlock', [true]]);
     expect(h.calls.filter(([n]) => n === 'create')).toHaveLength(0);
     expect(text(page())).not.toMatch(BANNED_WORDS);
@@ -389,9 +389,9 @@ describe('a free starter player: claimed, arriving, landed', () => {
     const plain = h.route!;
     h.route = (url, init) => (url.endsWith('/radio/giveaway/players/intro') ? new Response(JSON.stringify({ song: null })) : plain(url, init));
     await open(NEW);
-    await vi.waitFor(() => expect(named(/Claim my free player/)).toBeTruthy());
+    await vi.waitFor(() => expect(named(/Claim your free player/)).toBeTruthy());
     await vi.waitFor(() => expect(h.calls.filter(([n]) => n === 'create')).toHaveLength(1));
-    named(/Claim my free player/)!.click();
+    named(/Claim your free player/)!.click();
     expect(h.radio.playToken).not.toHaveBeenCalled();
     expect(h.calls.filter(([n]) => n === 'holdFirstPlay')).toHaveLength(0);
   });
@@ -401,13 +401,13 @@ describe('a free starter player: claimed, arriving, landed', () => {
     try {
       starter();
       await open(NEW);
-      await vi.waitFor(() => expect(named(/Claim my free player/)).toBeTruthy());
+      await vi.waitFor(() => expect(named(/Claim your free player/)).toBeTruthy());
       expect(named(/^Play$/)).toBeUndefined();
       // Asked once, by itself: the same happens when the tab comes back from the create page, which is what makes the
       // box's "Finish" button the only thing left to tap.
       await vi.waitFor(() => expect(h.calls.filter(([n]) => n === 'create')).toHaveLength(1));
       expect(h.calls.find(([n]) => n === 'create')![1]).toEqual([{ quick: true }]);
-      named(/Claim my free player/)!.click();
+      named(/Claim your free player/)!.click();
       expect(h.radio.playToken).not.toHaveBeenCalled();
       expect(h.calls.filter(([n]) => n === 'holdFirstPlay')).toHaveLength(0);
     } finally { ua.mockRestore(); }
@@ -477,7 +477,7 @@ describe('a free starter player: claimed, arriving, landed', () => {
       await open({ ...OLD, step: 'locked', balance: undefined, session: null });
       await vi.waitFor(() => expect(text(page())).toContain('Claim it as a new player'));
       expect(text(page())).toContain('Your existing player, and anything in it, stays exactly as it is');
-      named(/Open my existing player instead/)!.click();
+      named(/Open your existing player instead/)!.click();
       expect(h.calls.filter(([n]) => n === 'unlock')).toHaveLength(1);
       named(/Claim it as a new player/)!.click();
       expect(h.calls.filter(([n]) => n === 'create')).toEqual([['create', [{ quick: true, another: true }]]]);
@@ -491,14 +491,14 @@ describe('a free starter player: claimed, arriving, landed', () => {
       it('offers Replace first and Keep both second; Replace starts the steps and makes nothing', async () => {
         starter(); withShelf(0);
         const root = await open(CAN);
-        await vi.waitFor(() => expect(buttons(keyOf(root))).toEqual(expect.arrayContaining(['Replace my old player', 'Keep both players'])));
-        expect(buttons(keyOf(root)).indexOf('Replace my old player')).toBeLessThan(buttons(keyOf(root)).indexOf('Keep both players'));
-        press(keyOf(root), /Replace my old player/);
+        await vi.waitFor(() => expect(buttons(keyOf(root))).toEqual(expect.arrayContaining(['Replace your old player', 'Keep both players'])));
+        expect(buttons(keyOf(root)).indexOf('Replace your old player')).toBeLessThan(buttons(keyOf(root)).indexOf('Keep both players'));
+        press(keyOf(root), /Replace your old player/);
         await vi.waitFor(() => expect(text(keyOf(root))).toContain('step 2 of 3'));
         expect(text(keyOf(root))).toContain('What stays behind with the old player');
         expect(buttons(keyOf(root))).not.toContain('Keep both players');            // one thing to do at a time
         expect(h.calls.filter(([n]) => n === 'create' || n === 'forget')).toEqual([]);
-        press(keyOf(root), /Remove my old player/);
+        press(keyOf(root), /Remove your old player/);
         // As the real controller does: by the time the wallet box has removed it, the device shows no player.
         h.snap = { ...h.snap, step: 'intro', listening: undefined, root: undefined, balance: undefined, session: null, entries: [], hadGift: null };
         await vi.waitFor(() => expect(h.calls.filter(([n]) => n === 'forget')).toHaveLength(1));
@@ -522,30 +522,30 @@ describe('a free starter player: claimed, arriving, landed', () => {
       it('a player with money in it is asked to send it back, and cannot be removed', async () => {
         starter(); withShelf(0);
         const root = await open({ ...CAN, balance: 400_000n });
-        await vi.waitFor(() => expect(buttons(keyOf(root))).toContain('Replace my old player'));
-        press(keyOf(root), /Replace my old player/);
+        await vi.waitFor(() => expect(buttons(keyOf(root))).toContain('Replace your old player'));
+        press(keyOf(root), /Replace your old player/);
         await vi.waitFor(() => expect(text(keyOf(root))).toContain('It holds 0.4 STX'));
-        expect(buttons(keyOf(root))).not.toContain('Remove my old player');
+        expect(buttons(keyOf(root))).not.toContain('Remove your old player');
         press(keyOf(root), /Send everything back/);
         expect(h.calls.filter(([n]) => n === 'returnFunds')).toEqual([['returnFunds', ['all']]]);
-        press(keyOf(root), /Stop · keep my old player/);
+        press(keyOf(root), /Stop · keep your old player/);
       });
 
       it('from the welcome-back screen: Replace leads, and the steps then take the screen’s place', async () => {
         starter(); withShelf(0);
         const root = await open({ ...CAN, step: 'locked', balance: undefined, session: null });
-        await vi.waitFor(() => expect(text(page())).toContain('Replace my old player'));
+        await vi.waitFor(() => expect(text(page())).toContain('Replace your old player'));
         expect(text(page())).toContain('You end up with one player that has 24 backup words');
-        named(/Replace my old player/)!.click();
+        named(/Replace your old player/)!.click();
         await vi.waitFor(() => expect(text(keyOf(root))).toContain('Unlock your old player so it can be emptied'));
         expect(html().dataset.welcome).toBeUndefined();
-        press(keyOf(root), /Stop · keep my old player/);
+        press(keyOf(root), /Stop · keep your old player/);
       });
     });
 
     it('without a free player waiting, a returning listener sees the ordinary welcome back and no way to add a player', async () => {
       await open({ ...OLD, step: 'locked', balance: undefined, session: null });
-      await vi.waitFor(() => expect(text(page())).toContain('Unlock my player'));
+      await vi.waitFor(() => expect(text(page())).toContain('Unlock your player'));
       expect(text(page())).not.toContain('new player');
       expect(text(document.getElementById('ppp')!)).not.toContain('Claim it as a new player');
     });
@@ -749,16 +749,16 @@ describe('the Music Hero award in the panel', () => {
     expect(q.get('s')).toMatch(/^[0-9a-f]{8}$/);
     expect(award().querySelector('iframe')!.getAttribute('sandbox')).toBe('allow-scripts');
     expect(text(award())).toContain('Its plaque will carry jim.btc beside your player’s address.');
-    expect([...award().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Claim my record', 'Use my address only']);
+    expect([...award().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Claim your record', 'Use your address only']);
   });
 
   it('with no name it offers the address, and with a name that could not be checked it says so', async () => {
     await open({ entries: PLAYED, award: { state: 'ready', ...gold, have: 50, name: null } });
     expect(new URLSearchParams(award().querySelector('iframe')!.getAttribute('src')!.split('#')[1]).has('b')).toBe(false);
-    expect([...award().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Claim my record', 'Check for a name again']);
+    expect([...award().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Claim your record', 'Check for a name again']);
     await open({ entries: PLAYED, award: { state: 'ready', ...gold, have: 50 } });
     expect(text(award())).toContain('Could not check for a .btc name just now.');
-    expect([...award().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Check for a name again', 'Claim with my address only']);
+    expect([...award().querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Check for a name again', 'Claim with your address only']);
   });
 
   it('while the claim is on its way there is nothing to press; once claimed the record itself is shown', async () => {
@@ -794,7 +794,7 @@ describe('the Music Hero award walk-through', () => {
     expect(page().hidden).toBe(false);
     expect(text(page())).toContain('Your Gold record is ready');
     expect(new URLSearchParams(page().querySelector('.aw-art iframe')!.getAttribute('src')!.split('#')[1]).get('b')).toBe('jim.btc');
-    tap(/Claim my Gold record/);
+    tap(/Claim your Gold record/);
     expect(text(page())).toContain('Put your name on it?');
     tap(/Claim with jim\.btc/);
     expect(named('claimAward')).toEqual([['auto']]);
@@ -804,7 +804,7 @@ describe('the Music Hero award walk-through', () => {
     h.snap = { ...h.snap, award: { state: 'claimed', cls: 'gold', number: 412, inscription: 48213, holds: true } }; h.changed();
     expect(text(page())).toContain('It’s yours');
     expect(page().querySelector('.aw-art iframe')!.getAttribute('src')).toBe('/i/48213');
-    tap(/See it in my player/);
+    tap(/See it in your player/);
     expect(page().hidden).toBe(true);
   });
 
@@ -818,21 +818,21 @@ describe('the Music Hero award walk-through', () => {
 
   it('without a name it walks through getting one on: the wallet route asks to connect, the other shows where to send a name', async () => {
     await open({ entries: PLAYED, award: ready(null) });
-    tap(/Claim my Gold record/);
-    tap(/I have a name in Leather or Xverse/);
+    tap(/Claim your Gold record/);
+    tap(/Have a name in Leather or Xverse/);
     expect(text(page())).toContain('Connect the Leather or Xverse wallet that holds your .btc name.');
     const connect = Object.assign(document.createElement('button'), { id: 'radio-wallet-connect' });
     const clicked = vi.fn(); connect.addEventListener('click', clicked); document.body.append(connect);
-    tap(/Connect my wallet/);
+    tap(/Connect your wallet/);
     expect(clicked).toHaveBeenCalledTimes(1);
     tap(/Back/);
-    tap(/I want to get a name/);
+    tap(/Get a name/);
     expect(text(page())).toContain('Get a name at BNS One.');
     expect(text(page())).toContain(ME);
-    tap(/I have my name: check again/);
+    tap(/Got the name\? Check again/);
     expect(named('awardRefresh')).toHaveLength(1);
     expect(text(page())).toContain('Put your name on it?');
-    tap(/Claim with my address/);
+    tap(/Claim with your address/);
     expect(named('claimAward')).toEqual([['none']]);
   });
 
@@ -864,13 +864,13 @@ describe('over 1 STX: back up first', () => {
     const key = text(root.querySelector('.ppp-key'));
     expect(key).toContain('Over 1 STX · back up your player to keep playing');
     const first = root.querySelector('.ppp-actions button') as HTMLButtonElement;
-    expect(first.textContent).toBe('Back up my player · 24 words');
+    expect(first.textContent).toBe('Back up your player · 24 words');
     expect(first.className).toContain('primary');
   });
 
   it('an older player without backup words says why it cannot hold more', async () => {
     const root = await open({ step: 'over', balance: 1_032_100n, phrase: false, giftStop: { reason: 'over', text: 'OVER 1 STX — RETURN THE EXCESS' } }, null);
     expect(text(root.querySelector('.ppp-key'))).toContain('made before backup words existed');
-    expect(buttons(root)).not.toContain('Back up my player · 24 words');
+    expect(buttons(root)).not.toContain('Back up your player · 24 words');
   });
 });

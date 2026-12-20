@@ -4,7 +4,7 @@
  * button. Like those screens it only calls actions the panel already has and decides nothing: the server says where
  * the player stands, and the wallet box checks and signs the claim.
  *
- *   ready    the record is earned: "Claim my record"
+ *   ready    the record is earned: "Claim your record"
  *   name     "Put your name on it?": the name it would carry, or the ways to get one on it, or the address alone
  *   have     a name in Leather or Xverse: connect that wallet, link the player to it, check for the name
  *   get      no name yet: where to get one, and the two ways to put it on the player
@@ -107,19 +107,19 @@ export function createAwardWalk(mount: HTMLElement) {
       const actions: HTMLElement[] = [];
       if (s === 'ready') {
         say(`You’ve paid artists for ${i.need.toLocaleString()} plays. That makes you an Xtrata Music Hero.`);
-        actions.push(button('al-primary', `Claim my ${t} record`, () => i.go('name'), i.busy), el('p', 'al-hint', 'Free. One tap with Face ID or your fingerprint.'), button('al-link', 'Later', i.later));
+        actions.push(button('al-primary', `Claim your ${t} record`, () => i.go('name'), i.busy), el('p', 'al-hint', 'Free. One tap with Face ID or your fingerprint.'), button('al-link', 'Later', i.later));
       } else if (s === 'name') {
         if (named) {
           say(`Your record will carry ${named} beside your player’s address.`);
-          actions.push(button('al-primary', `Claim with ${named}`, () => i.claim('auto'), i.busy), button('al-link', 'Use my address only', () => i.claim('none'), i.busy));
+          actions.push(button('al-primary', `Claim with ${named}`, () => i.claim('auto'), i.busy), button('al-link', 'Use your address only', () => i.claim('none'), i.busy));
         } else if (i.name === null) {
           say('Right now it will carry your player’s address. A .btc name makes it yours at a glance.');
-          actions.push(choice('I have a name in Leather or Xverse', 'Connect that wallet and link your player to it', () => i.go('have'), i.busy),
-            choice('I want to get a name', 'Where to get one, and how to put it on your player', () => i.go('get'), i.busy),
-            button('al-primary', 'Claim with my address', () => i.claim('none'), i.busy));
+          actions.push(choice('Have a name in Leather or Xverse', 'Connect that wallet and link your player to it', () => i.go('have'), i.busy),
+            choice('Get a name', 'Where to get one, and how to put it on your player', () => i.go('get'), i.busy),
+            button('al-primary', 'Claim with your address', () => i.claim('none'), i.busy));
         } else {
           say('Could not check for a .btc name just now.', 'ppp-warn');
-          actions.push(button('al-primary', 'Check again', i.refresh, i.busy), button('al-link', 'Claim with my address only', () => i.claim('none'), i.busy));
+          actions.push(button('al-primary', 'Check again', i.refresh, i.busy), button('al-link', 'Claim with your address only', () => i.claim('none'), i.busy));
         }
         actions.push(el('p', 'al-hint', 'What is on the plaque cannot be changed afterwards.'));
         // Always a way out: a claim that cannot go through right now must never leave the listener stuck on this screen.
@@ -127,13 +127,13 @@ export function createAwardWalk(mount: HTMLElement) {
       } else if (s === 'have') {
         if (!i.main) {
           say('Connect the Leather or Xverse wallet that holds your .btc name.');
-          actions.push(button('al-primary', 'Connect my wallet', i.connect, i.busy));
+          actions.push(button('al-primary', 'Connect your wallet', i.connect, i.busy));
         } else if (!i.linked && i.canLink) {
           say(`Link this player to ${i.main}. Your plays and likes are then credited to that wallet’s name. One signature in your wallet: nothing is spent.`);
-          actions.push(button('al-primary', 'Link my player', i.link, i.busy));
+          actions.push(button('al-primary', 'Link your player', i.link, i.busy));
         } else if (!i.linked) {
           say(`Linking is not open for ${i.main} right now. You can send a name to your player instead.`, 'ppp-warn');
-          actions.push(button('al-primary', 'Show me how', () => i.go('get'), i.busy));
+          actions.push(button('al-primary', 'See how', () => i.go('get'), i.busy));
         } else if (named) {
           say(`Found it: ${named}. It goes on your plaque beside your player’s address.`);
           actions.push(button('al-primary', `Claim with ${named}`, () => i.claim('auto'), i.busy));
@@ -146,17 +146,17 @@ export function createAwardWalk(mount: HTMLElement) {
         const list = el('ol', 'aw-steps');
         const one = el('li'); one.append('Get a name at BNS One. You need a Stacks wallet (Leather or Xverse) with a little STX. ');
         const a = el('a', '', 'Open BNS One ↗') as HTMLAnchorElement; a.href = 'https://bns.one'; a.target = '_blank'; a.rel = 'noopener'; one.append(a);
-        const two = el('li'); two.append('Then come back and choose “I have a name in Leather or Xverse”. Or send the name to your player’s own address:', el('span', 'ppp-addr-full', i.player), i.copyAddress());
+        const two = el('li'); two.append('Then come back and choose “Have a name in Leather or Xverse”. Or send the name to your player’s own address:', el('span', 'ppp-addr-full', i.player), i.copyAddress());
         const three = el('li', '', 'Check again, and your name shows on the preview before you claim.');
         list.append(one, two, three);
         box.append(list);
-        actions.push(button('al-primary', 'I have my name: check again', () => { i.refresh(); i.go('name'); }, i.busy), button('al-link', 'Back', () => i.go('name')));
+        actions.push(button('al-primary', 'Got the name? Check again', () => { i.refresh(); i.go('name'); }, i.busy), button('al-link', 'Back', () => i.go('name')));
       } else if (s === 'making') {
         say('It is being written to Xtrata with your plaque on it. About a minute: keep this page open and it carries on by itself.');
         if (i.claimLink) { const p = el('p', 'al-hint'); const a = el('a', '', 'See the claim on-chain ↗') as HTMLAnchorElement; a.href = i.claimLink; a.target = '_blank'; a.rel = 'noopener'; p.append(a); box.append(p); }
       } else {
         say(`${t} record ${no(i.number)}${i.inscription !== undefined ? ` · Xtrata inscription #${i.inscription}` : ''}. In your player now, and yours for good.`);
-        actions.push(button('al-primary', 'See it in my player', i.done));
+        actions.push(button('al-primary', 'See it in your player', i.done));
         if (i.inscription !== undefined) { const a = el('a', 'al-link', 'Open it full screen ↗') as HTMLAnchorElement; a.href = `/i/${i.inscription}`; a.target = '_blank'; a.rel = 'noopener'; actions.push(a); }
       }
       if (i.status.length) { const st = el('div', 'al-status'); st.setAttribute('role', 'status'); st.append(...i.status); box.append(st); }

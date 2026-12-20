@@ -84,7 +84,7 @@ describe('releases on the radio page', () => {
     expect(s.world.signed).toEqual([['list', '']]);                 // the shelf was read once on unlock
     expect(s.text(s.r.banner())).toContain('Reload');
     expect(s.text(s.r.banner())).toContain('Released by jim.btc. 3 players have added it.');
-    s.press(s.r.banner(), /Add to my player/);
+    s.press(s.r.banner(), /Add to your player/);
     await flush();
     expect(s.world.signed.at(-1)).toEqual(['add', REL]);
     expect(s.r.albums().map((a) => a.id)).toEqual([REL]);
@@ -140,7 +140,7 @@ describe('releases on the radio page', () => {
     const s = setup({ url: '/radio?release=' + REL });
     await s.ready();
     s.world.failShelf = true;
-    s.press(s.r.banner(), /Add to my player/); await flush();
+    s.press(s.r.banner(), /Add to your player/); await flush();
     expect(s.r.albums()).toEqual([]);
     expect(s.text(s.r.banner())).toContain('Releases are unavailable right now.');
   });
@@ -149,7 +149,7 @@ describe('releases on the radio page', () => {
     expect((await (async () => { const n = setup(); await n.ready(); return n.r.fold(); })())).toBeNull();
     const s = setup({ main: ARTIST });
     await s.ready();
-    s.press(s.r.fold(), /Show the songs in my wallet/); await flush();
+    s.press(s.r.fold(), /Show the songs in your wallet/); await flush();
     expect(s.text(s.r.fold())).toContain('Tap your songs in the order they should play.');
     s.press(s.r.fold(), /Russian Rampage/);
     s.press(s.r.fold(), /Entertainment/);
@@ -266,7 +266,7 @@ describe('buying a priced release', () => {
     expect(t).toContain('2 STX');
     expect(t).toMatch(/You pay jim\.btc directly: Xtrata takes nothing, never holds the money and cannot refund it/);
     expect(t).toContain('Buy · 2 STX');
-    expect(t).not.toContain('Add to my player');
+    expect(t).not.toContain('Add to your player');
   });
 
   it('with a wallet connected: Buy opens the order and asks the wallet for exactly that payment; the album arrives when it confirms', async () => {
@@ -302,10 +302,10 @@ describe('buying a priced release', () => {
     expect(t).toContain('buy aaaaaaaaaaaaaaaa');
     expect(t).toMatch(/The memo is what ties the payment to your player/);
     expect(s.world.paid).toHaveLength(0);
-    s.press(s.r.banner(), /I have paid: check/); await flush(); await flush();
+    s.press(s.r.banner(), /Paid\? Check now/); await flush(); await flush();
     expect(s.text(s.r.banner())).toContain('No payment found yet');
     s.world.chain = 'success';
-    s.press(s.r.banner(), /I have paid: check/); await flush(); await flush();
+    s.press(s.r.banner(), /Paid\? Check now/); await flush(); await flush();
     expect(s.text(s.r.banner())).toContain('In your player ✓');
   });
 

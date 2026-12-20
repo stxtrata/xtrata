@@ -1,5 +1,5 @@
 /**
- * "Replace my old player": for someone who made a player before the giveaway and now has a free one to claim.
+ * "Replace your old player": for someone who made a player before the giveaway and now has a free one to claim.
  * Empty the old player, remove it from this device, then claim the new one (which has 24 backup words).
  *
  * Nothing here moves money or forgets anything by itself: each step is the listener's own tap on something that
@@ -68,12 +68,12 @@ export function createReplace(deps: ReplaceDeps) {
     if (state.removed && s.listening === state.old) { state = { old: state.old }; deps.store.set(KEY, JSON.stringify(state)); }
     const out: HTMLElement[] = [];
     const head = (step: number, text: string) => out.push(el('p', `Replacing your old player · step ${step} of 3 · ${text}`, 'ppp-cyan'));
-    const stopButton = () => button('Stop · keep my old player', stop, 'quiet');
+    const stopButton = () => button('Stop · keep your old player', stop, 'quiet');
     // 3. The new player exists.
     if (s.listening && s.listening !== state.old) {
       if (!state.removed) { stop(); return null; } // another player was opened instead: nothing to replace here
       out.push(el('p', 'Your new player is ready ✓ Your old one is empty and no longer on this device.', 'ppp-ok'));
-      if (s.phrase && !s.backedUp) out.push(el('p', 'First, write down your new player’s 24 backup words. They are the only way back in if this passkey is ever lost.'), button('Back up my player · 24 words', deps.backup, 'primary'));
+      if (s.phrase && !s.backedUp) out.push(el('p', 'First, write down your new player’s 24 backup words. They are the only way back in if this passkey is ever lost.'), button('Back up your player · 24 words', deps.backup, 'primary'));
       else if (s.backedUp) out.push(el('p', 'Its 24 backup words are written down ✓', 'ppp-ok'));
       const mine = s.passkeyName ? `the one called “${s.passkeyName}”` : 'the newest one';
       out.push(el('p', `Your phone still has the old player’s passkey. You can delete it in your phone’s saved passwords (search for “xtrata”) if you like: keep ${mine}, which is this new player. Deleting a passkey cannot be undone, so do it only after the backup words are written down, and only if you are sure which is which. Leaving it there does no harm.`, 'ppp-mute'));
@@ -90,7 +90,7 @@ export function createReplace(deps: ReplaceDeps) {
     }
     // 1 and 2: the old player is this device's player.
     countAlbums(state.old);
-    if (s.step === 'locked' || s.step === 'intro') { head(1, 'empty it'); out.push(el('p', 'Unlock your old player so it can be emptied.'), button('Unlock my old player', deps.unlock, 'primary'), stopButton()); return out; }
+    if (s.step === 'locked' || s.step === 'intro') { head(1, 'empty it'); out.push(el('p', 'Unlock your old player so it can be emptied.'), button('Unlock your old player', deps.unlock, 'primary'), stopButton()); return out; }
     const both = deps.keepBoth(s);
     const blocked = (why: string) => { head(1, 'empty it'); out.push(el('p', why, 'ppp-warn')); if (both) out.push(button('Keep both players instead', () => { stop(); both(); }, 'primary')); out.push(stopButton()); return out; };
     if (s.slot !== 0) return blocked('An album is open. Go back to your own player first.');
@@ -111,7 +111,7 @@ export function createReplace(deps: ReplaceDeps) {
     head(2, 'remove it from this device');
     out.push(el('p', s.balance > 0n ? `Empty ✓ (the ${stxOf(s.balance)} STX left is less than the network fee to move it).` : 'Empty ✓', 'ppp-ok'));
     out.push(el('p', 'What stays behind with the old player: its likes, its play history and any progress toward a Music Hero award. Your new player starts fresh.', 'ppp-mute'));
-    const go = button(working ? 'Check the box below…' : 'Remove my old player', () => {
+    const go = button(working ? 'Check the box below…' : 'Remove your old player', () => {
       if (working) return;
       working = true; note = ''; deps.changed();
       deps.forget().then(() => { keep({ old: state!.old, removed: true }); }, (e) => { note = /cancel/i.test((e as Error)?.message || '') ? '' : ((e as Error)?.message || 'It was not removed.'); })

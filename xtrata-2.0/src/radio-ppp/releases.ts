@@ -4,7 +4,7 @@
  *
  *  - Artist: with a Stacks wallet connected that holds songs, "Release music": tap songs in the order they should
  *    play, name it, choose a cover, sign once. The result is a link. No money is involved.
- *  - Listener: a `?release=<id>` link shows the release with "Add to my player". An added album stays added, on any
+ *  - Listener: a `?release=<id>` link shows the release with "Add to your player". An added album stays added, on any
  *    device, until the listener hides or removes it. It has no plays of its own: it plays with the player's plays.
  *
  * This module holds no money logic. The shelf is the server's, private to the player: every read and change is
@@ -342,10 +342,10 @@ export function createReleases(deps: ReleasesDeps) {
       row.append(button('Play it', () => deps.open(v), 'primary'));
     } else if (!p.address) {
       box.append(el('p', `Make your player first (${where}), then add this album to it. It plays with your own plays, and every play pays the artist.`, 'ppp-mute'));
-      if (where !== 'above') row.append(button('Make my player', () => window.dispatchEvent(new CustomEvent('xtrata:radio-panel')), 'primary'));
+      if (where !== 'above') row.append(button('Make your player', () => window.dispatchEvent(new CustomEvent('xtrata:radio-panel')), 'primary'));
     } else if (!p.unlocked) {
       box.append(el('p', 'Unlock your player to add this album to it.', 'ppp-mute'));
-      if (where !== 'above') row.append(button('Unlock my player', () => window.dispatchEvent(new CustomEvent('xtrata:radio-panel')), 'primary'));
+      if (where !== 'above') row.append(button('Unlock your player', () => window.dispatchEvent(new CustomEvent('xtrata:radio-panel')), 'primary'));
     }
     else if (price > 0n) {
       const o = orders(p.address)[v.id], main = deps.main();
@@ -381,13 +381,13 @@ export function createReleases(deps: ReleasesDeps) {
           how.append(line('Send', stxText(o.amount) + ' STX', 'amount'), line('To', o.to, 'to'), line('Memo', o.memo, 'memo'));
           box.append(how, el('p', 'The memo is what ties the payment to your player. Without it the album cannot be added.', 'ppp-mute'));
           }
-          const paid = button('I have paid: check', () => void check(p.address!, o, true)); paid.disabled = checking.has(o.order);
+          const paid = button('Paid? Check now', () => void check(p.address!, o, true)); paid.disabled = checking.has(o.order);
           row.append(paid);
         }
       }
     } else {
       box.append(el('p', 'Add it and it stays in your player. It plays with your own plays, and every play pays the artist.', 'ppp-mute'));
-      const add = button('Add to my player', () => { void act('add', v.id).then((ok) => { if (ok && incoming?.view?.id === v.id) incoming.view = { ...incoming.view, added: incoming.view.added + 1 }; }); }, 'primary');
+      const add = button('Add to your player', () => { void act('add', v.id).then((ok) => { if (ok && incoming?.view?.id === v.id) incoming.view = { ...incoming.view, added: incoming.view.added + 1 }; }); }, 'primary');
       add.disabled = shelfBusy;
       row.append(add);
     }
@@ -529,7 +529,7 @@ export function createReleases(deps: ReleasesDeps) {
     if (!enabled || !main) { if (mine) { mine = null; picked = []; later(); } return null; }
     const parts: HTMLElement[] = [el('p', 'Put your own songs out as a single, an EP or an album. Listeners add it to their player, and every play pays you. Nothing to pay, and no money passes through Xtrata.', 'ppp-mute')];
     if (mine && mine.for !== main) { mine = null; picked = []; heard.clear(); later(); }
-    if (!mine) parts.push(button('Show the songs in my wallet', () => loadSongs(main), 'primary'));
+    if (!mine) parts.push(button('Show the songs in your wallet', () => loadSongs(main), 'primary'));
     else if (mine.loading) parts.push(el('p', 'Reading your wallet…', 'ppp-cyan'));
     else if (mine.error) parts.push(el('p', mine.error, 'ppp-warn'), button('Try again', () => loadSongs(main)));
     else if (!mine.songs!.length) parts.push(el('p', 'No songs found in this wallet. A release is made by the wallet that holds its song masters.', 'ppp-mute'));

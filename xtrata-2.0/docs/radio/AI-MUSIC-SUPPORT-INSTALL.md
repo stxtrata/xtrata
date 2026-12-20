@@ -87,7 +87,7 @@ not add `sudo`, change the target, or run it against an unverified download.
    starts the service on `127.0.0.1:8798`, and opens
    <http://127.0.0.1:8798/lounge>.
 7. Confirm that the page identifies itself as Xtrata Music and shows free mode.
-   Do not select **Create my support wallet** unless the user asks to continue
+   Do not select **Create your support wallet** unless the user asks to continue
    with wallet setup.
 
 An agent with shell access may run `node open.mjs` from the extracted package
@@ -98,7 +98,7 @@ data directory, expose the port, or run the command with elevated privileges.
 
 ## Optional support-wallet setup
 
-Only continue when the user explicitly asks. Select **Create my support wallet**
+Only continue when the user explicitly asks. Select **Create your support wallet**
 and show the resulting public funding address in the UI. The user should fund it
 from their own wallet; the agent must not take custody of that wallet or its
 credentials. Recommend around 1 STX, refresh the confirmed balance, and leave

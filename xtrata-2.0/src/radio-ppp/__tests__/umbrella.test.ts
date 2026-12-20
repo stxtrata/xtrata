@@ -95,7 +95,7 @@ describe('your wallets (umbrella.ts)', () => {
     s.click('＋ Add a wallet').click();
     expect(s.text()).toContain('Add a wallet · step 1 of 4');
     expect(s.text()).toContain('Anyone can see that a joined wallet and this player belong to the same holder');
-    s.click('I understand, continue').click();
+    s.click('Understood, continue').click();
     expect(s.text()).toContain('step 2 of 4');
     expect(s.text()).toContain('this page’s Switch button changes something else');
     s.type('Audionals.btc');
@@ -123,7 +123,7 @@ describe('your wallets (umbrella.ts)', () => {
     let back = 0;
     s.u.addWallet({ label: 'Back to Release music', go: () => { back++; } });
     expect(s.text()).toContain('Add a wallet · step 1 of 4');
-    s.click('I understand, continue').click();
+    s.click('Understood, continue').click();
     s.type('audionals.btc');
     s.click('Next').click(); await flush();
     s.click('Sign').click(); await flush();
@@ -138,7 +138,7 @@ describe('your wallets (umbrella.ts)', () => {
   it('an unknown name, the player itself or a wallet already in are caught at step 2', async () => {
     const s = setup({ view: { ...base, members: [{ wallet: A, joinedAt: NOW }] } });
     await s.ready();
-    s.click('＋ Add a wallet').click(); s.click('I understand, continue').click();
+    s.click('＋ Add a wallet').click(); s.click('Understood, continue').click();
     s.type('nobody.btc'); s.click('Next').click(); await flush();
     expect(s.text()).toContain('Could not find a wallet for nobody.btc');
     s.type(PLAYER); s.click('Next').click(); await flush();
@@ -151,20 +151,20 @@ describe('your wallets (umbrella.ts)', () => {
   it('the wallet signing as another account is caught before the box, with a way on', async () => {
     const s = setup({ signAs: OTHER });
     await s.ready();
-    s.click('＋ Add a wallet').click(); s.click('I understand, continue').click();
+    s.click('＋ Add a wallet').click(); s.click('Understood, continue').click();
     s.type(A); s.click('Next').click(); await flush();
     s.click('Sign').click(); await flush();
     expect(s.deps.signListener).not.toHaveBeenCalled();
     expect(s.text()).toContain(`signed as ${B.slice(0, 6)} (${B}), not the wallet above`);
     // Switch and sign again...
     s.signAs(AK);
-    s.click('I switched: sign again').click(); await flush();
+    s.click('Switched? Sign again').click(); await flush();
     expect(s.posted.at(-1).request.wallet).toBe(A);
   });
   it('or add the account it signed as instead', async () => {
     const s = setup({ signAs: OTHER });
     await s.ready();
-    s.click('＋ Add a wallet').click(); s.click('I understand, continue').click();
+    s.click('＋ Add a wallet').click(); s.click('Understood, continue').click();
     s.type(A); s.click('Next').click(); await flush();
     s.click('Sign').click(); await flush();
     s.click(/^Add SP\w+ instead$/).click();
@@ -181,12 +181,12 @@ describe('your wallets (umbrella.ts)', () => {
       return { request, signature: signListenerStatement(request, PK) };
     });
     await s.ready();
-    s.click('＋ Add a wallet').click(); s.click('I understand, continue').click();
+    s.click('＋ Add a wallet').click(); s.click('Understood, continue').click();
     s.type(A); s.click('Next').click(); await flush();
     s.click('Sign').click(); await flush();
     expect(s.text()).toContain('step 4 of 4');
     expect(s.text()).toContain('tap “Add it”');
-    s.click('Show me the box').click();
+    s.click('Show the box').click();
     expect(s.deps.showBox).toHaveBeenCalled();
     release(); await flush();
     expect(s.text()).toContain('Added ✓');
@@ -195,7 +195,7 @@ describe('your wallets (umbrella.ts)', () => {
     const s = setup();
     (s.deps.signListener as any).mockRejectedValueOnce(new Error('Cancelled in the listening wallet.'));
     await s.ready();
-    s.click('＋ Add a wallet').click(); s.click('I understand, continue').click();
+    s.click('＋ Add a wallet').click(); s.click('Understood, continue').click();
     s.type(A); s.click('Next').click(); await flush();
     s.click('Sign').click(); await flush();
     expect(s.text()).toContain('step 3 of 4');

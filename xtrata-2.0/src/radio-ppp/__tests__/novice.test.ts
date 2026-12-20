@@ -32,7 +32,7 @@ describe('plain wording', () => {
     for (const t of all) expect(hasBannedWord(t), t).toBe(false);
   });
   it('catches the words it is meant to', () => {
-    for (const t of ['Add 1 STX', 'your listening wallet', 'Copy my address', 'seed phrase', 'Sign and make player', 'two signatures', 'Wallets']) expect(hasBannedWord(t), t).toBe(true);
+    for (const t of ['Add 1 STX', 'your listening wallet', 'Copy your address', 'seed phrase', 'Sign and make player', 'two signatures', 'Wallets']) expect(hasBannedWord(t), t).toBe(true);
     for (const t of ['277 plays left', 'Make your player', 'A design for life', 'addressed']) expect(hasBannedWord(t), t).toBe(false);
   });
   it('says nothing extra while plays are on their way', () => {
