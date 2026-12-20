@@ -778,18 +778,25 @@ function refreshNeeds(r){
     OVERSIZE=true; updateGo(); return;
   }
   OVERSIZE=false;
-
-
-
+  // A player always names its artist: the radio, the charts and every listing show
+  // "Unknown artist" otherwise, and an inscription cannot be corrected afterwards.
+  // Only a track that lacks one is held; the sound file on its own carries no names.
+  if(r&&r.format!=='audio'&&!String(r.artist||'').trim()) NEEDS.push('an artist');
   const hint=$('#hint');
   if(NEEDS.length){
     $('#editWrap').style.display='block';
     $('#editPanel').style.display='block';          // open it — that is where the fix is
     hint.innerHTML='<span style="color:var(--warn)">Almost there — this track still needs '
       +esc(listOf(NEEDS))+'. Add '+(NEEDS.length>1?'them':'it')+' below, then Apply changes.</span>';
+    if(NEEDS.includes('an artist')){ const a=$('#eArtist'); if(a&&!a.value){ try{ a.focus({preventScroll:true}); }catch(_e){} } }
+  } else if(r&&r.format==='artwork'&&r.coverSource==='none'){
+    // Artwork is only a reminder — it never holds the button.
+    hint.innerHTML='<span class="muted">No artwork on this track yet — you can inscribe without it. <a href="#" onclick="musicAddArt();return false">Add artwork</a></span>';
   } else { hint.textContent=''; }
   updateGo();
 }
+// The reminder's link: open the details panel and the picture chooser in one go.
+window.musicAddArt=()=>{ $('#editWrap').style.display='block'; $('#editPanel').style.display='block'; $('#eCoverBtn').click(); };
 function updateGo(){
   if(SB.active){ sbUpdateGo(); return; }   // batch mode drives its own button
   const b=$('#go');
@@ -1302,7 +1309,7 @@ function sbRow(it,i){
   const quick=(it.status==='ready')?('<div class="sb-quick">'+qfield('title','Title',escAttr(it.file.name))+qfield('artist','Artist','Artist')+'</div>'):'';
   const artSrc = it.info&&it.info.coverB64 ? ('data:'+(it.info.coverMime||'image/jpeg')+';base64,'+it.info.coverB64) : (it.info&&it.info.coverUrl?esc(it.info.coverUrl):'');
   let status;
-  if(it.status==='ready'&&it.needs&&it.needs.length) status='<span style="color:var(--warn)">needs '+esc(listOf(it.needs))+'</span>';
+  if(it.status==='ready'&&it.needs&&it.needs.length) status='<span style="color:var(--warn)">needs '+esc(listOf(it.needs))+(it.needs.includes('an artist')?' — type it in the Artist box below':'')+'</span>';
   else if(it.status==='ready') status='<span class="ok">'+sbMib(it.player.size)+' MiB · '+esc(it.info.audioLabel)+'</span>'+(it.costUstx?(' · <span style="color:var(--acc);font-weight:700">'+sbCostLabel(it.costUstx)+'</span>'):'');
   else if(it.status==='building') status='<span style="color:var(--acc2)"><span class="spin"></span>building player…</span>';
   else if(it.status==='probing') status='<span class="muted"><span class="spin"></span>reading the track…</span>';
@@ -1360,9 +1367,15 @@ function sbRender(){
   $('#sbList').innerHTML = SB.items.map((it,i)=>sbRow(it,i)).join('');
   if(keep){ const el=document.querySelector('[data-'+keepAttr+'="'+keep+'"]'); if(el){ el.focus(); try{ el.setSelectionRange(at,at); }catch(_e){} } }
   const needy=SB.items.filter(it=>it.status==='ready'&&it.needs&&it.needs.length).length;
-  $('#sbDropped').textContent = needy
-    ? (needy+' song'+(needy>1?'s':'')+' need attention — open “All details” on them and the button will unlock.')
-    : (SB.droppedNote||'');
+  const nameless=SB.items.filter(it=>it.status==='ready'&&it.needs&&it.needs.includes('an artist')).length;
+  const artless=SB.items.map((it,i)=>(it.status==='ready'&&it.info&&it.info.format==='artwork'&&it.info.coverSource==='none')?i:-1).filter(i=>i>=0);
+  if(needy) $('#sbDropped').textContent = (nameless===needy)
+    ? (needy+(needy>1?' songs need':' song needs')+' an artist — type it in the Artist box on '+(needy>1?'each one':'it')+', or use “Same artist for every song”, and the button will unlock.')
+    : (needy+' song'+(needy>1?'s':'')+' need attention — open “All details” on them and the button will unlock.');
+  // Artwork is only a reminder — it never holds the button. The link opens the picture chooser for the first one.
+  else if(artless.length&&!sbLocked()) $('#sbDropped').innerHTML = esc(artless.length+(artless.length>1?' songs have':' song has')+' no artwork yet — you can inscribe without it. ')
+    +'<a href="#" onclick="sbArt('+artless[0]+');return false">Add artwork</a>'+(SB.droppedNote?(' · '+esc(SB.droppedNote)):'');
+  else $('#sbDropped').textContent = (SB.droppedNote||'');
   const bytes=ready.reduce((s,it)=>s+it.player.size,0);
   $('#sbCount').textContent = ready.length+' / '+total+(ready.length?(' · '+sbMib(bytes)+' MiB total'):'');
   sbUpdateGo();
@@ -1399,9 +1412,8 @@ async function sbQuote(){
 function sbNeeds(r){
   const n=[];
   if(r&&r.playerFile&&r.playerFile.size>CHAIN_MAX_BYTES) n.push('a shorter edit (over '+CHAIN_MAX_MB+' MiB inscribed)');
-
-
-
+  // Same rule as the single flow: every player names its artist.
+  if(r&&r.format!=='audio'&&!String(r.artist||'').trim()) n.push('an artist');
   return n;
 }
 function sbUpdateGo(){

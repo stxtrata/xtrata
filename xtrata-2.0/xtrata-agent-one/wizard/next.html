@@ -44,6 +44,8 @@
   h1{margin:0;font-size:27px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
   .sub{margin:6px 0 0;font-size:15px;color:var(--soft)}
   .card{padding:14px 16px;border-radius:16px;background:var(--pan);border:1px solid var(--line)}
+  .card.need{border-color:var(--amb)} .card.need b{font-size:17px} .card.need .note{margin:4px 0 0} .card.need .inline+.note{margin-top:10px}
+  .card.remind{display:flex;align-items:center;justify-content:space-between;gap:12px} .card.remind .link{flex:none}
   .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:54px;padding:0 18px;border-radius:999px;border:0;background:var(--teal);color:var(--on);font-size:17px;font-weight:800;text-decoration:none}
   .btn.second{background:var(--pan2);color:var(--ink);border:1px solid var(--line)}
   .btn.warn{background:transparent;color:var(--amb);border:1px solid var(--amb)}
@@ -224,6 +226,7 @@
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <dialog id="studio" aria-labelledby="stTitle"></dialog>
 <input type="file" id="picker" multiple hidden />
+<input type="file" id="artPick" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
 
 <!-- The same engine as the current wizard, untouched. Keep this version in step with /wizard/index.html. -->
 <script>
@@ -344,6 +347,22 @@ function loadMusic() { if (!musicLoad) musicLoad = MUSIC_JS.reduce((p, src) => p
   return musicLoad; }
 const music = () => S.songs.length > 0;
 const songsReady = () => music() && S.songs.every((x) => x.state === 'ready');
+// A player always names its artist: without one the radio, the charts and every listing show "Unknown artist", and an
+// inscription cannot be corrected afterwards. So Check asks for it, there and then, and will not go on without it. Only
+// songs that lack one are asked; everything else passes straight through. (The sound file on its own carries no names.)
+const noArtist = (x) => x.state === 'ready' && !!x.r && x.r.format !== 'audio' && !String(x.r.artist || '').trim();
+const artistless = () => (music() ? S.songs.filter(noArtist) : []);
+// Artwork is only ever a reminder: a player set to carry a cover that has none. It never holds the button.
+const noCover = (x) => x.state === 'ready' && !!x.r && x.r.format === 'artwork' && x.r.coverSource === 'none';
+const coverless = () => (music() ? S.songs.filter(noCover) : []);
+async function saveArtist() { const v = String(S.artistDraft || '').trim(), list = artistless(); if (!list.length) return;
+  if (!v) { S.err = 'Type the artist name first.'; render(); const el = $('#needArtist'); if (el) el.focus(); return; }
+  S.err = ''; S.artistDraft = ''; list.forEach((x) => { x.o = { ...x.o, artist: v }; }); await buildSongs(null, list); }
+async function takeArt(f) { const list = coverless(); if (!f || !list.length) return;
+  if (!COVER_TYPES.test(f.type)) { S.err = 'The cover must be a PNG, JPEG, WebP or GIF picture.'; render(); return; }
+  if (f.size > COVER_MAX) { S.err = 'That picture is over 4 MB. Choose a smaller one.'; render(); return; }
+  try { const b64 = await readB64(f); S.err = ''; list.forEach((x) => { const o = { ...x.o, coverB64: b64, coverMime: f.type }; delete o.coverInscription; x.o = o; }); await buildSongs(null, list); }
+  catch (e) { S.err = (e && e.message) || String(e); render(); } }
 const outs = () => music() ? S.songs.map((x) => x.r && x.r.playerFile).filter(Boolean) : S.files;   // the files that actually go on-chain
 const readB64 = (file) => new Promise((ok, no) => { const rd = new FileReader(); rd.onload = () => { const t = String(rd.result); ok(t.slice(t.indexOf(',') + 1)); }; rd.onerror = () => no(new Error('That picture could not be read.')); rd.readAsDataURL(file); });
 const coverUrl = (r) => r && r.coverB64 ? `data:${r.coverMime || 'image/jpeg'};base64,${r.coverB64}` : null;
@@ -491,6 +510,7 @@ function musicBody() { const base = { parents: S.parents, fastTrack: true, origi
 const songSlug = (x) => (songName(x).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)) || 'track';
 async function begin() { // Check -> Your turn: make the job. Nothing is paid here.
   if (S.busy || (music() && !songsReady())) return; S.err = '';
+  if (artistless().length) { S.err = 'Add the artist name first.'; render(); return; }   // the button is held too; this is the backstop
   if (!S.wallet) { const a = await connect(); if (!a) return; if (S.parents.length) await checkOwners(); }
   const bad = parentBlock(); if (bad) { S.err = `Parent #${bad} is not in the wallet you connected.`; render(); return; }
   if (music() && linkedIds().length) { S.busy = true; render(); try { for (const id of linkedIds()) await mustHold(id); } catch (e) { S.busy = false; S.err = (e && e.message) || String(e); render(); return; } S.busy = false; }
@@ -588,9 +608,12 @@ function view() { const sc = screen(), j = S.job, st = S.status || {};
     const oSet = [S.name && 'name', S.recipient && 'another wallet', S.receipt && 'receipt', S.deps.length && 'links'].filter(Boolean);
     const songRow = (x, i) => `<li><button class="song" data-act="song" data-i="${i}" ${x.state === 'ready' ? '' : 'disabled'}><span>${esc(songName(x))}${x.r && x.r.artist ? ` <i>${esc(x.r.artist)}</i>` : ''}</span><span>${x.state === 'ready' ? size(x.r.playerFile.size) + ' ›' : x.state === 'error' ? '<b class="err">Problem</b>' : x.state === 'building' ? '<span class="spin"></span>' : 'Waiting'}</span></button></li>`;
     const x0 = S.songs[0], bad = mu ? S.songs.find((x) => x.state === 'error') : null;
+    const lacking = mu && songsReady() ? artistless() : [], bare = mu && songsReady() ? coverless() : [];
     const songCard = () => `<div class="card file">${thumbHtml()}<div><b>${esc(songName(x0))}</b><span class="k">${x0.r ? `${x0.r.artist ? esc(x0.r.artist) + ' · ' : ''}${x0.r.format === 'audio' ? 'Sound file' : 'Player'} · ${size(x0.r.playerFile.size)}` : size(x0.file.size)}</span><div class="pair"><button class="link" data-act="pick">Change file</button>${x0.r ? '<button class="link" data-act="preview" data-i="0">Play it</button><button class="link" data-act="addSongs">Add songs</button>' : ''}</div></div></div>`;
     const top = mu ? (many ? `<div class="card"><ul class="files">${S.songs.map(songRow).join('')}</ul><div class="pair"><button class="link" data-act="addSongs">Add songs</button><button class="link" data-act="pick">Start a new list</button></div></div>` : songCard())
         + (bad ? `<div class="err" role="alert">${many ? esc(songName(bad)) + ': ' : ''}${esc(bad.err)}</div>` : '')
+        + (lacking.length ? `<div class="card need"><b>Add the artist</b><p class="note">${many ? (lacking.length === S.songs.length ? 'These songs have' : lacking.length === 1 ? `${esc(songName(lacking[0]))} has` : `${lacking.length} of these songs have`) : 'This song has'} no artist name. It shows wherever the song is played, and it cannot be changed once inscribed.</p><label for="needArtist">Artist</label><div class="inline"><input type="text" id="needArtist" data-draft="artist" maxlength="200" autocomplete="off" placeholder="Who made it" /><button class="btn small" data-act="saveArtist">Save</button></div>${many && lacking.length > 1 ? '<p class="note">It goes on each song that has none. To give one a different name, tap that song.</p>' : ''}</div>` : '')
+        + (bare.length ? `<div class="card remind"><span class="note">${many ? (bare.length === 1 ? `${esc(songName(bare[0]))} has` : `${bare.length} songs have`) : 'This song has'} no artwork. You can carry on without it.${many && bare.length > 1 ? ' One picture goes on each of them; tap a song to give it its own.' : ''}</span><button class="link" data-act="addArt">Add artwork</button></div>` : '')
         + (!many && x0.r ? `<button class="row set" data-act="song" data-i="0"><span>Customise</span><span>${esc(x0.r.format === 'audio' ? 'Sound file only' : lookOf(x0).look || 'Look, artwork, credits')}</span></button>` : '')
       : S.text != null ? `<div class="card"><div class="quote">${esc(S.text.length > 220 ? S.text.slice(0, 220) + '…' : S.text)}</div><div class="links" style="margin-top:6px"><span class="note">${S.reply ? `Reply to #${esc(S.reply)} · ` : ''}Text · ${size(S.files[0].size)}</span><button class="link" data-act="write">Edit</button></div></div>`
       : (many ? `<div class="card"><ul class="files">${S.files.map((f) => `<li><span>${esc(f.name)}</span><span>${size(f.size)}</span></li>`).join('')}</ul><button class="link" data-act="pick">Change files</button></div>` : fileCard(false));
@@ -598,7 +621,7 @@ function view() { const sc = screen(), j = S.job, st = S.status || {};
       + `<button class="row${S.parents.length ? ' set' : ''}" data-act="parent"><span>Link a parent</span><span${parentBlock() ? ' style="color:var(--bad)"' : ''}>${esc(pState)}</span></button>`
       + `<button class="row${oSet.length ? ' set' : ''}" data-act="options"><span>More options</span><span>${oSet.length ? esc(oSet.join(', ')) : (many || mu ? 'Receipt, wallet…' : 'Name, receipt…')}</span></button>`;
     v.side = '';
-    v.foot = msg + `<button class="btn" data-act="begin" ${(!e || S.busy || (mu && !songsReady())) ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span> One moment…' : building ? 'Making your player…' : !S.wallet ? 'Connect wallet to continue' : dir ? 'Inscribe it' : 'Continue'}</button>`;
+    v.foot = msg + `<button class="btn" data-act="begin" ${(!e || S.busy || (mu && !songsReady()) || lacking.length) ? 'disabled' : ''}>${S.busy ? '<span class="spin"></span> One moment…' : building ? 'Making your player…' : lacking.length ? 'Add the artist to continue' : !S.wallet ? 'Connect wallet to continue' : dir ? 'Inscribe it' : 'Continue'}</button>`;
     v.hint[0] = esc(fileName()); return v; }
 
   if (S.direct) { const d = S.direct, ps = d.parents || [];
@@ -704,8 +727,11 @@ function render() { const v = view();
   const cls = (i) => i < v.at ? 'done' : i === v.at ? ('on' + (v.you ? ' you' : '')) : '';
   put('#strip', STEPS.map((n, i) => `<li class="${cls(i)}"${i === v.at ? ' aria-current="step"' : ''}>${n}${i < v.at ? '<span class="vh"> done</span>' : ''}</li>`).join(''));
   put('#rail', `<ol>${STEPS.map((n, i) => `<li class="${cls(i)}"${i === v.at ? ' aria-current="step"' : ''}><span class="ring">${i < v.at ? TICK : ''}</span><span><b>${n}</b>${v.hint[i] ? `<small>${v.hint[i]}</small>` : ''}</span></li>`).join('')}</ol>`);
+  const act = document.activeElement, keep = act && act.id === 'needArtist' ? { a: act.selectionStart, b: act.selectionEnd } : null, was = lastHtml['#main'];
   put('#main', (v.title ? `<div><h1>${v.title}</h1>${v.sub ? `<p class="sub">${v.sub}</p>` : ''}</div>` : '') + v.main);
-  const before = lastHtml['#main']; put('#side', v.side); put('#foot', v.foot);
+  // The artist box on Check keeps what was typed, and the cursor, when the screen is drawn again (a price arriving, a song finishing).
+  { const el = document.getElementById('needArtist'); if (el) { const val = S.artistDraft || ''; if (el.value !== val) el.value = val; if (keep && was !== lastHtml['#main']) { el.focus(); try { el.setSelectionRange(keep.a, keep.b); } catch {} } } }
+  const before = was; put('#side', v.side); put('#foot', v.foot);
   if (before !== undefined && before !== lastHtml['#main']) { const y = document.querySelector('#main .you .btn') || document.querySelector('#main h1'); if (y && y.scrollIntoView) y.scrollIntoView({ block: 'nearest' }); }
   $('#walletBtn').innerHTML = S.wallet ? `<span class="dot" aria-hidden="true"></span>${esc(short(S.wallet))}` : 'Connect wallet';
   const el = document.getElementById('barFill'); if (el && !el.style.width) el.style.width = BAR.pct.toFixed(1) + '%';
@@ -909,6 +935,7 @@ function openJob(id) { closeSheet(); startOver(); S.jobId = id; render(); startP
 
 // ---- every press on the page comes through here ----
 const ACT = { signDirect, backToCheck, write: () => sheetWrite(), saveText, pick: () => { pickAdd = false; $('#picker').click(); }, addSongs: () => { pickAdd = true; $('#picker').click(); }, studioMove: (el) => studioMove(Number(el.dataset.d)), studioRemove, song: (el) => openStudio(Number(el.dataset.i)), preview: (el) => sheetPreview(Number(el.dataset.i)), studioDone, studioAll: (el) => studioAll(el.dataset.what), studioLink: (el) => studioLink(el.dataset.kind), linkSong: sheetLinkSong, linkSongGo,
+  saveArtist, addArt: () => $('#artPick').click(),
   studioCover: () => studio.querySelector('#stCoverFile').click(), studioWide: () => { if (st) { st.wide = !st.wide; studioPaint(); } },
   studioNoCover: () => { if (!st) return; const o = { ...st.x.o, coverB64: null, coverMime: null }; delete o.coverInscription; st.x.o = o; st.art = null; studioApply(); }, begin, pay, sendParent: (el) => sendP(el.dataset.id), askStop: sheetStop, stop: stopJob, carryOn, receipt, again: startOver,
   parent: () => { sheetParent(); if (S.parents.length && !Object.keys(S.owners).length) checkOwners(); }, options: sheetOptions, saveOptions, price: sheetPrice, how: sheetHow, manual: sheetManual, jobs: sheetJobs, openJob: (el) => openJob(el.dataset.id), close: closeSheet,
@@ -920,6 +947,9 @@ const ACT = { signDirect, backToCheck, write: () => sheetWrite(), saveText, pick
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = ACT[el.dataset.act]; if (f) { e.preventDefault(); f(el); } });
 let pickAdd = false;
 $('#picker').onchange = (e) => { takeFiles(e.target.files, pickAdd); pickAdd = false; e.target.value = ''; };
+$('#artPick').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; takeArt(f); };
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'needArtist') S.artistDraft = e.target.value; });
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target && e.target.id === 'needArtist') { e.preventDefault(); saveArtist(); } });
 ['dragenter', 'dragover'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.add('over'); }));
 ['dragleave', 'drop'].forEach((ev) => document.addEventListener(ev, (e) => { if (S.jobId) return; e.preventDefault(); const d = $('#drop'); if (d) d.classList.remove('over'); if (ev === 'drop') takeFiles(e.dataTransfer && e.dataTransfer.files); }));
 
